@@ -218,15 +218,16 @@ def winner_predictor(w):
         return f, pkl
     import torch
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
-    from .kaggle_runner import fetch
     d = Path(w["dir"])
-    ck = sorted(d.glob("best_s*"))
-    if w["where"] == "kaggle-gpu" and (not ck or not (ck[0] / "config.json").exists()):
-        fetch(w["model"], rf"results/{w['id']}/best_s.*")
-        ck = sorted(d.glob("best_s*"))
-    ck = ck[0]
+    ck = d / f"best_s{w['best_seed']}"  # the best seed's checkpoint (not the alphabetically first one)
+    if not (ck / "config.json").exists():  # pruned for size: use the best checkpoint that was kept
+        kept = [p for p in d.glob("best_s*") if (p / "config.json").exists()]
+        if not kept:
+            raise SystemExit(f"no checkpoint for {w['id']} in {d}")
+        ck = max(kept, key=lambda p: json.loads((d / f"metrics_{p.name[5:]}.json").read_text())["best_val_macro_f1"])
+    print("winner checkpoint:", ck)
     tok = AutoTokenizer.from_pretrained(ck)
-    model = AutoModelForSequenceClassification.from_pretrained(ck).eval()
+    model = AutoModelForSequenceClassification.from_pretrained(ck, dtype=torch.float32).eval()  # Kaggle checkpoints are fp16
     tl = Transliterator()
 
     def f(texts):
@@ -324,9 +325,11 @@ def export(winner):
     _, src = winner_predictor(winner)
     if winner["model"] == "M1":
         shutil.copy(src, dst / "model.pkl")
-    else:
-        for f in Path(src).iterdir():
-            shutil.copy(f, dst / f.name)
+    else:  # Kaggle checkpoints are stored fp16; the CPU service needs float32 weights
+        import torch
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        AutoModelForSequenceClassification.from_pretrained(src, dtype=torch.float32).save_pretrained(dst, safe_serialization=True)
+        AutoTokenizer.from_pretrained(src).save_pretrained(dst)
     (dst / "labels.json").write_text(json.dumps(LABELS))
     (dst / "threshold.json").write_text(json.dumps(winner["threshold"]))
     (dst / "serving.json").write_text(json.dumps({"model_id": winner["id"], "input": winner["input"], "max_len": 128}))
