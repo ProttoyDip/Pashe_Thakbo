@@ -12,6 +12,9 @@ import random
 import time
 from pathlib import Path
 
+os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")  # no tokenizer threads across fork: avoids deadlocks
+HB_S = float(os.environ.get("PT_HB_S", "120"))  # heartbeat period (s); the Kaggle watchdog relies on output
+
 import numpy as np
 import pandas as pd
 import torch
@@ -38,7 +41,7 @@ def loader(df, tok, inp, labels, max_len, bs, shuffle, seed):
         out["labels"] = torch.tensor([x["labels"] for x in b])
         return out
     g = torch.Generator().manual_seed(seed)
-    return DataLoader(items, batch_size=bs, shuffle=shuffle, collate_fn=collate, generator=g)
+    return DataLoader(items, batch_size=bs, shuffle=shuffle, collate_fn=collate, generator=g, num_workers=0)
 
 
 @torch.no_grad()
@@ -103,6 +106,8 @@ def main():
     out = Path(a.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     hist, best, bad, t0 = [], -1.0, 0, time.time()
+    print(f"ready: n_train={len(tr)} n_val={len(va)} steps={steps} device={device}", flush=True)
+    step, last_hb = 0, time.time()
     for ep in range(epochs):
         model.train()
         tot = 0.0
@@ -120,6 +125,11 @@ def main():
             scaler.update()
             sched.step()
             tot += loss.item()
+            step += 1
+            if time.time() - last_hb >= HB_S:
+                mem = torch.cuda.memory_allocated() / 1e6 if device.type == "cuda" else 0.0
+                print(f"HB step={step} loss={loss.item():.4f} gpu_mem={mem:.0f}MB", flush=True)
+                last_hb = time.time()
         proba = predict(model, dl_va, device, fp16)
         f = macro_f1(list(va.label), proba, labels)
         hist.append({"epoch": ep + 1, "train_loss": round(tot / len(dl_tr), 4), "val_macro_f1": round(f, 4), "min": round((time.time() - t0) / 60, 1)})

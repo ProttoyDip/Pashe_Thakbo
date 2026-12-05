@@ -66,7 +66,11 @@ def dataset():
 
 # Notebook cells. CFG is embedded with repr() so it is a Python literal (False/True/None), never JSON.
 # PT_* environment variables exist only so the test can simulate a run off Kaggle.
-SETUP = r'''import glob, json, os, shutil, subprocess, sys, time, zipfile
+SETUP = r'''import glob, json, os, queue, shutil, subprocess, sys, threading, time, zipfile
+os.environ["HF_HUB_DOWNLOAD_TIMEOUT"] = "60"
+os.environ["TOKENIZERS_PARALLELISM"] = "false"
+os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
+os.environ["TQDM_DISABLE"] = "1"  # no \r progress bars in the watched output
 import numpy as np
 import pandas as pd
 import torch
@@ -93,6 +97,49 @@ os.makedirs(RES, exist_ok=True)
 T0 = time.time()
 BUDGET_H = 2.5  # no new run starts after 2.5 h, so a session stays under 3 h
 SIZE_LIMIT = 0.95e9  # keep each zip under 1 GB
+STALL_S = float(os.environ.get("PT_STALL_S", "900"))  # watchdog: kill a run silent for 15 min
+
+HF_TOKEN = None
+try:  # Kaggle Secret "HF_TOKEN" (Add-ons > Secrets); runs anonymously if it is missing
+    from kaggle_secrets import UserSecretsClient
+    HF_TOKEN = UserSecretsClient().get_secret("HF_TOKEN") or None
+except Exception:
+    HF_TOKEN = None
+if HF_TOKEN:
+    try:
+        from huggingface_hub import login
+        login(token=HF_TOKEN, add_to_git_credential=False)
+    except Exception as e:
+        print("HF login failed:", type(e).__name__, flush=True)
+        HF_TOKEN = None
+print("HF auth:", "yes" if HF_TOKEN else "no", flush=True)
+
+
+def predownload(repo, tries=3):
+    from huggingface_hub import HfApi, snapshot_download
+    for i in range(tries):
+        try:
+            files = HfApi().list_repo_files(repo, token=HF_TOKEN)
+            weights = ["model.safetensors"] if "model.safetensors" in files else ["pytorch_model.bin"]
+            allow = [f for f in files if f.endswith((".json", ".txt", ".model"))] + weights
+            return snapshot_download(repo, allow_patterns=allow, token=HF_TOKEN)
+        except Exception as e:
+            print(f"download {repo}: attempt {i + 1}/{tries} failed ({type(e).__name__})", flush=True)
+            time.sleep(15 * 2 ** i)
+    raise SystemExit(f"could not download {repo} after {tries} attempts")
+
+
+CHILD_ENV = {**os.environ, "PYTHONUNBUFFERED": "1", "TOKENIZERS_PARALLELISM": "false"}
+if os.environ.get("PT_SKIP_DOWNLOAD") != "1":
+    predownload(CFG["hf"])
+    probe = ("from transformers import AutoModelForSequenceClassification as M, AutoTokenizer as T; "
+             f"T.from_pretrained({CFG['hf']!r}); M.from_pretrained({CFG['hf']!r}, num_labels=9)")
+    offline = {**CHILD_ENV, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
+    if subprocess.run([sys.executable, "-c", probe], env=offline, capture_output=True).returncode == 0:
+        CHILD_ENV = offline
+        print("model cached: training subprocesses run offline", flush=True)
+    else:
+        print("offline load check failed: training subprocesses keep (authenticated) HF access", flush=True)
 
 
 def finished():
@@ -114,11 +161,44 @@ print("resume: finished runs already saved:", [r["run"] for r in finished()] or 
 TRAIN = r'''from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 
-def run(args):
+stalled = []
+
+
+def run(args, label):
+    """Run one training subprocess under a watchdog: no output for STALL_S seconds -> kill, log STALLED."""
     t = time.time()
-    r = subprocess.run([sys.executable, "-m", "ml.train.train_transformer", *args, "--data_dir", DATA], cwd=WORK)
-    print("exit", r.returncode, "after", round((time.time() - t) / 60, 1), "min", flush=True)
-    return r.returncode == 0
+    p = subprocess.Popen([sys.executable, "-u", "-m", "ml.train.train_transformer", *args, "--data_dir", DATA],
+                         cwd=WORK, env=CHILD_ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         text=True, encoding="utf-8", errors="replace", bufsize=1)
+    q = queue.Queue()
+
+    def pump():
+        for ln in p.stdout:
+            q.put(ln)
+        q.put(None)
+    threading.Thread(target=pump, daemon=True).start()
+    last = time.time()
+    while True:
+        try:
+            ln = q.get(timeout=1)
+        except queue.Empty:
+            if time.time() - last > STALL_S:
+                p.kill()
+                p.wait()
+                print(f"STALLED {label}", flush=True)
+                stalled.append(label)
+                make_zip(f"res_{MID}_partial.zip")
+                return False
+            continue
+        if ln is None:
+            break
+        last = time.time()
+        if ln.startswith("HB "):
+            ln = f"HB {label} " + ln[3:]  # HB <variant> s<seed> step=.. loss=.. gpu_mem=..
+        print(ln, end="", flush=True)
+    rc = p.wait()
+    print("exit", rc, "after", round((time.time() - t) / 60, 1), "min", flush=True)
+    return rc == 0
 
 
 def du(p):
@@ -197,7 +277,7 @@ for inp in CFG["inputs"]:
     need_s1 = any(f"{tag}_s{s}" not in done for s in CFG["seeds"])
     ok1 = os.path.exists(os.path.join(s1, "best", "config.json"))
     if need_s1 and not ok1:
-        ok1 = run(["--model", CFG["hf"], "--stage", "1", "--seed", "42", "--input", inp, "--out_dir", s1])
+        ok1 = run(["--model", CFG["hf"], "--stage", "1", "--seed", "42", "--input", inp, "--out_dir", s1], f"{tag}_stage1 s42")
     if ok1:
         shutil.copy(os.path.join(s1, "metrics.json"), os.path.join(RES, f"{tag}_stage1_metrics.json"))
     variants = [(tag, os.path.join(s1, "best"))] if (ok1 or not need_s1) else []
@@ -218,16 +298,16 @@ for inp in CFG["inputs"]:
             args = ["--model", CFG["hf"], "--stage", "2", "--seed", str(seed), "--input", inp, "--out_dir", od]
             if init:
                 args += ["--init_from", init]
-            if run(args):
+            if run(args, f"{vtag} s{seed}"):
                 save_run(vtag, seed, inp, od, init)
             else:
                 skipped.append(name)
-print("training finished; skipped:", skipped or "none", flush=True)
+print("training finished; skipped:", skipped or "none", "| stalled:", stalled or "none", flush=True)
 '''
 
 FINAL = r'''runs = finished()
 summary = {"model": MID, "hf": CFG["hf"], "gpu": GPU, "seeds": CFG["seeds"], "inputs": CFG["inputs"],
-           "ablation": CFG["ablation"], "runs": runs, "skipped": skipped,
+           "ablation": CFG["ablation"], "runs": runs, "skipped": skipped, "stalled": stalled,
            "minutes_this_session": round((time.time() - T0) / 60, 1)}
 json.dump(summary, open(os.path.join(RES, "summary.json"), "w"), indent=2)
 print(json.dumps({r["run"]: r["val_macro_f1"] for r in runs}, indent=1))
@@ -276,8 +356,20 @@ def push(mid, seeds=None):
     user = username()
     d = build(mid, user, seeds)
     print(k("kernels", "push", "-p", str(d), "--accelerator", "NvidiaTeslaT4", "--no-run").strip())
-    print(f"OPEN {url(mid, user)}  (est. {EST_MIN[mid]} min on T4)")
+    left = remaining(mid, seeds)
+    print(f"OPEN {url(mid, user)} | remaining runs: {', '.join(left) or 'none'} | est. {EST_MIN[mid]} min on T4 (estimate)")
     return url(mid, user)
+
+
+def remaining(mid, seeds=None):
+    """Runs not yet imported locally (results/kaggle/<MID>/results/<variant>/val_proba_s<seed>.npy)."""
+    _, inputs, ablation = MODELS[mid]
+    got = ROOT / "results" / "kaggle" / mid / "results"
+    out = []
+    for inp in inputs:
+        for v in [f"{mid}_{inp}"] + ([f"{mid}_{inp}_s2only"] if ablation else []):
+            out += [f"{v}_s{s}" for s in (seeds or SEEDS) if not (got / v / f"val_proba_s{s}.npy").exists()]
+    return out
 
 
 def status(mid):

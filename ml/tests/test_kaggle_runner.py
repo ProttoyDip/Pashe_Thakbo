@@ -53,7 +53,7 @@ def test_old_json_embedding_would_be_caught():
 
 
 FAKE_TRAINER = """
-import argparse, json, os, shutil, sys
+import argparse, json, os, shutil, sys, time
 import numpy as np, pandas as pd
 ap = argparse.ArgumentParser()
 for x in ("--model", "--stage", "--seed", "--input", "--out_dir", "--data_dir", "--init_from"):
@@ -63,6 +63,8 @@ here = os.path.dirname(os.path.abspath(__file__))
 log = os.path.join(here, "calls.log")
 n_calls = sum(1 for _ in open(log)) if os.path.exists(log) else 0
 open(log, "a").write(f"stage{a.stage} {a.input} s{a.seed}\\n")
+if os.environ.get("FAKE_HANG_CALL") == str(n_calls + 1):
+    time.sleep(120)  # silent hang: the notebook watchdog must kill this
 if os.environ.get("FAKE_FAIL_FROM") and n_calls + 1 >= int(os.environ["FAKE_FAIL_FROM"]):
     sys.exit(1)
 os.makedirs(a.out_dir, exist_ok=True)
@@ -107,7 +109,7 @@ def test_simulated_run_partial_zip_resume_and_done(tmp_path, monkeypatch, capsys
     from ml.train import import_kaggle, select_winner
     fake_dataset(tmp_path)
     for k, v in {"PT_WORK": tmp_path / "work", "PT_INPUT": tmp_path / "input", "PT_RUNS": tmp_path / "runs",
-                 "PT_ALLOW_CPU": "1", "FAKE_FAIL_FROM": "3"}.items():
+                 "PT_ALLOW_CPU": "1", "PT_SKIP_DOWNLOAD": "1", "FAKE_FAIL_FROM": "3"}.items():
         monkeypatch.setenv(k, str(v))
     (tmp_path / "work").mkdir()
     monkeypatch.setattr(kr, "BUILD", tmp_path / "build")
@@ -117,6 +119,7 @@ def test_simulated_run_partial_zip_resume_and_done(tmp_path, monkeypatch, capsys
     # session 1: Stage 1 (call 1) and the first Stage-2 run (call 2) succeed, every later call fails
     run_cells(cells, 2)
     out = capsys.readouterr().out
+    assert "HF auth: no" in out  # no Kaggle secret off Kaggle: runs anonymously, never prints a token
     assert "SAVED M3_text_bn s42 val_macro_f1=0.50042" in out
     part = work / "res_M3_partial.zip"
     with zipfile.ZipFile(part) as z:
@@ -154,3 +157,25 @@ def test_simulated_run_partial_zip_resume_and_done(tmp_path, monkeypatch, capsys
     assert sorted(p.name for p in (dest / "M3_text_raw").iterdir()) == [
         "best_s42", "metrics_s13.json", "metrics_s42.json", "val_preds_s13.csv", "val_preds_s42.csv",
         "val_proba_s13.npy", "val_proba_s42.npy"]
+
+
+def test_watchdog_kills_silent_run_and_moves_on(tmp_path, monkeypatch, capsys):
+    fake_dataset(tmp_path)
+    for k, v in {"PT_WORK": tmp_path / "work", "PT_INPUT": tmp_path / "input", "PT_RUNS": tmp_path / "runs",
+                 "PT_ALLOW_CPU": "1", "PT_SKIP_DOWNLOAD": "1", "PT_STALL_S": "2",
+                 "FAKE_HANG_CALL": "2"}.items():  # call 2 = first Stage-2 run (M3_text_bn s42) hangs silently
+        monkeypatch.setenv(k, str(v))
+    (tmp_path / "work").mkdir()
+    monkeypatch.setattr(kr, "BUILD", tmp_path / "build")
+    cells = code_cells(kr.build("M3", "someuser", seeds=[42]))
+    run_cells(cells, 3)
+    out = capsys.readouterr().out
+    assert "STALLED M3_text_bn s42" in out
+    assert "SAVED M3_text_raw s42" in out  # moved on to the next run
+    assert out.rstrip().splitlines()[-1].startswith("DONE M3 ")
+    work = tmp_path / "work"
+    summary = json.loads((work / "results" / "M3" / "summary.json").read_text())
+    assert summary["stalled"] == ["M3_text_bn s42"]
+    assert [r["run"] for r in summary["runs"]] == ["M3_text_raw_s42"]
+    with zipfile.ZipFile(work / "res_M3_partial.zip") as z:
+        assert z.testzip() is None
