@@ -33,7 +33,7 @@ def classify(client, model, system, text, tries=4):
         try:
             t0 = time.perf_counter()
             extra = {} if model.startswith("gpt-5") else {"temperature": 0}  # gpt-5.x rejects a custom temperature
-            r = client.chat.completions.create(model=model, max_tokens=60 if not model.startswith("gpt-5") else 2000, **extra,
+            r = client.chat.completions.create(model=model, max_tokens=2000, **extra,  # reasoning models spend tokens before the JSON
                                                messages=[{"role": "system", "content": system},
                                                          {"role": "user", "content": f"Message: {text}\nAnswer:"}])
             ms = (time.perf_counter() - t0) * 1000

@@ -11,3 +11,7 @@ One line per decision made without asking.
 7. Generator for nv_eval and the M5 LLM: nvidia/nemotron-3-ultra-550b-a55b (NVIDIA Nemotron family, not Claude). Kimi K3.1 Pro returned 503 (overloaded); Mistral Large 4 took ~12 min per batch and dropped connections.
 8. User supplied an Experiential Labs gateway key mid-run (XPL_API_KEY in .env) and asked to "use the best models". Second independent eval slice generated with gemini-3.1-pro-preview (Google Gemini Pro), 20 rows/class, source tag "gx", half val / half test, never in train. Claude models on that gateway were not used for eval data.
 9. Transliterator CER vs BanTH Bangla column = 0.759 on 500 rows (very poor). Added an M3 (BanglishBERT) text_raw variant, since its vocabulary covers Latin script; BanglaBERT (M2) stays text_bn only as specified.
+10. Kaggle allows 2 batch GPU sessions at once, so M4 is pushed only after M2 or M3 finishes.
+11. M1 text_bn's p95 latency is 2,214 ms on CPU because the T5 transliterator runs per message. Any text_bn variant therefore risks the 400 ms limit; the selection script measures each one rather than assuming.
+12. M5 is run with two LLMs: gpt-5.5 (XPL gateway; it rejects `temperature`, so that parameter is omitted) and Nemotron Ultra (NVIDIA). Nemotron also wrote the nv eval rows, so its by-source breakdown is reported separately.
+13. M5 first Nemotron val run scored 0.046 because max_tokens=60 truncated its JSON after hidden reasoning (finish_reason=length). Fixed: max_tokens=2000 for every model; rerun. The broken run is discarded.
