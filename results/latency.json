@@ -1,0 +1,23 @@
+{
+  "csebuetnlp/banglabert|text_bn": {
+    "p50_ms": 568.1,
+    "p95_ms": 1504.1,
+    "n": 200,
+    "threads": 4,
+    "size_mb": 443.6
+  },
+  "csebuetnlp/banglishbert|text_raw": {
+    "p50_ms": 58.4,
+    "p95_ms": 70.8,
+    "n": 200,
+    "threads": 4,
+    "size_mb": 443.4
+  },
+  "FacebookAI/xlm-roberta-base|text_raw": {
+    "p50_ms": 55.2,
+    "p95_ms": 64.4,
+    "n": 200,
+    "threads": 4,
+    "size_mb": 1129.3
+  }
+}

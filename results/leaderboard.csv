@@ -1,0 +1,8 @@
+id,model,where,source,partial,input,stage1,seeds,macro_f1,ci_lo,ci_hi,lowest_class_f1,lowest_class,f1_bn,f1_banglish,f1_en,f1_opus,f1_nv,f1_gx,f1_team,ece,p50_ms,p95_ms,size_mb,data_label
+M5_nemotron-3-ultra-550b-a55b,M5,api,api,False,text_raw,False,0,0.9914,0.9813,0.9979,0.9623,stalking,0.9902,0.9897,1.0,0.9907,0.9941,0.9889,,0.0645,4170.1,11226.7,,Synthetic-data
+M5_gpt-5.5,M5,api,api,False,text_raw,False,0,0.9852,0.9737,0.9956,0.932,unclear,0.9808,0.9897,0.9861,0.9783,0.987,1.0,,0.0905,2088.5,5206.9,,Synthetic-data
+M3_text_raw_s2only_cpu,M3,laptop-cpu,CPU run,False,text_raw,False,13/2026/42,0.8652,0.8367,0.8893,0.7701,unclear,0.9143,0.8107,0.8663,0.896,0.8244,0.8566,,0.0537,58.4,70.8,443.4,Synthetic-data
+M4_text_raw_s2only_cpu,M4,laptop-cpu,CPU run,False,text_raw,False,13/2026/42,0.8518,0.8225,0.8777,0.7336,unclear,0.8862,0.8245,0.8288,0.9022,0.7857,0.8372,,0.0495,55.2,64.4,1129.3,Synthetic-data
+M1_text_raw,M1,laptop-cpu,CPU run,False,text_raw,False,0,0.8511,0.8151,0.8797,0.6596,unclear,0.862,0.8573,0.796,0.8928,0.7946,0.8466,,0.1593,1.9,3.4,2.4,Synthetic-data
+M2_text_bn_s2only_cpu,M2,laptop-cpu,CPU run,False,text_bn,False,42,0.6624,0.6152,0.7027,0.6237,unclear,0.9162,0.5192,0.3038,0.707,0.602,0.6701,,0.231,568.1,1504.1,443.6,Synthetic-data
+M1_text_bn,M1,laptop-cpu,CPU run,False,text_bn,False,0,0.657,0.612,0.7004,0.5614,stalking,0.88,0.5332,0.3039,0.7187,0.5889,0.6264,,0.2809,594.3,2214.4,2.1,Synthetic-data
