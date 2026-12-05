@@ -1,7 +1,7 @@
 """Drive Kaggle GPU training through the Kaggle CLI. Never prints keys.
 
 python -m ml.train.kaggle_runner dataset          # create/version the private dataset <user>/pashe-thakbo-processed
-python -m ml.train.kaggle_runner push M2          # create/update the notebook, print its URL (run it interactively)
+python -m ml.train.kaggle_runner push M2          # save the notebook on Kaggle without running it, print OPEN <url>
 python -m ml.train.kaggle_runner build M2         # write the notebook locally only
 python -m ml.train.kaggle_runner wait M2          # poll every 2 min until done, then download metrics
 python -m ml.train.kaggle_runner fetch M2 [regex] # download outputs matching regex into results/kaggle/M2
@@ -65,103 +65,181 @@ def dataset():
 
 
 # Notebook cells. CFG is embedded with repr() so it is a Python literal (False/True/None), never JSON.
-SETUP = r'''import glob, json, os, shutil, subprocess, sys, time
+# PT_* environment variables exist only so the test can simulate a run off Kaggle.
+SETUP = r'''import glob, json, os, shutil, subprocess, sys, time, zipfile
+import numpy as np
+import pandas as pd
 import torch
 CFG = __CFG__
 MID = CFG["id"]
-if not torch.cuda.is_available():
+WORK = os.environ.get("PT_WORK", "/kaggle/working")
+INPUT = os.environ.get("PT_INPUT", "/kaggle/input")
+RUNS = os.environ.get("PT_RUNS", "/kaggle/tmp_runs")
+if torch.cuda.is_available():
+    GPU = torch.cuda.get_device_name(0)
+elif os.environ.get("PT_ALLOW_CPU") == "1":
+    GPU = "cpu (test)"
+else:
     raise SystemExit("NO GPU: set Session options > Accelerator to GPU T4 x2, then Run All")
-print("GPU", torch.cuda.get_device_name(0), "torch", torch.__version__, flush=True)
-hits = glob.glob("/kaggle/input/**/ml/train/train_transformer.py", recursive=True)
+print("GPU", GPU, "torch", torch.__version__, flush=True)
+hits = glob.glob(f"{INPUT}/**/ml/train/train_transformer.py", recursive=True)
 assert hits, "dataset pashe-thakbo-processed is not attached (Add Input)"
 SRC = os.path.dirname(os.path.dirname(os.path.dirname(hits[0])))
-WORK = "/kaggle/working"
 shutil.copytree(os.path.join(SRC, "ml"), os.path.join(WORK, "ml"), dirs_exist_ok=True)
 DATA = os.path.join(SRC, "data")
-RES = os.path.join(WORK, "results", MID)
-RUNS = "/kaggle/tmp_runs"
+RES = os.path.join(WORK, "results", MID)  # everything in here is zipped
+S1 = os.path.join(WORK, "stage1")  # Stage-1 checkpoints, kept (not zipped) so a resumed session skips Stage 1
 os.makedirs(RES, exist_ok=True)
 T0 = time.time()
-BUDGET_H = 2.5  # no new run starts after 2.5 h, so the notebook stays under 3 h
+BUDGET_H = 2.5  # no new run starts after 2.5 h, so a session stays under 3 h
+SIZE_LIMIT = 0.95e9  # keep each zip under 1 GB
+
+
+def finished():
+    out = []
+    for d in sorted(os.listdir(RES)):
+        mp = os.path.join(RES, d, "metrics.json")
+        if d.endswith(".tmp") or not os.path.exists(mp):
+            continue
+        m = json.load(open(mp))
+        out.append({"run": d, "variant": d.rsplit("_s", 1)[0], "seed": int(d.rsplit("_s", 1)[1]),
+                    "input": m.get("input"), "stage1": m.get("stage1"), "val_macro_f1": m["best_val_macro_f1"],
+                    "checkpoint": os.path.isdir(os.path.join(RES, d, "best"))})
+    return out
+
+
+print("resume: finished runs already saved:", [r["run"] for r in finished()] or "none", flush=True)
 '''
 
-TRAIN = r'''def run(args):
+TRAIN = r'''from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+
+def run(args):
     t = time.time()
     r = subprocess.run([sys.executable, "-m", "ml.train.train_transformer", *args, "--data_dir", DATA], cwd=WORK)
     print("exit", r.returncode, "after", round((time.time() - t) / 60, 1), "min", flush=True)
     return r.returncode == 0
 
 
-summary = {"model": MID, "hf": CFG["hf"], "gpu": torch.cuda.get_device_name(0), "seeds": CFG["seeds"],
-           "inputs": CFG["inputs"], "runs": [], "skipped": []}
-for inp in CFG["inputs"]:
-    tag = f"{MID}_{inp}"
-    s1 = f"{RUNS}/{tag}_stage1"
-    ok1 = run(["--model", CFG["hf"], "--stage", "1", "--seed", "42", "--input", inp, "--out_dir", s1])
-    if ok1:
-        shutil.copy(s1 + "/metrics.json", f"{RES}/{tag}_stage1_metrics.json")
-        variants = [(tag, s1 + "/best")]
-    else:
-        summary["skipped"].append(f"{tag}_stage1")
-        variants = []
-    if CFG["ablation"] or not ok1:
-        variants.append((tag + "_s2only", None))
-    for vtag, init in variants:
-        for seed in CFG["seeds"]:
-            if (time.time() - T0) / 3600 > BUDGET_H:
-                summary["skipped"].append(f"{vtag}_s{seed}")
-                continue
-            od = f"{RUNS}/{vtag}_s{seed}"
-            args = ["--model", CFG["hf"], "--stage", "2", "--seed", str(seed), "--input", inp, "--out_dir", od]
-            if init:
-                args += ["--init_from", init]
-            if not run(args):
-                summary["skipped"].append(f"{vtag}_s{seed}")
-                continue
-            m = json.load(open(f"{od}/metrics.json"))
-            vd = f"{RES}/{vtag}"
-            os.makedirs(vd, exist_ok=True)
-            shutil.copy(f"{od}/metrics.json", f"{vd}/metrics_s{seed}.json")
-            shutil.copy(f"{od}/val_proba.npy", f"{vd}/val_proba_s{seed}.npy")
-            shutil.copytree(f"{od}/best", f"{vd}/best_s{seed}", dirs_exist_ok=True)  # best epoch of this seed
-            shutil.rmtree(od, ignore_errors=True)
-            summary["runs"].append({"variant": vtag, "seed": seed, "input": inp,
-                                    "val_macro_f1": m["best_val_macro_f1"], "stage1": bool(init)})
-            json.dump(summary, open(f"{RES}/summary.json", "w"), indent=2)
-print(json.dumps(summary, indent=1))
-'''
-
-FINAL = r'''from transformers import AutoModelForSequenceClassification
-for ck in sorted(glob.glob(f"{RES}/*/best_s*")):  # fp16 halves the zip; the importer loads them as float32
-    AutoModelForSequenceClassification.from_pretrained(ck).half().save_pretrained(ck, safe_serialization=True)
-
-
 def du(p):
     return sum(os.path.getsize(os.path.join(a, f)) for a, _, fs in os.walk(p) for f in fs)
 
 
-summary["pruned"] = []
-if du(RES) > 1.8e9:  # keep the zip under 2 GB: then keep only the best seed's checkpoint per variant
-    by = {}
-    for r in summary["runs"]:
+def prune():
+    """Over the size limit: keep only the best seed's checkpoint per variant; metrics and predictions stay."""
+    if du(RES) <= SIZE_LIMIT:
+        return []
+    by, pruned = {}, []
+    for r in finished():
         by.setdefault(r["variant"], []).append(r)
-    for v, rs in by.items():
-        keep = max(rs, key=lambda r: r["val_macro_f1"])["seed"]
+    for rs in by.values():
+        keep = max(rs, key=lambda r: r["val_macro_f1"])["run"]
         for r in rs:
-            p = f"{RES}/{v}/best_s{r['seed']}"
-            if r["seed"] != keep and os.path.isdir(p):
+            p = os.path.join(RES, r["run"], "best")
+            if r["run"] != keep and os.path.isdir(p):
                 shutil.rmtree(p)
-                summary["pruned"].append(f"{v}/best_s{r['seed']}")
-summary["minutes"] = round((time.time() - T0) / 60, 1)
-json.dump(summary, open(f"{RES}/summary.json", "w"), indent=2)
-# same as `!cd /kaggle/working && zip -rq res_<MODEL>.zip results/<MODEL>`, written as Python so the cell compiles
-if subprocess.run(f"cd /kaggle/working && zip -rq res_{MID}.zip results/{MID}", shell=True).returncode != 0:
-    shutil.make_archive(f"/kaggle/working/res_{MID}", "zip", "/kaggle/working", f"results/{MID}")
-size_mb = os.path.getsize(f"/kaggle/working/res_{MID}.zip") / 1e6
-print(f"DONE {MID} {size_mb:.0f}")
+                pruned.append(r["run"])
+    return pruned
+
+
+def make_zip(name):
+    """Atomic: build tmp_<name>, then os.replace, so a complete zip always exists under <name>."""
+    tmp, dst = os.path.join(WORK, "tmp_" + name), os.path.join(WORK, name)
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    try:
+        ok = subprocess.run(["zip", "-rq", "-1", tmp, f"results/{MID}"], cwd=WORK).returncode == 0
+    except FileNotFoundError:
+        ok = False
+    if not ok:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        shutil.make_archive(tmp[:-4], "zip", WORK, f"results/{MID}")
+    os.replace(tmp, dst)
+    return os.path.getsize(dst) / 1e6
+
+
+def save_run(vtag, seed, inp, od, init):
+    """Right after a run: fp16 checkpoint, metrics.json, val_preds.csv, then a fresh partial zip."""
+    rd = os.path.join(RES, f"{vtag}_s{seed}")
+    tmp = rd + ".tmp"
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp)
+    m = json.load(open(os.path.join(od, "metrics.json")))
+    m.update({"variant": vtag, "seed": seed, "input": inp, "stage1": bool(init), "hf": CFG["hf"]})
+    labels = json.load(open(os.path.join(od, "best", "labels.json")))
+    proba = np.load(os.path.join(od, "val_proba.npy"))
+    va = pd.read_csv(os.path.join(DATA, "stage2_val.csv")).dropna(subset=[inp])
+    preds = pd.DataFrame(proba, columns=[f"p_{l}" for l in labels])
+    preds.insert(0, "pred", [labels[i] for i in proba.argmax(1)])
+    preds.insert(0, "label", va.label.values)
+    preds.insert(0, "row", va.index.values)
+    preds.to_csv(os.path.join(tmp, "val_preds.csv"), index=False)
+    np.save(os.path.join(tmp, "val_proba.npy"), proba)
+    ck = os.path.join(tmp, "best")  # only what is needed to reload and evaluate: fp16 weights, config, tokenizer, labels
+    AutoModelForSequenceClassification.from_pretrained(os.path.join(od, "best")).half().save_pretrained(ck, safe_serialization=True)
+    AutoTokenizer.from_pretrained(os.path.join(od, "best")).save_pretrained(ck)
+    shutil.copy(os.path.join(od, "best", "labels.json"), os.path.join(ck, "labels.json"))
+    json.dump(m, open(os.path.join(tmp, "metrics.json"), "w"), indent=2)
+    shutil.rmtree(rd, ignore_errors=True)
+    os.replace(tmp, rd)
+    shutil.rmtree(od, ignore_errors=True)
+    prune()
+    mb = make_zip(f"res_{MID}_partial.zip")
+    print(f"SAVED {vtag} s{seed} val_macro_f1={m['best_val_macro_f1']} zip={mb:.0f}", flush=True)
+
+
+done = {r["run"] for r in finished()}
+skipped = []
+for inp in CFG["inputs"]:
+    tag = f"{MID}_{inp}"
+    s1 = os.path.join(S1, tag)
+    need_s1 = any(f"{tag}_s{s}" not in done for s in CFG["seeds"])
+    ok1 = os.path.exists(os.path.join(s1, "best", "config.json"))
+    if need_s1 and not ok1:
+        ok1 = run(["--model", CFG["hf"], "--stage", "1", "--seed", "42", "--input", inp, "--out_dir", s1])
+    if ok1:
+        shutil.copy(os.path.join(s1, "metrics.json"), os.path.join(RES, f"{tag}_stage1_metrics.json"))
+    variants = [(tag, os.path.join(s1, "best"))] if (ok1 or not need_s1) else []
+    if not variants:
+        skipped.append(f"{tag}_stage1")
+    if CFG["ablation"] or not variants:
+        variants.append((tag + "_s2only", None))
+    for vtag, init in variants:
+        for seed in CFG["seeds"]:
+            name = f"{vtag}_s{seed}"
+            if name in done:
+                print("skip, already saved:", name, flush=True)
+                continue
+            if (time.time() - T0) / 3600 > BUDGET_H:
+                skipped.append(name)
+                continue
+            od = os.path.join(RUNS, name)
+            args = ["--model", CFG["hf"], "--stage", "2", "--seed", str(seed), "--input", inp, "--out_dir", od]
+            if init:
+                args += ["--init_from", init]
+            if run(args):
+                save_run(vtag, seed, inp, od, init)
+            else:
+                skipped.append(name)
+print("training finished; skipped:", skipped or "none", flush=True)
+'''
+
+FINAL = r'''runs = finished()
+summary = {"model": MID, "hf": CFG["hf"], "gpu": GPU, "seeds": CFG["seeds"], "inputs": CFG["inputs"],
+           "ablation": CFG["ablation"], "runs": runs, "skipped": skipped,
+           "minutes_this_session": round((time.time() - T0) / 60, 1)}
+json.dump(summary, open(os.path.join(RES, "summary.json"), "w"), indent=2)
+print(json.dumps({r["run"]: r["val_macro_f1"] for r in runs}, indent=1))
+mb = make_zip(f"res_{MID}.zip")
+with zipfile.ZipFile(os.path.join(WORK, f"res_{MID}.zip")) as z:
+    bad = z.testzip()
+assert bad is None, f"corrupt member in res_{MID}.zip: {bad}"
+print(f"DONE {MID} {mb:.0f}")
 '''
 
 CELLS = (SETUP, TRAIN, FINAL)
+EST_MIN = {"M2": 30, "M3": 40, "M4": 75}  # estimates on one T4, not measurements
 
 
 def url(mid, user="prottoysahadip08"):
@@ -183,32 +261,22 @@ def build(mid, user, seeds=None):
           "nbformat": 4, "nbformat_minor": 4}
     (d / "train_kernel.ipynb").write_text(json.dumps(nb, indent=1), encoding="utf-8")
     slug = f"pashe-thakbo-train-{mid.lower()}"
+    # The push API has no persistence field: "Persistence: Files only" must be set in the editor (Session options).
     (d / "kernel-metadata.json").write_text(json.dumps({
         "id": f"{user}/{slug}", "title": slug, "code_file": "train_kernel.ipynb", "language": "python",
         "kernel_type": "notebook", "is_private": True, "enable_gpu": True, "enable_internet": True,
+        "machine_shape": "NvidiaTeslaT4",
         "dataset_sources": [f"{user}/{DS_SLUG}"], "competition_sources": [], "kernel_sources": []}))
     return d
 
 
 def push(mid, seeds=None):
-    """Create/update the notebook on Kaggle so it can be opened and run interactively (Run All).
-    The push also queues a batch run; we do not rely on it. If the batch GPU session limit blocks the push,
-    push without GPU: the batch run then stops at the GPU check, and the accelerator is chosen in the editor."""
+    """Save the notebook on Kaggle without running it (Quick Save, --no-run): no batch GPU session is used.
+    It is then run interactively from the editor (Run All)."""
     user = username()
     d = build(mid, user, seeds)
-    r = subprocess.run([KAGGLE_BIN, "kernels", "push", "-p", str(d), "--accelerator", os.environ.get("KAGGLE_ACCEL", "NvidiaTeslaT4")],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
-    out = (r.stdout or "") + (r.stderr or "")
-    if "session count" in out or "error" in out.lower():
-        print("GPU push refused:", out.strip()[-200:], "-> pushing the draft without GPU")
-        meta = json.loads((d / "kernel-metadata.json").read_text())
-        meta["enable_gpu"] = False
-        (d / "kernel-metadata.json").write_text(json.dumps(meta))
-        print(k("kernels", "push", "-p", str(d)).strip())
-        print("In the editor: Session options > Accelerator = GPU T4 x2, Internet = On, then Run All")
-    else:
-        print(out.strip())
-    print(url(mid, user))
+    print(k("kernels", "push", "-p", str(d), "--accelerator", "NvidiaTeslaT4", "--no-run").strip())
+    print(f"OPEN {url(mid, user)}  (est. {EST_MIN[mid]} min on T4)")
     return url(mid, user)
 
 

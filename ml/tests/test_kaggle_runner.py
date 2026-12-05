@@ -3,6 +3,7 @@ import ast
 import io
 import json
 import tokenize
+import zipfile
 
 import pytest
 
@@ -25,7 +26,8 @@ def test_notebook_cells_compile_without_json_literals(mid, tmp_path, monkeypatch
         ast.parse(src)
         names = {t.string for t in tokenize.generate_tokens(io.StringIO(src).readline) if t.type == tokenize.NAME}
         assert not names & {"false", "true", "null"}, f"JSON literal in {mid} cell {i}"
-    assert cells[-1].rstrip().endswith('print(f"DONE {MID} {size_mb:.0f}")')
+    assert cells[-1].rstrip().splitlines()[-1] == 'print(f"DONE {MID} {mb:.0f}")'
+    assert "make_zip(f\"res_{MID}_partial.zip\")" in cells[1]
     assert "res_{MID}.zip" in cells[-1]
 
 
@@ -40,7 +42,7 @@ def test_embedded_config_is_python(mid, tmp_path, monkeypatch):
     assert ns["CFG"] == {"id": mid, "hf": hf, "inputs": inputs, "ablation": ablation, "seeds": [42]}
     meta = json.loads((d / "kernel-metadata.json").read_text())
     assert meta["kernel_type"] == "notebook" and meta["code_file"] == "train_kernel.ipynb"
-    assert meta["enable_gpu"] and meta["enable_internet"]
+    assert meta["enable_gpu"] and meta["enable_internet"] and meta["is_private"]
     assert meta["dataset_sources"] == ["someuser/pashe-thakbo-processed"]
 
 
@@ -48,3 +50,107 @@ def test_old_json_embedding_would_be_caught():
     src = "CFG = " + json.dumps({"ablation": False})
     names = {t.string for t in tokenize.generate_tokens(io.StringIO(src).readline) if t.type == tokenize.NAME}
     assert "false" in names
+
+
+FAKE_TRAINER = """
+import argparse, json, os, shutil, sys
+import numpy as np, pandas as pd
+ap = argparse.ArgumentParser()
+for x in ("--model", "--stage", "--seed", "--input", "--out_dir", "--data_dir", "--init_from"):
+    ap.add_argument(x)
+a = ap.parse_args()
+here = os.path.dirname(os.path.abspath(__file__))
+log = os.path.join(here, "calls.log")
+n_calls = sum(1 for _ in open(log)) if os.path.exists(log) else 0
+open(log, "a").write(f"stage{a.stage} {a.input} s{a.seed}\\n")
+if os.environ.get("FAKE_FAIL_FROM") and n_calls + 1 >= int(os.environ["FAKE_FAIL_FROM"]):
+    sys.exit(1)
+os.makedirs(a.out_dir, exist_ok=True)
+shutil.copytree(os.path.join(here, "tiny"), os.path.join(a.out_dir, "best"), dirs_exist_ok=True)
+labels = json.load(open(os.path.join(here, "tiny", "labels.json")))
+n = len(pd.read_csv(os.path.join(a.data_dir, "stage2_val.csv")).dropna(subset=[a.input]))
+np.save(os.path.join(a.out_dir, "val_proba.npy"), np.random.RandomState(int(a.seed)).dirichlet(np.ones(len(labels)), n))
+json.dump({"best_val_macro_f1": 0.5 + int(a.seed) / 1e5}, open(os.path.join(a.out_dir, "metrics.json"), "w"))
+"""
+
+
+def fake_dataset(root):
+    from transformers import BertConfig, BertForSequenceClassification, BertTokenizerFast
+    from ml.train.generate import LABELS
+    train = root / "input" / "ds" / "ml" / "train"
+    train.mkdir(parents=True)
+    (root / "input" / "ds" / "ml" / "__init__.py").write_text("")
+    (train / "__init__.py").write_text("")
+    (train / "train_transformer.py").write_text(FAKE_TRAINER)
+    tiny = train / "tiny"
+    tiny.mkdir()
+    (tiny / "vocab.txt").write_text("\n".join(["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", "a", "b"]))
+    BertTokenizerFast(vocab_file=str(tiny / "vocab.txt")).save_pretrained(tiny)
+    cfg = BertConfig(vocab_size=7, hidden_size=8, num_hidden_layers=1, num_attention_heads=2, intermediate_size=16,
+                     num_labels=len(LABELS))
+    BertForSequenceClassification(cfg).save_pretrained(tiny, safe_serialization=True)
+    (tiny / "labels.json").write_text(json.dumps(LABELS))
+    data = root / "input" / "ds" / "data"
+    data.mkdir()
+    (data / "stage2_val.csv").write_text("label,text_raw,text_bn,lang,source\n" +
+                                         "".join(f"{l},a b,a,bn,nv\n" for l in LABELS))
+
+
+def run_cells(cells, upto):
+    ns = {"__name__": "__main__"}
+    for c in cells[:upto]:
+        exec(compile(c, "cell", "exec"), ns)
+    return ns
+
+
+def test_simulated_run_partial_zip_resume_and_done(tmp_path, monkeypatch, capsys):
+    from ml.train import import_kaggle, select_winner
+    fake_dataset(tmp_path)
+    for k, v in {"PT_WORK": tmp_path / "work", "PT_INPUT": tmp_path / "input", "PT_RUNS": tmp_path / "runs",
+                 "PT_ALLOW_CPU": "1", "FAKE_FAIL_FROM": "3"}.items():
+        monkeypatch.setenv(k, str(v))
+    (tmp_path / "work").mkdir()
+    monkeypatch.setattr(kr, "BUILD", tmp_path / "build")
+    cells = code_cells(kr.build("M3", "someuser", seeds=[42, 13]))
+    work = tmp_path / "work"
+
+    # session 1: Stage 1 (call 1) and the first Stage-2 run (call 2) succeed, every later call fails
+    run_cells(cells, 2)
+    out = capsys.readouterr().out
+    assert "SAVED M3_text_bn s42 val_macro_f1=0.50042" in out
+    part = work / "res_M3_partial.zip"
+    with zipfile.ZipFile(part) as z:
+        assert z.testzip() is None
+        names = z.namelist()
+    assert any(n.endswith("M3_text_bn_s42/metrics.json") for n in names)
+    assert any(n.endswith("M3_text_bn_s42/val_preds.csv") for n in names)
+    assert any(n.endswith("M3_text_bn_s42/best/model.safetensors") for n in names)
+    assert not any("tmp_" in n or n.endswith(".tmp/") for n in names)
+    assert not (work / "res_M3.zip").exists()
+
+    # session 2 (after a crash): resumes, never retrains the saved run, then finishes and prints DONE last
+    monkeypatch.delenv("FAKE_FAIL_FROM")
+    log = work / "ml" / "train" / "calls.log"
+    before = log.read_text().splitlines()
+    ns = run_cells(cells, 1)
+    ns["SIZE_LIMIT"] = 1  # force pruning: only the best seed's checkpoint per variant stays
+    for c in cells[1:]:
+        exec(compile(c, "cell", "exec"), ns)
+    out = capsys.readouterr().out
+    new_calls = log.read_text().splitlines()[len(before):]
+    assert "stage2 text_bn s42" not in new_calls and "stage1 text_bn s42" not in new_calls
+    assert "skip, already saved: M3_text_bn_s42" in out
+    assert out.rstrip().splitlines()[-1].startswith("DONE M3 ")
+    final = work / "res_M3.zip"
+    with zipfile.ZipFile(final) as z:
+        assert z.testzip() is None
+    summary = json.loads((work / "results" / "M3" / "summary.json").read_text())
+    assert {r["run"] for r in summary["runs"]} == {"M3_text_bn_s42", "M3_text_bn_s13", "M3_text_raw_s42", "M3_text_raw_s13"}
+
+    # importer converts the per-run layout into the one select_winner reads
+    monkeypatch.setattr(select_winner, "KAG", tmp_path / "kag")
+    monkeypatch.setattr(import_kaggle, "ROOT", tmp_path)
+    dest = import_kaggle.unpack("M3", final)
+    assert sorted(p.name for p in (dest / "M3_text_raw").iterdir()) == [
+        "best_s42", "metrics_s13.json", "metrics_s42.json", "val_preds_s13.csv", "val_preds_s42.csv",
+        "val_proba_s13.npy", "val_proba_s42.npy"]

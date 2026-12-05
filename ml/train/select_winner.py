@@ -80,6 +80,8 @@ def transformer_runs(va):
         pc = {l: round(float(np.mean([m["per_class"][l]["f1"] for m in per_seed])), 4) for l in LABELS}
         by = lambda k: {g: round(float(np.mean([m[k][g]["macro_f1"] for m in per_seed])), 4) for g in per_seed[0][k]}
         best_i = int(np.argmax([m["macro_f1"] for m in per_seed]))
+        rep = vdir.parents[1] / "import_report.json"
+        partial = bool(json.loads(rep.read_text()).get("partial")) if rep.exists() else False
         rows.append({"id": name, "model": mid, "hf": HF[mid], "input": inp, "stage1": "s2only" not in name,
                      "seeds": seeds, "macro_f1": mean("macro_f1"), "macro_f1_ci95": seed_mean_ci(va.label, probas),
                      "per_seed": [m["macro_f1"] for m in per_seed], "per_class_f1": pc,
@@ -87,7 +89,7 @@ def transformer_runs(va):
                      "by_lang": by("by_lang"), "by_source": by("by_source"), "ece": mean("ece"),
                      "threshold": per_seed[best_i]["threshold"], "best_seed": seeds[best_i],
                      "reliability": per_seed[best_i]["reliability"], "data_label": "Synthetic-data",
-                     "where": "laptop-cpu" if CPU in vdir.parents else "kaggle-gpu", "dir": str(vdir)})
+                     "where": "laptop-cpu" if CPU in vdir.parents else "kaggle-gpu", "dir": str(vdir), "partial": partial})
     return rows
 
 
@@ -168,12 +170,16 @@ def fmt(v):
     return "" if v is None else (f"{v:.3f}" if isinstance(v, float) else str(v))
 
 
-COLS = ["id", "model", "where", "input", "stage1", "seeds", "macro_f1", "ci_lo", "ci_hi", "lowest_class_f1", "lowest_class",
+COLS = ["id", "model", "where", "source", "partial", "input", "stage1", "seeds", "macro_f1", "ci_lo", "ci_hi", "lowest_class_f1", "lowest_class",
         "f1_bn", "f1_banglish", "f1_en", "f1_opus", "f1_nv", "f1_gx", "f1_team", "ece", "p50_ms", "p95_ms", "size_mb", "data_label"]
 
 
+SOURCE = {"kaggle-gpu": "kaggle", "laptop-cpu": "CPU run", "api": "api"}
+
+
 def flat_row(r):
-    return {**{k: r.get(k) for k in COLS}, "seeds": "/".join(map(str, r["seeds"])),
+    return {**{k: r.get(k) for k in COLS}, "source": SOURCE.get(r.get("where")), "partial": bool(r.get("partial")),
+            "seeds": "/".join(map(str, r["seeds"])),
             "ci_lo": r["macro_f1_ci95"][0], "ci_hi": r["macro_f1_ci95"][1],
             **{f"f1_{g}": r["by_lang"].get(g) for g in ("bn", "banglish", "en")},
             **{f"f1_{g}": r["by_source"].get(g) for g in ("opus", "nv", "gx", "team")}}
@@ -186,8 +192,8 @@ def write_leaderboard(rows, winner, disq):
           "| Model | Trained on | Input | Stage 1? | Seeds | Val macro-F1 (95% CI) | Lowest class F1 | bn / banglish / en | opus / nv / gx / team | p95 ms | Size MB | Data |",
           "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for f in flat:
-        star = " **(winner)**" if f["id"] == winner["id"] else (" (disqualified: p95)" if f["id"] in disq else "")
-        md.append(f'| {f["id"]}{star} | {f["where"]} | {f["input"]} | {"yes" if f["stage1"] else "no"} | {f["seeds"]} | '
+        star = (" (partial)" if f["partial"] else "") + (" **(winner)**" if f["id"] == winner["id"] else (" (disqualified: p95)" if f["id"] in disq else ""))
+        md.append(f'| {f["id"]}{star} | {f["source"]} | {f["input"]} | {"yes" if f["stage1"] else "no"} | {f["seeds"]} | '
                   f'{fmt(f["macro_f1"])} ({fmt(f["ci_lo"])}–{fmt(f["ci_hi"])}) | {fmt(f["lowest_class_f1"])} ({f["lowest_class"]}) | '
                   f'{fmt(f["f1_bn"])} / {fmt(f["f1_banglish"])} / {fmt(f["f1_en"])} | {fmt(f["f1_opus"])} / {fmt(f["f1_nv"])} / {fmt(f["f1_gx"])} / {fmt(f["f1_team"]) or "–"} | '
                   f'{fmt(f["p95_ms"])} | {fmt(f["size_mb"])} | {f["data_label"]} |')

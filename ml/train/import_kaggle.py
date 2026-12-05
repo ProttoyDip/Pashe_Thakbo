@@ -38,15 +38,33 @@ def expected(mid, seeds):
 
 
 def unpack(mid, zp):
-    tmp = ROOT / "build" / "tmp" / f"import_{mid}"
-    shutil.rmtree(tmp, ignore_errors=True)
+    """Extract and convert to the layout select_winner reads: results/kaggle/<MID>/results/<variant>/
+    {metrics_s<seed>.json, val_proba_s<seed>.npy, best_s<seed>/}. Accepts the per-run layout
+    (<variant>_s<seed>/{metrics.json, val_proba.npy, val_preds.csv, best/}) and the older per-variant one."""
     with zipfile.ZipFile(zp) as z:
+        bad = z.testzip()
+        if bad is not None:
+            raise SystemExit(f"corrupt member in {zp}: {bad}")
+        tmp = ROOT / "build" / "tmp" / f"import_{mid}"
+        shutil.rmtree(tmp, ignore_errors=True)
         z.extractall(tmp)  # zipfile strips absolute paths and '..'
     dest = sw.KAG / mid / "results"
     shutil.rmtree(dest, ignore_errors=True)
     dest.mkdir(parents=True)
-    for vd in sorted({p.parent for p in tmp.rglob("val_proba_s*.npy")}):
-        shutil.copytree(vd, dest / vd.name)
+    for rd in sorted({p.parent for p in tmp.rglob("metrics.json")}):  # per-run layout
+        if not (rd / "val_proba.npy").exists():
+            continue
+        variant, seed = rd.name.rsplit("_s", 1)
+        vd = dest / variant
+        vd.mkdir(exist_ok=True)
+        shutil.copy(rd / "metrics.json", vd / f"metrics_s{seed}.json")
+        shutil.copy(rd / "val_proba.npy", vd / f"val_proba_s{seed}.npy")
+        if (rd / "val_preds.csv").exists():
+            shutil.copy(rd / "val_preds.csv", vd / f"val_preds_s{seed}.csv")
+        if (rd / "best").is_dir():
+            shutil.copytree(rd / "best", vd / f"best_s{seed}")
+    for vd in sorted({p.parent for p in tmp.rglob("val_proba_s*.npy")}):  # older per-variant layout
+        shutil.copytree(vd, dest / vd.name, dirs_exist_ok=True)
     for f in tmp.rglob("*.json"):
         if f.name == "summary.json" or f.name.endswith("_stage1_metrics.json"):
             shutil.copy(f, dest / f.name)
@@ -85,12 +103,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True, choices=sorted(MODELS))
     ap.add_argument("--zip", required=True)
+    ap.add_argument("--partial", action="store_true", help="a res_<MODEL>_partial.zip (also inferred from the name)")
     a = ap.parse_args()
     mid, problems = a.model, []
+    partial = a.partial or "_partial" in Path(a.zip).name
     dest = unpack(mid, Path(a.zip).expanduser())
 
     summary = json.loads((dest / "summary.json").read_text()) if (dest / "summary.json").exists() else None
-    if summary is None:
+    if summary is None and not partial:
         problems.append("summary.json missing")
     seeds = (summary or {}).get("seeds", SEEDS)
     exp = expected(mid, seeds)
@@ -145,6 +165,7 @@ def main():
         latency[v] = {"p50_ms": lat["p50_ms"], "p95_ms": lat["p95_ms"], "size_mb": dir_size_mb(ck),
                       "checkpoint": ck.name, "cpu_busy": busy}
 
+    save_json({"model": mid, "partial": partial}, sw.KAG / mid / "import_report.json")  # read by transformer_runs
     rows = [r for r in sw.transformer_runs(va) if r["model"] == mid and r["where"] == "kaggle-gpu"]
     for r in rows:
         r.update({k: latency.get(r["id"], {}).get(k) for k in ("p50_ms", "p95_ms", "size_mb")})
@@ -155,14 +176,14 @@ def main():
         lb = pd.concat([lb, pd.DataFrame([sw.flat_row(r) for r in rows])[sw.COLS]], ignore_index=True)
     lb.sort_values("macro_f1", ascending=False).to_csv(lb_p, index=False)
 
-    report = {"model": mid, "zip": Path(a.zip).name, "summary": summary, "expected": exp, "checks": checks,
+    report = {"model": mid, "zip": Path(a.zip).name, "partial": partial, "summary": summary, "expected": exp, "checks": checks,
               "latency": latency, "problems": problems,
               "val": {r["id"]: {"macro_f1": r["macro_f1"], "ci95": r["macro_f1_ci95"], "seeds": r["seeds"],
                                 "lowest_class": r["lowest_class"], "lowest_class_f1": r["lowest_class_f1"],
                                 "by_lang": r["by_lang"]} for r in rows}}
     save_json(report, sw.KAG / mid / "import_report.json")
     for r in rows:
-        print(f'{r["id"]}: val macro-F1 {r["macro_f1"]} {r["macro_f1_ci95"]} seeds {r["seeds"]} '
+        print(f'{r["id"]}{" (partial)" if partial else ""}: val macro-F1 {r["macro_f1"]} {r["macro_f1_ci95"]} seeds {r["seeds"]} '
               f'p95 {r.get("p95_ms")} ms{" (CPU busy)" if busy else ""}')
     for c in checks:
         print("check", c["run"], "local", c["local_val_macro_f1"], "kaggle", c["kaggle_val_macro_f1"], "FLAG" if c["flag"] else "ok")
