@@ -1,0 +1,10 @@
+# Replace the placeholder handles with your teammates' GitHub usernames.
+*                       @ProttoyDip
+/apps/web/              @ProttoyDip @SAKIN_GITHUB
+/ml/ /notebooks/        @ProttoyDip
+/db/                    @ProttoyDip @THOUHIDUL_GITHUB
+/db/init/02_seed.sql    @THOUHIDUL_GITHUB @EVA_GITHUB
+/apps/web/messages/     @SUCHISMITA_GITHUB @EVA_GITHUB
+/docs/SAFETY.md         @EVA_GITHUB
+/DESIGN.md              @SUCHISMITA_GITHUB @SAKIN_GITHUB
+/SECURITY.md            @ProttoyDip

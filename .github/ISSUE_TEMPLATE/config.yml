@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 🔒 Report a security vulnerability
+    url: https://github.com/ProttoyDip/pashe-thakbo/security/advisories/new
+    about: Please report security issues privately.
+  - name: 🆘 Need help now? (Bangladesh)
+    url: https://findahelpline.com/countries/bd
+    about: This repository is not a help channel. In danger, call 999. Violence against women and children, 109. Child Helpline, 1098.
