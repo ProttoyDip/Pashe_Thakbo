@@ -189,16 +189,17 @@ def build_stage2(translit):
     train, val_opus = strat_split(opus, 0.15)
     val_parts, test_parts = [val_opus], []
     report = {"opus": len(opus)}
-    nvp = syn / "nv_eval.csv"
-    if nvp.exists():
-        nv = pd.read_csv(nvp)
-        nv["source"] = "nv"
-        a, b = strat_split(nv, 0.5, seed=SEED + 1)
-        val_parts.append(a)
-        test_parts.append(b)
-        report["nv"] = len(nv)
-    else:
-        report["nv"] = "Skipped: no nv_eval.csv"
+    for i, tag in enumerate(("nv", "gx")):  # independent generators: half to val, half to test
+        p = syn / f"{tag}_eval.csv"
+        if p.exists():
+            ev = pd.read_csv(p)
+            ev["source"] = tag
+            a, b = strat_split(ev, 0.5, seed=SEED + 1 + 10 * i)
+            val_parts.append(a)
+            test_parts.append(b)
+            report[tag] = len(ev)
+        else:
+            report[tag] = f"Skipped: no {tag}_eval.csv"
     team_files = sorted((RAW / "team").glob("*.csv")) if (RAW / "team").exists() else []
     if team_files:
         team = pd.concat([pd.read_csv(f) for f in team_files])[["text", "label", "lang"]]

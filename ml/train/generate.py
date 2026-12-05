@@ -118,12 +118,18 @@ LANGDESC = {
     "banglish": "Banglish: Bangla written in Latin letters the way people type on phones (e.g. 'amar id hack hoye gese'), some English words mixed in",
     "en": "English as written by Bangladeshi users",
 }
-NV_PER = {"bn": 18, "banglish": 16, "en": 6}  # ~40 per class
 
 
-def nv_client():
+PROVIDERS = {  # tag -> (base_url, key env var, rows per (class, lang))
+    "nv": ("https://integrate.api.nvidia.com/v1", "NVIDIA_API_KEY", {"bn": 18, "banglish": 16, "en": 6}),
+    "gx": ("https://api.experientiallabs.ai/v1", "XPL_API_KEY", {"bn": 9, "banglish": 8, "en": 3}),
+}
+
+
+def nv_client(tag="nv"):
     from openai import OpenAI
-    return OpenAI(base_url="https://integrate.api.nvidia.com/v1", api_key=os.environ["NVIDIA_API_KEY"])
+    base, key, _ = PROVIDERS[tag]
+    return OpenAI(base_url=base, api_key=os.environ[key], timeout=300)
 
 
 def nv_chat(client, model, prompt, tries=4):
@@ -141,24 +147,28 @@ def nv_chat(client, model, prompt, tries=4):
     return []
 
 
-def nv(model):
-    client = nv_client()
+def nv(model, tag="nv"):
+    client = nv_client(tag)
+    per = PROVIDERS[tag][2]
     from concurrent.futures import ThreadPoolExecutor
     jobs = []
     for lab in LABELS:
         others = ", ".join(l for l in LABELS if l != lab)
-        for lang, n in NV_PER.items():
+        for lang, n in per.items():
             jobs.append((lab, lang, n, NV_PROMPT.format(n=n, label=lab, definition=DEFINITIONS[lab], langdesc=LANGDESC[lang], others=others)))
 
     def work(j):
         lab, lang, n, p = j
         got = nv_chat(client, model, p)
         print(lab, lang, len(got), flush=True)
-        return [{"text": t, "label": lab, "lang": lang, "source": "nv"} for t in got[:n]]
+        return [{"text": t, "label": lab, "lang": lang, "source": tag} for t in got[:n]]
     with ThreadPoolExecutor(6) as ex:
         out = [r for rows in ex.map(work, jobs) for r in rows]
-    # exact + near-dup removal, and drop anything that also appears in the Opus set
+    # exact + near-dup removal, and drop anything that also appears in the Opus set or an earlier eval set
     opus_keys = {norm_key(r["text"]) for r in read_batches()}
+    for other in SYN.glob("*_eval.csv"):
+        import pandas as pd
+        opus_keys |= {norm_key(t) for t in pd.read_csv(other).text}
     seen, rows = set(), []
     for r in out:
         k = norm_key(r["text"])
@@ -167,16 +177,16 @@ def nv(model):
             rows.append(r)
     keep = near_dup_mask([r["text"] for r in rows])
     rows = [r for r, k in zip(rows, keep) if k]
-    with open(SYN / "nv_eval_raw.csv", "w", newline="", encoding="utf-8") as f:
+    with open(SYN / f"{tag}_eval_raw.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, ["text", "label", "lang", "source"])
         w.writeheader()
         w.writerows(rows)
-    (SYN / "nv_meta.json").write_text(json.dumps({"model": model, "generated": len(out), "kept": len(rows)}, indent=2))
-    print("nv kept", len(rows), "of", len(out))
+    (SYN / f"{tag}_meta.json").write_text(json.dumps({"model": model, "provider": PROVIDERS[tag][0], "generated": len(out), "kept": len(rows)}, indent=2))
+    print(tag, "kept", len(rows), "of", len(out))
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "opus":
         opus()
-    elif sys.argv[1] == "nv":
-        nv(sys.argv[2] if len(sys.argv) > 2 else "moonshotai/kimi-k3.1-pro")
+    elif sys.argv[1] in PROVIDERS:
+        nv(sys.argv[2], tag=sys.argv[1])

@@ -20,7 +20,7 @@ DS_SLUG = "pashe-thakbo-processed"
 # model id -> (hf name, inputs, run the Stage-2-only ablation?)
 MODELS = {
     "M2": ("csebuetnlp/banglabert", ["text_bn"], True),
-    "M3": ("csebuetnlp/banglishbert", ["text_bn"], False),
+    "M3": ("csebuetnlp/banglishbert", ["text_bn", "text_raw"], False),
     "M4": ("FacebookAI/xlm-roberta-base", ["text_raw", "text_bn"], False),
 }
 SEEDS = [13, 42, 2026]

@@ -8,3 +8,6 @@ One line per decision made without asking.
 4. Local Python is 3.14 (only version installed); the Docker image uses python:3.11-slim. Packages pinned in `ml/requirements*.txt`.
 5. A Tavily key was also supplied; nothing in this plan needs web search, so it is unused.
 6. Docker image uses python:3.14-slim (not 3.11 as ARCHITECTURE.md says) so the pinned numpy/torch/transformers versions match the ones trained and tested locally.
+7. Generator for nv_eval and the M5 LLM: nvidia/nemotron-3-ultra-550b-a55b (NVIDIA Nemotron family, not Claude). Kimi K3.1 Pro returned 503 (overloaded); Mistral Large 4 took ~12 min per batch and dropped connections.
+8. User supplied an Experiential Labs gateway key mid-run (XPL_API_KEY in .env) and asked to "use the best models". Second independent eval slice generated with gemini-3.1-pro-preview (Google Gemini Pro), 20 rows/class, source tag "gx", half val / half test, never in train. Claude models on that gateway were not used for eval data.
+9. Transliterator CER vs BanTH Bangla column = 0.759 on 500 rows (very poor). Added an M3 (BanglishBERT) text_raw variant, since its vocabulary covers Latin script; BanglaBERT (M2) stays text_bn only as specified.

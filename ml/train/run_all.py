@@ -34,8 +34,10 @@ def main():
         step("-m", "ml.train.download")
     step("-m", "ml.train.generate", "opus")
     if not (ROOT / "data/raw/synthetic/nv_eval.csv").exists():
-        step("-m", "ml.train.generate", "nv", "mistralai/mistral-large-4-1t-a52b")
-        step("-m", "ml.train.audit_nv")
+        step("-m", "ml.train.generate", "nv", "nvidia/nemotron-3-ultra-550b-a55b")
+        step("-m", "ml.train.audit_nv", "nv")
+        step("-m", "ml.train.generate", "gx", "gemini-3.1-pro-preview")
+        step("-m", "ml.train.audit_nv", "gx")
     step("-m", "ml.train.data", "all")
     step("-m", "pytest", "ml/tests", "-q")
     step("-m", "ml.train.baseline")

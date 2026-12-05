@@ -15,7 +15,7 @@ from .generate import DEFINITIONS, LABELS
 
 ROOT = Path(__file__).resolve().parents[2]
 PROC = ROOT / "data" / "processed"
-DEFAULT_MODEL = "mistralai/mistral-large-4-1t-a52b"
+DEFAULT_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"
 
 
 def build_prompt(examples):
