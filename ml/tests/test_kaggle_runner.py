@@ -38,8 +38,8 @@ def test_embedded_config_is_python(mid, tmp_path, monkeypatch):
     line = next(l for l in code_cells(d)[0].splitlines() if l.startswith("CFG = "))
     ns = {}
     exec(line, ns)
-    hf, inputs, ablation = kr.MODELS[mid]
-    assert ns["CFG"] == {"id": mid, "hf": hf, "inputs": inputs, "ablation": ablation, "seeds": [42]}
+    assert ns["CFG"] == kr.config(mid, [42])
+    assert ns["CFG"]["hf"] == kr.MODELS[mid][0] and ns["CFG"]["ablation"] is kr.MODELS[mid][2]
     meta = json.loads((d / "kernel-metadata.json").read_text())
     assert meta["kernel_type"] == "notebook" and meta["code_file"] == "train_kernel.ipynb"
     assert meta["enable_gpu"] and meta["enable_internet"] and meta["is_private"]
@@ -179,3 +179,18 @@ def test_watchdog_kills_silent_run_and_moves_on(tmp_path, monkeypatch, capsys):
     assert [r["run"] for r in summary["runs"]] == ["M3_text_raw_s42"]
     with zipfile.ZipFile(work / "res_M3_partial.zip") as z:
         assert z.testzip() is None
+
+
+def test_trimmed_plan_trains_exactly_planned_runs(tmp_path, monkeypatch, capsys):
+    fake_dataset(tmp_path)
+    for k, v in {"PT_WORK": tmp_path / "work", "PT_INPUT": tmp_path / "input", "PT_RUNS": tmp_path / "runs",
+                 "PT_ALLOW_CPU": "1", "PT_SKIP_DOWNLOAD": "1"}.items():
+        monkeypatch.setenv(k, str(v))
+    (tmp_path / "work").mkdir()
+    monkeypatch.setattr(kr, "BUILD", tmp_path / "build")
+    run_cells(code_cells(kr.build("M4", "someuser")), 3)
+    summary = json.loads((tmp_path / "work" / "results" / "M4" / "summary.json").read_text())
+    assert sorted(r["run"] for r in summary["runs"]) == sorted(kr.planned_runs("M4"))
+    calls = (tmp_path / "work" / "ml" / "train" / "calls.log").read_text().splitlines()
+    assert [c for c in calls if c.startswith("stage1")] == ["stage1 text_raw s42"]  # no Stage 1 for the text_bn evidence run
+    assert capsys.readouterr().out.rstrip().splitlines()[-1].startswith("DONE M4 ")

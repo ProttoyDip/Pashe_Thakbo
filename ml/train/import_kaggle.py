@@ -22,19 +22,20 @@ import pandas as pd
 from . import select_winner as sw
 from .evaluate import cpu_latency, dir_size_mb, metrics, save_json
 from .generate import LABELS
-from .kaggle_runner import MODELS, SEEDS
+from .kaggle_runner import MODELS, planned_runs
 from .preprocess import Transliterator, normalize, scrub, script
 
 ROOT = Path(__file__).resolve().parents[2]
 TOL = 0.005  # 0.5 macro-F1 points
 
 
-def expected(mid, seeds):
-    _, inputs, ablation = MODELS[mid]
-    names = []
-    for inp in inputs:
-        names += [f"{mid}_{inp}"] + ([f"{mid}_{inp}_s2only"] if ablation else [])
-    return {n: list(seeds) for n in names}
+def expected(mid, seeds=None):
+    """{variant: [seeds]} from the same run plan the notebook uses."""
+    out = {}
+    for r in planned_runs(mid, seeds):
+        v, s = r.rsplit("_s", 1)
+        out.setdefault(v, []).append(int(s))
+    return out
 
 
 def unpack(mid, zp):
@@ -112,8 +113,7 @@ def main():
     summary = json.loads((dest / "summary.json").read_text()) if (dest / "summary.json").exists() else None
     if summary is None and not partial:
         problems.append("summary.json missing")
-    seeds = (summary or {}).get("seeds", SEEDS)
-    exp = expected(mid, seeds)
+    exp = expected(mid, (summary or {}).get("seeds"))
     missing = [f"{v}_s{s}" for v, ss in exp.items() for s in ss if not (dest / v / f"val_proba_s{s}.npy").exists()]
     extra = sorted(p.name for p in dest.iterdir() if p.is_dir() and p.name not in exp)
     if missing:

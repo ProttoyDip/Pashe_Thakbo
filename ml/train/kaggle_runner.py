@@ -26,6 +26,27 @@ MODELS = {
     "M4": ("FacebookAI/xlm-roberta-base", ["text_raw", "text_bn"], False),
 }
 SEEDS = [13, 42, 2026]
+# Trimmed plans (DECISIONS 33): text_bn cannot win (translit CER 0.759, every text_bn variant p95 > 400 ms),
+# so each model keeps one text_bn run as evidence. M2 (Bangla-script only) keeps its Stage-1 ablation pair.
+PLAN = {"M2": {"seeds_by_input": {"text_bn": [42]}},
+        "M4": {"seeds_by_input": {"text_bn": [42]}, "s2only_inputs": ["text_bn"]}}
+
+
+def config(mid, seeds=None):
+    hf, inputs, ablation = MODELS[mid]
+    p = PLAN.get(mid, {})
+    return {"id": mid, "hf": hf, "inputs": inputs, "ablation": ablation, "seeds": seeds or SEEDS,
+            "seeds_by_input": p.get("seeds_by_input", {}), "s2only_inputs": p.get("s2only_inputs", [])}
+
+
+def planned_runs(mid, seeds=None):
+    """Run names (<variant>_s<seed>) the notebook trains; mirrors the loop in the TRAIN cell."""
+    c, out = config(mid, seeds), []
+    for inp in c["inputs"]:
+        tag = f"{mid}_{inp}"
+        vs = [tag + "_s2only"] if inp in c["s2only_inputs"] else [tag] + ([tag + "_s2only"] if c["ablation"] else [])
+        out += [f"{v}_s{s}" for v in vs for s in c["seeds_by_input"].get(inp, c["seeds"])]
+    return out
 
 
 def k(*args, check=True):
@@ -273,20 +294,24 @@ done = {r["run"] for r in finished()}
 skipped = []
 for inp in CFG["inputs"]:
     tag = f"{MID}_{inp}"
-    s1 = os.path.join(S1, tag)
-    need_s1 = any(f"{tag}_s{s}" not in done for s in CFG["seeds"])
-    ok1 = os.path.exists(os.path.join(s1, "best", "config.json"))
-    if need_s1 and not ok1:
-        ok1 = run(["--model", CFG["hf"], "--stage", "1", "--seed", "42", "--input", inp, "--out_dir", s1], f"{tag}_stage1 s42")
-    if ok1:
-        shutil.copy(os.path.join(s1, "metrics.json"), os.path.join(RES, f"{tag}_stage1_metrics.json"))
-    variants = [(tag, os.path.join(s1, "best"))] if (ok1 or not need_s1) else []
-    if not variants:
-        skipped.append(f"{tag}_stage1")
-    if CFG["ablation"] or not variants:
-        variants.append((tag + "_s2only", None))
+    seeds = CFG["seeds_by_input"].get(inp, CFG["seeds"])
+    if inp in CFG["s2only_inputs"]:  # trimmed plan: one Stage-2-only evidence run, no Stage 1
+        variants = [(tag + "_s2only", None)]
+    else:
+        s1 = os.path.join(S1, tag)
+        need_s1 = any(f"{tag}_s{s}" not in done for s in seeds)
+        ok1 = os.path.exists(os.path.join(s1, "best", "config.json"))
+        if need_s1 and not ok1:
+            ok1 = run(["--model", CFG["hf"], "--stage", "1", "--seed", "42", "--input", inp, "--out_dir", s1], f"{tag}_stage1 s42")
+        if ok1:
+            shutil.copy(os.path.join(s1, "metrics.json"), os.path.join(RES, f"{tag}_stage1_metrics.json"))
+        variants = [(tag, os.path.join(s1, "best"))] if (ok1 or not need_s1) else []
+        if not variants:
+            skipped.append(f"{tag}_stage1")
+        if CFG["ablation"] or not variants:
+            variants.append((tag + "_s2only", None))
     for vtag, init in variants:
-        for seed in CFG["seeds"]:
+        for seed in seeds:
             name = f"{vtag}_s{seed}"
             if name in done:
                 print("skip, already saved:", name, flush=True)
@@ -319,7 +344,7 @@ print(f"DONE {MID} {mb:.0f}")
 '''
 
 CELLS = (SETUP, TRAIN, FINAL)
-EST_MIN = {"M2": 30, "M3": 40, "M4": 75}  # estimates on one T4, not measurements
+EST_MIN = {"M2": 20, "M3": 40, "M4": 35}  # estimates on one T4 (M3 Stage 1 measured ~15 min/input), not measurements
 
 
 def url(mid, user="prottoysahadip08"):
@@ -328,11 +353,10 @@ def url(mid, user="prottoysahadip08"):
 
 def build(mid, user, seeds=None):
     """Write build/kaggle_kernel/<MID>/{train_kernel.ipynb, kernel-metadata.json}; no network."""
-    hf, inputs, ablation = MODELS[mid]
     d = BUILD / "kaggle_kernel" / mid
     shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True)
-    cfg = {"id": mid, "hf": hf, "inputs": inputs, "ablation": ablation, "seeds": seeds or SEEDS}
+    cfg = config(mid, seeds)
     cells = [c.replace("__CFG__", repr(cfg)) for c in CELLS]
     nb = {"cells": [{"cell_type": "code", "execution_count": None, "metadata": {}, "outputs": [],
                      "source": c.splitlines(keepends=True)} for c in cells],
@@ -363,13 +387,9 @@ def push(mid, seeds=None):
 
 def remaining(mid, seeds=None):
     """Runs not yet imported locally (results/kaggle/<MID>/results/<variant>/val_proba_s<seed>.npy)."""
-    _, inputs, ablation = MODELS[mid]
     got = ROOT / "results" / "kaggle" / mid / "results"
-    out = []
-    for inp in inputs:
-        for v in [f"{mid}_{inp}"] + ([f"{mid}_{inp}_s2only"] if ablation else []):
-            out += [f"{v}_s{s}" for s in (seeds or SEEDS) if not (got / v / f"val_proba_s{s}.npy").exists()]
-    return out
+    return [r for r in planned_runs(mid, seeds)
+            if not (got / r.rsplit("_s", 1)[0] / f"val_proba_s{r.rsplit('_s', 1)[1]}.npy").exists()]
 
 
 def status(mid):
