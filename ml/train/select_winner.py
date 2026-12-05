@@ -168,16 +168,20 @@ def fmt(v):
     return "" if v is None else (f"{v:.3f}" if isinstance(v, float) else str(v))
 
 
+COLS = ["id", "model", "where", "input", "stage1", "seeds", "macro_f1", "ci_lo", "ci_hi", "lowest_class_f1", "lowest_class",
+        "f1_bn", "f1_banglish", "f1_en", "f1_opus", "f1_nv", "f1_gx", "f1_team", "ece", "p50_ms", "p95_ms", "size_mb", "data_label"]
+
+
+def flat_row(r):
+    return {**{k: r.get(k) for k in COLS}, "seeds": "/".join(map(str, r["seeds"])),
+            "ci_lo": r["macro_f1_ci95"][0], "ci_hi": r["macro_f1_ci95"][1],
+            **{f"f1_{g}": r["by_lang"].get(g) for g in ("bn", "banglish", "en")},
+            **{f"f1_{g}": r["by_source"].get(g) for g in ("opus", "nv", "gx", "team")}}
+
+
 def write_leaderboard(rows, winner, disq):
-    cols = ["id", "model", "where", "input", "stage1", "seeds", "macro_f1", "ci_lo", "ci_hi", "lowest_class_f1", "lowest_class",
-            "f1_bn", "f1_banglish", "f1_en", "f1_opus", "f1_nv", "f1_gx", "f1_team", "ece", "p50_ms", "p95_ms", "size_mb", "data_label"]
-    flat = []
-    for r in sorted(rows, key=lambda r: -r["macro_f1"]):
-        flat.append({**{k: r.get(k) for k in cols}, "seeds": "/".join(map(str, r["seeds"])),
-                     "ci_lo": r["macro_f1_ci95"][0], "ci_hi": r["macro_f1_ci95"][1],
-                     **{f"f1_{g}": r["by_lang"].get(g) for g in ("bn", "banglish", "en")},
-                     **{f"f1_{g}": r["by_source"].get(g) for g in ("opus", "nv", "gx", "team")}})
-    pd.DataFrame(flat)[cols].to_csv(RESULTS / "leaderboard.csv", index=False)
+    flat = [flat_row(r) for r in sorted(rows, key=lambda r: -r["macro_f1"])]
+    pd.DataFrame(flat)[COLS].to_csv(RESULTS / "leaderboard.csv", index=False)
     md = ["# Leaderboard (validation)", "",
           "| Model | Trained on | Input | Stage 1? | Seeds | Val macro-F1 (95% CI) | Lowest class F1 | bn / banglish / en | opus / nv / gx / team | p95 ms | Size MB | Data |",
           "|---|---|---|---|---|---|---|---|---|---|---|---|"]

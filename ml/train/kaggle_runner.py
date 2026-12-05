@@ -1,7 +1,8 @@
 """Drive Kaggle GPU training through the Kaggle CLI. Never prints keys.
 
 python -m ml.train.kaggle_runner dataset          # create/version the private dataset <user>/pashe-thakbo-processed
-python -m ml.train.kaggle_runner push M2          # push the kernel for one model (M2, M3, M4)
+python -m ml.train.kaggle_runner push M2          # create/update the notebook, print its URL (run it interactively)
+python -m ml.train.kaggle_runner build M2         # write the notebook locally only
 python -m ml.train.kaggle_runner wait M2          # poll every 2 min until done, then download metrics
 python -m ml.train.kaggle_runner fetch M2 [regex] # download outputs matching regex into results/kaggle/M2
 """
@@ -63,76 +64,152 @@ def dataset():
         print(k("datasets", "create", "-p", str(d), "-r", "zip"))  # private by default
 
 
-KERNEL = r'''
-import glob, json, os, shutil, subprocess, sys, time
+# Notebook cells. CFG is embedded with repr() so it is a Python literal (False/True/None), never JSON.
+SETUP = r'''import glob, json, os, shutil, subprocess, sys, time
 import torch
-assert torch.cuda.is_available(), "NO GPU: enable a GPU accelerator for this kernel"
+CFG = __CFG__
+MID = CFG["id"]
+if not torch.cuda.is_available():
+    raise SystemExit("NO GPU: set Session options > Accelerator to GPU T4 x2, then Run All")
 print("GPU", torch.cuda.get_device_name(0), "torch", torch.__version__, flush=True)
 hits = glob.glob("/kaggle/input/**/ml/train/train_transformer.py", recursive=True)
-assert hits, "dataset not mounted"
+assert hits, "dataset pashe-thakbo-processed is not attached (Add Input)"
 SRC = os.path.dirname(os.path.dirname(os.path.dirname(hits[0])))
 WORK = "/kaggle/working"
 shutil.copytree(os.path.join(SRC, "ml"), os.path.join(WORK, "ml"), dirs_exist_ok=True)
 DATA = os.path.join(SRC, "data")
-RES = os.path.join(WORK, "results")
+RES = os.path.join(WORK, "results", MID)
 RUNS = "/kaggle/tmp_runs"
 os.makedirs(RES, exist_ok=True)
-CFG = __CFG__
+T0 = time.time()
+BUDGET_H = 2.5  # no new run starts after 2.5 h, so the notebook stays under 3 h
+'''
 
-def run(args):
+TRAIN = r'''def run(args):
     t = time.time()
     r = subprocess.run([sys.executable, "-m", "ml.train.train_transformer", *args, "--data_dir", DATA], cwd=WORK)
     print("exit", r.returncode, "after", round((time.time() - t) / 60, 1), "min", flush=True)
     return r.returncode == 0
 
-summary = {"gpu": torch.cuda.get_device_name(0), "runs": []}
+
+summary = {"model": MID, "hf": CFG["hf"], "gpu": torch.cuda.get_device_name(0), "seeds": CFG["seeds"],
+           "inputs": CFG["inputs"], "runs": [], "skipped": []}
 for inp in CFG["inputs"]:
-    tag = f'{CFG["id"]}_{inp}'
+    tag = f"{MID}_{inp}"
     s1 = f"{RUNS}/{tag}_stage1"
     ok1 = run(["--model", CFG["hf"], "--stage", "1", "--seed", "42", "--input", inp, "--out_dir", s1])
-    variants = [(tag, s1 + "/best" if ok1 else None)]
-    if CFG["ablation"]:
+    if ok1:
+        shutil.copy(s1 + "/metrics.json", f"{RES}/{tag}_stage1_metrics.json")
+        variants = [(tag, s1 + "/best")]
+    else:
+        summary["skipped"].append(f"{tag}_stage1")
+        variants = []
+    if CFG["ablation"] or not ok1:
         variants.append((tag + "_s2only", None))
     for vtag, init in variants:
-        best = None
         for seed in CFG["seeds"]:
+            if (time.time() - T0) / 3600 > BUDGET_H:
+                summary["skipped"].append(f"{vtag}_s{seed}")
+                continue
             od = f"{RUNS}/{vtag}_s{seed}"
             args = ["--model", CFG["hf"], "--stage", "2", "--seed", str(seed), "--input", inp, "--out_dir", od]
             if init:
                 args += ["--init_from", init]
             if not run(args):
+                summary["skipped"].append(f"{vtag}_s{seed}")
                 continue
             m = json.load(open(f"{od}/metrics.json"))
-            os.makedirs(f"{RES}/{vtag}", exist_ok=True)
-            shutil.copy(f"{od}/metrics.json", f"{RES}/{vtag}/metrics_s{seed}.json")
-            shutil.copy(f"{od}/val_proba.npy", f"{RES}/{vtag}/val_proba_s{seed}.npy")
-            summary["runs"].append({"variant": vtag, "seed": seed, "val_macro_f1": m["best_val_macro_f1"], "stage1": bool(init)})
-            if best is None or m["best_val_macro_f1"] > best[0]:
-                best = (m["best_val_macro_f1"], seed, od)
-        if best:  # keep only the best checkpoint per variant
-            shutil.copytree(best[2] + "/best", f"{RES}/{vtag}/best_s{best[1]}", dirs_exist_ok=True)
-        json.dump(summary, open(f"{RES}/summary.json", "w"), indent=2)
-    if ok1:
-        json.dump(json.load(open(s1 + "/metrics.json")), open(f"{RES}/{tag}_stage1_metrics.json", "w"), indent=2)
+            vd = f"{RES}/{vtag}"
+            os.makedirs(vd, exist_ok=True)
+            shutil.copy(f"{od}/metrics.json", f"{vd}/metrics_s{seed}.json")
+            shutil.copy(f"{od}/val_proba.npy", f"{vd}/val_proba_s{seed}.npy")
+            shutil.copytree(f"{od}/best", f"{vd}/best_s{seed}", dirs_exist_ok=True)  # best epoch of this seed
+            shutil.rmtree(od, ignore_errors=True)
+            summary["runs"].append({"variant": vtag, "seed": seed, "input": inp,
+                                    "val_macro_f1": m["best_val_macro_f1"], "stage1": bool(init)})
+            json.dump(summary, open(f"{RES}/summary.json", "w"), indent=2)
 print(json.dumps(summary, indent=1))
 '''
 
+FINAL = r'''from transformers import AutoModelForSequenceClassification
+for ck in sorted(glob.glob(f"{RES}/*/best_s*")):  # fp16 halves the zip; the importer loads them as float32
+    AutoModelForSequenceClassification.from_pretrained(ck).half().save_pretrained(ck, safe_serialization=True)
 
-def push(mid, seeds=None):
+
+def du(p):
+    return sum(os.path.getsize(os.path.join(a, f)) for a, _, fs in os.walk(p) for f in fs)
+
+
+summary["pruned"] = []
+if du(RES) > 1.8e9:  # keep the zip under 2 GB: then keep only the best seed's checkpoint per variant
+    by = {}
+    for r in summary["runs"]:
+        by.setdefault(r["variant"], []).append(r)
+    for v, rs in by.items():
+        keep = max(rs, key=lambda r: r["val_macro_f1"])["seed"]
+        for r in rs:
+            p = f"{RES}/{v}/best_s{r['seed']}"
+            if r["seed"] != keep and os.path.isdir(p):
+                shutil.rmtree(p)
+                summary["pruned"].append(f"{v}/best_s{r['seed']}")
+summary["minutes"] = round((time.time() - T0) / 60, 1)
+json.dump(summary, open(f"{RES}/summary.json", "w"), indent=2)
+# same as `!cd /kaggle/working && zip -rq res_<MODEL>.zip results/<MODEL>`, written as Python so the cell compiles
+if subprocess.run(f"cd /kaggle/working && zip -rq res_{MID}.zip results/{MID}", shell=True).returncode != 0:
+    shutil.make_archive(f"/kaggle/working/res_{MID}", "zip", "/kaggle/working", f"results/{MID}")
+size_mb = os.path.getsize(f"/kaggle/working/res_{MID}.zip") / 1e6
+print(f"DONE {MID} {size_mb:.0f}")
+'''
+
+CELLS = (SETUP, TRAIN, FINAL)
+
+
+def url(mid, user="prottoysahadip08"):
+    return f"https://www.kaggle.com/code/{user}/pashe-thakbo-train-{mid.lower()}"
+
+
+def build(mid, user, seeds=None):
+    """Write build/kaggle_kernel/<MID>/{train_kernel.ipynb, kernel-metadata.json}; no network."""
     hf, inputs, ablation = MODELS[mid]
-    user = username()
     d = BUILD / "kaggle_kernel" / mid
     shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True)
     cfg = {"id": mid, "hf": hf, "inputs": inputs, "ablation": ablation, "seeds": seeds or SEEDS}
-    (d / "train_kernel.py").write_text(KERNEL.replace("__CFG__", json.dumps(cfg)), encoding="utf-8")
+    cells = [c.replace("__CFG__", repr(cfg)) for c in CELLS]
+    nb = {"cells": [{"cell_type": "code", "execution_count": None, "metadata": {}, "outputs": [],
+                     "source": c.splitlines(keepends=True)} for c in cells],
+          "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+                       "language_info": {"name": "python"}},
+          "nbformat": 4, "nbformat_minor": 4}
+    (d / "train_kernel.ipynb").write_text(json.dumps(nb, indent=1), encoding="utf-8")
     slug = f"pashe-thakbo-train-{mid.lower()}"
     (d / "kernel-metadata.json").write_text(json.dumps({
-        "id": f"{user}/{slug}", "title": slug, "code_file": "train_kernel.py", "language": "python",
-        "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True,
+        "id": f"{user}/{slug}", "title": slug, "code_file": "train_kernel.ipynb", "language": "python",
+        "kernel_type": "notebook", "is_private": True, "enable_gpu": True, "enable_internet": True,
         "dataset_sources": [f"{user}/{DS_SLUG}"], "competition_sources": [], "kernel_sources": []}))
-    print(k("kernels", "push", "-p", str(d), "--accelerator", os.environ.get("KAGGLE_ACCEL", "NvidiaTeslaT4")))
-    return f"{user}/{slug}"
+    return d
+
+
+def push(mid, seeds=None):
+    """Create/update the notebook on Kaggle so it can be opened and run interactively (Run All).
+    The push also queues a batch run; we do not rely on it. If the batch GPU session limit blocks the push,
+    push without GPU: the batch run then stops at the GPU check, and the accelerator is chosen in the editor."""
+    user = username()
+    d = build(mid, user, seeds)
+    r = subprocess.run([KAGGLE_BIN, "kernels", "push", "-p", str(d), "--accelerator", os.environ.get("KAGGLE_ACCEL", "NvidiaTeslaT4")],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    out = (r.stdout or "") + (r.stderr or "")
+    if "session count" in out or "error" in out.lower():
+        print("GPU push refused:", out.strip()[-200:], "-> pushing the draft without GPU")
+        meta = json.loads((d / "kernel-metadata.json").read_text())
+        meta["enable_gpu"] = False
+        (d / "kernel-metadata.json").write_text(json.dumps(meta))
+        print(k("kernels", "push", "-p", str(d)).strip())
+        print("In the editor: Session options > Accelerator = GPU T4 x2, Internet = On, then Run All")
+    else:
+        print(out.strip())
+    print(url(mid, user))
+    return url(mid, user)
 
 
 def status(mid):
@@ -164,7 +241,9 @@ if __name__ == "__main__":
     if cmd == "dataset":
         dataset()
     elif cmd == "push":
-        print(push(sys.argv[2]))
+        push(sys.argv[2])
+    elif cmd == "build":
+        print(build(sys.argv[2], "prottoysahadip08"))
     elif cmd == "status":
         print(status(sys.argv[2]))
     elif cmd == "wait":
