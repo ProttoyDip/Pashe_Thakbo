@@ -32,7 +32,8 @@ def classify(client, model, system, text, tries=4):
     for i in range(tries):
         try:
             t0 = time.perf_counter()
-            r = client.chat.completions.create(model=model, temperature=0, max_tokens=60,
+            extra = {} if model.startswith("gpt-5") else {"temperature": 0}  # gpt-5.x rejects a custom temperature
+            r = client.chat.completions.create(model=model, max_tokens=60 if not model.startswith("gpt-5") else 2000, **extra,
                                                messages=[{"role": "system", "content": system},
                                                          {"role": "user", "content": f"Message: {text}\nAnswer:"}])
             ms = (time.perf_counter() - t0) * 1000
@@ -50,7 +51,10 @@ def classify(client, model, system, text, tries=4):
 
 def main(split, model=DEFAULT_MODEL):
     from openai import OpenAI
-    client = OpenAI(base_url="https://integrate.api.nvidia.com/v1", api_key=os.environ["NVIDIA_API_KEY"])
+    if "/" in model:  # NVIDIA catalog ids are org/model
+        client = OpenAI(base_url="https://integrate.api.nvidia.com/v1", api_key=os.environ["NVIDIA_API_KEY"], timeout=300)
+    else:  # Experiential Labs gateway
+        client = OpenAI(base_url="https://api.experientiallabs.ai/v1", api_key=os.environ["XPL_API_KEY"], timeout=300)
     tr = pd.read_csv(PROC / "stage2_train.csv")
     ex = []
     for l in LABELS:  # 2 training examples per label, fixed seed
@@ -70,10 +74,11 @@ def main(split, model=DEFAULT_MODEL):
     toks = [o[3] for o in outs if o[3] is not None]
     res["latency"] = {"p50_ms": round(float(np.percentile(lat, 50)), 1), "p95_ms": round(float(np.percentile(lat, 95)), 1), "n": len(lat)} if lat else None
     res["tokens_per_100_msgs"] = int(np.mean(toks) * 100) if toks else None
-    res["cost_note"] = "NVIDIA API Catalog free credits; list price for this model not published there, so cost per 100 messages is reported in tokens"
+    res["cost_note"] = "Free-credit API access; cost per 100 messages is reported in tokens (prompt + completion), not currency"
     res["failed_calls"] = sum(o[2] is None for o in outs)
     res.update({"model": "M5", "llm": model, "input": "text_raw", "split": split, "data_label": "Synthetic-data"})
-    save_json(res, RESULTS / "runs" / f"M5_{split}.json")
+    slug = model.split("/")[-1]
+    save_json(res, RESULTS / "runs" / f"M5_{split}_{slug}.json")
     print(split, "macro-F1", res["macro_f1"], res["macro_f1_ci95"], "failed", res["failed_calls"])
 
 

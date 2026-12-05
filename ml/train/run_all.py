@@ -46,10 +46,12 @@ def main():
         for mid in ("M2", "M3", "M4"):
             step("-m", "ml.train.kaggle_runner", "push", mid)
             step("-m", "ml.train.kaggle_runner", "wait", mid)
-    step("-m", "ml.train.llm_baseline", "val")
+    for llm in ("nvidia/nemotron-3-ultra-550b-a55b", "gpt-5.5"):
+        step("-m", "ml.train.llm_baseline", "val", llm)
     step("-m", "ml.train.select_winner")
     step("-m", "ml.train.select_winner", "--test")
-    step("-m", "ml.train.llm_baseline", "test")
+    for llm in ("nvidia/nemotron-3-ultra-550b-a55b", "gpt-5.5"):
+        step("-m", "ml.train.llm_baseline", "test", llm)
     step("-m", "ml.train.select_winner", "--export")
 
 

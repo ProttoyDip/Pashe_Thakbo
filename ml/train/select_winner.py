@@ -114,10 +114,9 @@ def leaderboard():
             lat_cache_p.write_text(json.dumps(lat_cache, indent=2))
         r.update({"p95_ms": lat_cache[key]["p95_ms"], "p50_ms": lat_cache[key]["p50_ms"], "size_mb": lat_cache[key]["size_mb"]})
         rows.append(r)
-    m5 = RESULTS / "runs" / "M5_val.json"
-    if m5.exists():
+    for m5 in sorted((RESULTS / "runs").glob("M5_val_*.json")):
         m = json.loads(m5.read_text(encoding="utf-8"))
-        rows.append({"id": "M5_llm", "model": "M5", "input": "text_raw", "stage1": False, "seeds": [0],
+        rows.append({"id": f"M5_{m['llm'].split('/')[-1]}", "model": "M5", "input": "text_raw", "stage1": False, "seeds": [0],
                      "macro_f1": m["macro_f1"], "macro_f1_ci95": m["macro_f1_ci95"],
                      "per_class_f1": {l: m["per_class"][l]["f1"] for l in LABELS},
                      "lowest_class_f1": m["lowest_class_f1"], "lowest_class": m["lowest_class"],
@@ -146,22 +145,22 @@ def fmt(v):
 
 def write_leaderboard(rows, winner, disq):
     cols = ["id", "model", "input", "stage1", "seeds", "macro_f1", "ci_lo", "ci_hi", "lowest_class_f1", "lowest_class",
-            "f1_bn", "f1_banglish", "f1_en", "f1_opus", "f1_nv", "f1_team", "ece", "p50_ms", "p95_ms", "size_mb", "data_label"]
+            "f1_bn", "f1_banglish", "f1_en", "f1_opus", "f1_nv", "f1_gx", "f1_team", "ece", "p50_ms", "p95_ms", "size_mb", "data_label"]
     flat = []
     for r in sorted(rows, key=lambda r: -r["macro_f1"]):
         flat.append({**{k: r.get(k) for k in cols}, "seeds": "/".join(map(str, r["seeds"])),
                      "ci_lo": r["macro_f1_ci95"][0], "ci_hi": r["macro_f1_ci95"][1],
                      **{f"f1_{g}": r["by_lang"].get(g) for g in ("bn", "banglish", "en")},
-                     **{f"f1_{g}": r["by_source"].get(g) for g in ("opus", "nv", "team")}})
+                     **{f"f1_{g}": r["by_source"].get(g) for g in ("opus", "nv", "gx", "team")}})
     pd.DataFrame(flat)[cols].to_csv(RESULTS / "leaderboard.csv", index=False)
     md = ["# Leaderboard (validation)", "",
-          "| Model | Input | Stage 1? | Seeds | Val macro-F1 (95% CI) | Lowest class F1 | bn / banglish / en | opus / nv / team | p95 ms | Size MB | Data |",
+          "| Model | Input | Stage 1? | Seeds | Val macro-F1 (95% CI) | Lowest class F1 | bn / banglish / en | opus / nv / gx / team | p95 ms | Size MB | Data |",
           "|---|---|---|---|---|---|---|---|---|---|---|"]
     for f in flat:
         star = " **(winner)**" if f["id"] == winner["id"] else (" (disqualified: p95)" if f["id"] in disq else "")
         md.append(f'| {f["id"]}{star} | {f["input"]} | {"yes" if f["stage1"] else "no"} | {f["seeds"]} | '
                   f'{fmt(f["macro_f1"])} ({fmt(f["ci_lo"])}–{fmt(f["ci_hi"])}) | {fmt(f["lowest_class_f1"])} ({f["lowest_class"]}) | '
-                  f'{fmt(f["f1_bn"])} / {fmt(f["f1_banglish"])} / {fmt(f["f1_en"])} | {fmt(f["f1_opus"])} / {fmt(f["f1_nv"])} / {fmt(f["f1_team"]) or "–"} | '
+                  f'{fmt(f["f1_bn"])} / {fmt(f["f1_banglish"])} / {fmt(f["f1_en"])} | {fmt(f["f1_opus"])} / {fmt(f["f1_nv"])} / {fmt(f["f1_gx"])} / {fmt(f["f1_team"]) or "–"} | '
                   f'{fmt(f["p95_ms"])} | {fmt(f["size_mb"])} | {f["data_label"]} |')
     md += ["", f"Validation n = {len(pd.read_csv(PROC / 'stage2_val.csv'))}. M5 is an API LLM reference and is not eligible.",
            "Transformer rows: macro-F1 is the mean over seeds; the CI is a 1,000-resample bootstrap of that mean.",
