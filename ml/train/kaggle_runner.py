@@ -177,6 +177,23 @@ def finished():
 
 
 print("resume: finished runs already saved:", [r["run"] for r in finished()] or "none", flush=True)
+
+
+def make_zip(name):
+    """Atomic: build tmp_<name>, then os.replace, so a complete zip always exists under <name>."""
+    tmp, dst = os.path.join(WORK, "tmp_" + name), os.path.join(WORK, name)
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    try:
+        ok = subprocess.run(["zip", "-rq", "-1", tmp, f"results/{MID}"], cwd=WORK).returncode == 0
+    except FileNotFoundError:
+        ok = False
+    if not ok:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        shutil.make_archive(tmp[:-4], "zip", WORK, f"results/{MID}")
+    os.replace(tmp, dst)
+    return os.path.getsize(dst) / 1e6
 '''
 
 TRAIN = r'''from transformers import AutoModelForSequenceClassification, AutoTokenizer
@@ -243,23 +260,6 @@ def prune():
     return pruned
 
 
-def make_zip(name):
-    """Atomic: build tmp_<name>, then os.replace, so a complete zip always exists under <name>."""
-    tmp, dst = os.path.join(WORK, "tmp_" + name), os.path.join(WORK, name)
-    if os.path.exists(tmp):
-        os.remove(tmp)
-    try:
-        ok = subprocess.run(["zip", "-rq", "-1", tmp, f"results/{MID}"], cwd=WORK).returncode == 0
-    except FileNotFoundError:
-        ok = False
-    if not ok:
-        if os.path.exists(tmp):
-            os.remove(tmp)
-        shutil.make_archive(tmp[:-4], "zip", WORK, f"results/{MID}")
-    os.replace(tmp, dst)
-    return os.path.getsize(dst) / 1e6
-
-
 def save_run(vtag, seed, inp, od, init):
     """Right after a run: fp16 checkpoint, metrics.json, val_preds.csv, then a fresh partial zip."""
     rd = os.path.join(RES, f"{vtag}_s{seed}")
@@ -291,7 +291,17 @@ def save_run(vtag, seed, inp, od, init):
 
 
 done = {r["run"] for r in finished()}
-skipped = []
+skipped, errors = [], []
+
+
+def failed(name, e):
+    """Any error inside a run is logged and skipped: this cell must never stop Run All before the final cell."""
+    msg = f"{name}: {type(e).__name__}: {e}"[:500]
+    print("ERROR", msg, flush=True)
+    errors.append(msg)
+    skipped.append(name)
+
+
 for inp in CFG["inputs"]:
     tag = f"{MID}_{inp}"
     seeds = CFG["seeds_by_input"].get(inp, CFG["seeds"])
@@ -300,13 +310,17 @@ for inp in CFG["inputs"]:
     else:
         s1 = os.path.join(S1, tag)
         need_s1 = any(f"{tag}_s{s}" not in done for s in seeds)
-        ok1 = os.path.exists(os.path.join(s1, "best", "config.json"))
-        if need_s1 and not ok1:
-            ok1 = run(["--model", CFG["hf"], "--stage", "1", "--seed", "42", "--input", inp, "--out_dir", s1], f"{tag}_stage1 s42")
-        if ok1:
-            shutil.copy(os.path.join(s1, "metrics.json"), os.path.join(RES, f"{tag}_stage1_metrics.json"))
+        try:
+            ok1 = os.path.exists(os.path.join(s1, "best", "config.json"))
+            if need_s1 and not ok1:
+                ok1 = run(["--model", CFG["hf"], "--stage", "1", "--seed", "42", "--input", inp, "--out_dir", s1], f"{tag}_stage1 s42")
+            if ok1:
+                shutil.copy(os.path.join(s1, "metrics.json"), os.path.join(RES, f"{tag}_stage1_metrics.json"))
+        except Exception as e:
+            failed(f"{tag}_stage1", e)
+            ok1 = False
         variants = [(tag, os.path.join(s1, "best"))] if (ok1 or not need_s1) else []
-        if not variants:
+        if not variants and f"{tag}_stage1" not in skipped:
             skipped.append(f"{tag}_stage1")
         if CFG["ablation"] or not variants:
             variants.append((tag + "_s2only", None))
@@ -323,16 +337,23 @@ for inp in CFG["inputs"]:
             args = ["--model", CFG["hf"], "--stage", "2", "--seed", str(seed), "--input", inp, "--out_dir", od]
             if init:
                 args += ["--init_from", init]
-            if run(args, f"{vtag} s{seed}"):
-                save_run(vtag, seed, inp, od, init)
-            else:
-                skipped.append(name)
-print("training finished; skipped:", skipped or "none", "| stalled:", stalled or "none", flush=True)
+            try:
+                if run(args, f"{vtag} s{seed}"):
+                    save_run(vtag, seed, inp, od, init)
+                else:
+                    skipped.append(name)
+            except Exception as e:
+                failed(name, e)
+print("training finished; skipped:", skipped or "none", "| stalled:", stalled or "none",
+      "| errors:", len(errors), flush=True)
 '''
 
-FINAL = r'''runs = finished()
+FINAL = r'''skipped = globals().get("skipped", [])  # this cell works even if the training cell never ran
+stalled = globals().get("stalled", [])
+errors = globals().get("errors", ["training cell did not finish"])
+runs = finished()
 summary = {"model": MID, "hf": CFG["hf"], "gpu": GPU, "seeds": CFG["seeds"], "inputs": CFG["inputs"],
-           "ablation": CFG["ablation"], "runs": runs, "skipped": skipped, "stalled": stalled,
+           "ablation": CFG["ablation"], "runs": runs, "skipped": skipped, "stalled": stalled, "errors": errors,
            "minutes_this_session": round((time.time() - T0) / 60, 1)}
 json.dump(summary, open(os.path.join(RES, "summary.json"), "w"), indent=2)
 print(json.dumps({r["run"]: r["val_macro_f1"] for r in runs}, indent=1))

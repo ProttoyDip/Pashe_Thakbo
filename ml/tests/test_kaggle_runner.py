@@ -67,6 +67,8 @@ if os.environ.get("FAKE_HANG_CALL") == str(n_calls + 1):
     time.sleep(120)  # silent hang: the notebook watchdog must kill this
 if os.environ.get("FAKE_FAIL_FROM") and n_calls + 1 >= int(os.environ["FAKE_FAIL_FROM"]):
     sys.exit(1)
+if os.environ.get("FAKE_BROKEN_CALL") == str(n_calls + 1):
+    sys.exit(0)  # claims success but writes nothing: saving this run raises inside the notebook
 os.makedirs(a.out_dir, exist_ok=True)
 shutil.copytree(os.path.join(here, "tiny"), os.path.join(a.out_dir, "best"), dirs_exist_ok=True)
 labels = json.load(open(os.path.join(here, "tiny", "labels.json")))
@@ -194,3 +196,28 @@ def test_trimmed_plan_trains_exactly_planned_runs(tmp_path, monkeypatch, capsys)
     calls = (tmp_path / "work" / "ml" / "train" / "calls.log").read_text().splitlines()
     assert [c for c in calls if c.startswith("stage1")] == ["stage1 text_raw s42"]  # no Stage 1 for the text_bn evidence run
     assert capsys.readouterr().out.rstrip().splitlines()[-1].startswith("DONE M4 ")
+
+
+def test_run_all_reaches_final_cell_after_errors(tmp_path, monkeypatch, capsys):
+    """A run that crashes while saving (and a training cell that never ran) must not stop Run All before DONE."""
+    fake_dataset(tmp_path)
+    for k, v in {"PT_WORK": tmp_path / "work", "PT_INPUT": tmp_path / "input", "PT_RUNS": tmp_path / "runs",
+                 "PT_ALLOW_CPU": "1", "PT_SKIP_DOWNLOAD": "1",
+                 "FAKE_BROKEN_CALL": "2"}.items():  # call 2 = first Stage-2 run: exit 0 with no outputs
+        monkeypatch.setenv(k, str(v))
+    (tmp_path / "work").mkdir()
+    monkeypatch.setattr(kr, "BUILD", tmp_path / "build")
+    cells = code_cells(kr.build("M3", "someuser", seeds=[42]))
+    run_cells(cells, 3)  # raises if any cell raises
+    out = capsys.readouterr().out
+    assert "ERROR M3_text_bn_s42: FileNotFoundError" in out
+    assert "SAVED M3_text_raw s42" in out  # moved on to the next run
+    assert out.rstrip().splitlines()[-1].startswith("DONE M3 ")
+    summary = json.loads((tmp_path / "work" / "results" / "M3" / "summary.json").read_text())
+    assert summary["skipped"] == ["M3_text_bn_s42"] and len(summary["errors"]) == 1
+
+    ns = run_cells(cells, 1)  # Run All where the training cell was skipped or died before defining its lists
+    exec(compile(cells[2], "cell", "exec"), ns)
+    assert capsys.readouterr().out.rstrip().splitlines()[-1].startswith("DONE M3 ")
+    summary = json.loads((tmp_path / "work" / "results" / "M3" / "summary.json").read_text())
+    assert summary["errors"] == ["training cell did not finish"]
