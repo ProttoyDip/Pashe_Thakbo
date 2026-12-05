@@ -1,0 +1,316 @@
+"""Leaderboard, winner selection (rules fixed in advance), single test evaluation, export, figures.
+
+python -m ml.train.select_winner            # leaderboard + winner (val only)
+python -m ml.train.select_winner --test     # evaluate the winner ONCE on test (refuses to run twice)
+python -m ml.train.select_winner --export   # copy winner to ml/model + figures
+"""
+import glob
+import json
+import pickle
+import shutil
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.metrics import f1_score
+
+from .evaluate import RESULTS, cpu_latency, dir_size_mb, metrics, save_json
+from .generate import LABELS
+from .preprocess import Transliterator, normalize, scrub, script
+
+ROOT = Path(__file__).resolve().parents[2]
+PROC = ROOT / "data" / "processed"
+KAG = RESULTS / "kaggle"
+HF = {"M2": "csebuetnlp/banglabert", "M3": "csebuetnlp/banglishbert", "M4": "FacebookAI/xlm-roberta-base"}
+P95_LIMIT = 400.0
+
+
+def seed_mean_ci(y, probas, n=1000, seed=0):
+    rng = np.random.RandomState(seed)
+    y = np.asarray(y)
+    preds = [np.asarray([LABELS[i] for i in p.argmax(1)]) for p in probas]
+    vals = []
+    for _ in range(n):
+        i = rng.randint(0, len(y), len(y))
+        vals.append(np.mean([f1_score(y[i], p[i], labels=LABELS, average="macro", zero_division=0) for p in preds]))
+    return [round(float(np.percentile(vals, 2.5)), 4), round(float(np.percentile(vals, 97.5)), 4)]
+
+
+def transformer_runs(va):
+    rows = []
+    for vdir in sorted(glob.glob(str(KAG / "*" / "results" / "*"))):
+        vdir = Path(vdir)
+        if not vdir.is_dir():
+            continue
+        files = sorted(vdir.glob("val_proba_s*.npy"))
+        if not files:
+            continue
+        mid = vdir.parents[1].name
+        name = vdir.name  # e.g. M4_text_raw, M2_text_bn_s2only
+        inp = "text_raw" if "text_raw" in name else "text_bn"
+        probas = [np.load(f) for f in files]
+        seeds = [int(f.stem.split("_s")[-1]) for f in files]
+        per_seed = [metrics(list(va.label), p, LABELS, lang=va.lang, source=va.source) for p in probas]
+        mean = lambda key: round(float(np.mean([m[key] for m in per_seed])), 4)
+        pc = {l: round(float(np.mean([m["per_class"][l]["f1"] for m in per_seed])), 4) for l in LABELS}
+        by = lambda k: {g: round(float(np.mean([m[k][g]["macro_f1"] for m in per_seed])), 4) for g in per_seed[0][k]}
+        best_i = int(np.argmax([m["macro_f1"] for m in per_seed]))
+        rows.append({"id": name, "model": mid, "hf": HF[mid], "input": inp, "stage1": not name.endswith("s2only"),
+                     "seeds": seeds, "macro_f1": mean("macro_f1"), "macro_f1_ci95": seed_mean_ci(va.label, probas),
+                     "per_seed": [m["macro_f1"] for m in per_seed], "per_class_f1": pc,
+                     "lowest_class_f1": min(pc.values()), "lowest_class": min(pc, key=pc.get),
+                     "by_lang": by("by_lang"), "by_source": by("by_source"), "ece": mean("ece"),
+                     "threshold": per_seed[best_i]["threshold"], "best_seed": seeds[best_i],
+                     "reliability": per_seed[best_i]["reliability"], "data_label": "Synthetic-data"})
+    return rows
+
+
+def transformer_latency(hf, inp, texts):
+    """Latency depends on architecture + preprocessing, not weights: measure with a fresh 9-label head."""
+    import torch
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+    tok = AutoTokenizer.from_pretrained(hf)
+    model = AutoModelForSequenceClassification.from_pretrained(hf, num_labels=len(LABELS)).eval()
+    tmp = ROOT / "build" / "tmp" / hf.replace("/", "_")
+    model.save_pretrained(tmp)
+    tok.save_pretrained(tmp)
+    tl = Transliterator(cache_path=ROOT / "build" / "tmp" / f"lat_cache_{hf.replace('/', '_')}.jsonl")
+    if tl.cache_path.exists():
+        tl.cache_path.unlink()
+    tl.cache = {}
+
+    def one(t):
+        raw = scrub(t)
+        x = raw if inp == "text_raw" else normalize(tl([raw])[0] if script(raw) == "latin" else raw)
+        with torch.no_grad():
+            return model(**tok(x, truncation=True, max_length=128, return_tensors="pt")).logits
+    lat = cpu_latency(one, texts)
+    lat["size_mb"] = dir_size_mb(tmp)
+    return lat
+
+
+def leaderboard():
+    va = pd.read_csv(PROC / "stage2_val.csv")
+    rows = []
+    for f in sorted((RESULTS / "runs").glob("M1_*.json")):
+        m = json.loads(f.read_text(encoding="utf-8"))
+        rows.append({"id": f.stem, "model": "M1", "input": m["input"], "stage1": False, "seeds": m["seeds"],
+                     "macro_f1": m["macro_f1"], "macro_f1_ci95": m["macro_f1_ci95"],
+                     "per_class_f1": {l: m["per_class"][l]["f1"] for l in LABELS},
+                     "lowest_class_f1": m["lowest_class_f1"], "lowest_class": m["lowest_class"],
+                     "by_lang": {k: v["macro_f1"] for k, v in m["by_lang"].items()},
+                     "by_source": {k: v["macro_f1"] for k, v in m["by_source"].items()}, "ece": m["ece"],
+                     "threshold": m["threshold"], "reliability": m["reliability"],
+                     "p95_ms": m["latency"]["p95_ms"], "p50_ms": m["latency"]["p50_ms"], "size_mb": m["size_mb"],
+                     "data_label": m["data_label"]})
+    lat_cache_p = RESULTS / "latency.json"
+    lat_cache = json.loads(lat_cache_p.read_text()) if lat_cache_p.exists() else {}
+    texts = list(va.text_raw)
+    for r in transformer_runs(va):
+        key = f'{r["hf"]}|{r["input"]}'
+        if key not in lat_cache:
+            lat_cache[key] = transformer_latency(r["hf"], r["input"], texts)
+            lat_cache_p.write_text(json.dumps(lat_cache, indent=2))
+        r.update({"p95_ms": lat_cache[key]["p95_ms"], "p50_ms": lat_cache[key]["p50_ms"], "size_mb": lat_cache[key]["size_mb"]})
+        rows.append(r)
+    m5 = RESULTS / "runs" / "M5_val.json"
+    if m5.exists():
+        m = json.loads(m5.read_text(encoding="utf-8"))
+        rows.append({"id": "M5_llm", "model": "M5", "input": "text_raw", "stage1": False, "seeds": [0],
+                     "macro_f1": m["macro_f1"], "macro_f1_ci95": m["macro_f1_ci95"],
+                     "per_class_f1": {l: m["per_class"][l]["f1"] for l in LABELS},
+                     "lowest_class_f1": m["lowest_class_f1"], "lowest_class": m["lowest_class"],
+                     "by_lang": {k: v["macro_f1"] for k, v in m["by_lang"].items()},
+                     "by_source": {k: v["macro_f1"] for k, v in m["by_source"].items()}, "ece": m["ece"],
+                     "p95_ms": (m.get("latency") or {}).get("p95_ms"), "p50_ms": (m.get("latency") or {}).get("p50_ms"),
+                     "size_mb": None, "data_label": m["data_label"], "llm": m["llm"]})
+    for r in rows:
+        bl, bn = r["by_lang"].get("banglish"), r["by_lang"].get("bn")
+        r["lang_gap"] = round(abs(bl - bn), 4) if bl is not None and bn is not None else None
+    return rows
+
+
+def choose(rows):
+    """Section 6 rules, fixed in advance. M5 is reference only."""
+    elig = [r for r in rows if r["model"] in ("M1", "M2", "M3", "M4") and r["p95_ms"] is not None and r["p95_ms"] < P95_LIMIT]
+    top = max(r["macro_f1"] for r in elig)
+    close = [r for r in elig if top - r["macro_f1"] <= 0.01]
+    close.sort(key=lambda r: (-r["lowest_class_f1"], r["lang_gap"] if r["lang_gap"] is not None else 9, r["p95_ms"]))
+    return close[0], [r["id"] for r in rows if r["model"] != "M5" and r not in elig]
+
+
+def fmt(v):
+    return "" if v is None else (f"{v:.3f}" if isinstance(v, float) else str(v))
+
+
+def write_leaderboard(rows, winner, disq):
+    cols = ["id", "model", "input", "stage1", "seeds", "macro_f1", "ci_lo", "ci_hi", "lowest_class_f1", "lowest_class",
+            "f1_bn", "f1_banglish", "f1_en", "f1_opus", "f1_nv", "f1_team", "ece", "p50_ms", "p95_ms", "size_mb", "data_label"]
+    flat = []
+    for r in sorted(rows, key=lambda r: -r["macro_f1"]):
+        flat.append({**{k: r.get(k) for k in cols}, "seeds": "/".join(map(str, r["seeds"])),
+                     "ci_lo": r["macro_f1_ci95"][0], "ci_hi": r["macro_f1_ci95"][1],
+                     **{f"f1_{g}": r["by_lang"].get(g) for g in ("bn", "banglish", "en")},
+                     **{f"f1_{g}": r["by_source"].get(g) for g in ("opus", "nv", "team")}})
+    pd.DataFrame(flat)[cols].to_csv(RESULTS / "leaderboard.csv", index=False)
+    md = ["# Leaderboard (validation)", "",
+          "| Model | Input | Stage 1? | Seeds | Val macro-F1 (95% CI) | Lowest class F1 | bn / banglish / en | opus / nv / team | p95 ms | Size MB | Data |",
+          "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for f in flat:
+        star = " **(winner)**" if f["id"] == winner["id"] else (" (disqualified: p95)" if f["id"] in disq else "")
+        md.append(f'| {f["id"]}{star} | {f["input"]} | {"yes" if f["stage1"] else "no"} | {f["seeds"]} | '
+                  f'{fmt(f["macro_f1"])} ({fmt(f["ci_lo"])}–{fmt(f["ci_hi"])}) | {fmt(f["lowest_class_f1"])} ({f["lowest_class"]}) | '
+                  f'{fmt(f["f1_bn"])} / {fmt(f["f1_banglish"])} / {fmt(f["f1_en"])} | {fmt(f["f1_opus"])} / {fmt(f["f1_nv"])} / {fmt(f["f1_team"]) or "–"} | '
+                  f'{fmt(f["p95_ms"])} | {fmt(f["size_mb"])} | {f["data_label"]} |')
+    md += ["", f"Validation n = {len(pd.read_csv(PROC / 'stage2_val.csv'))}. M5 is an API LLM reference and is not eligible.",
+           "Transformer rows: macro-F1 is the mean over seeds; the CI is a 1,000-resample bootstrap of that mean.",
+           "p95 latency: 200 single requests on the laptop CPU (4 threads), including PII scrub and, for text_bn, transliteration."]
+    (RESULTS / "leaderboard.md").write_text("\n".join(md), encoding="utf-8")
+
+
+def winner_predictor(w):
+    """Return (predict_proba_on_raw_texts, model_dir_or_pkl)."""
+    if w["model"] == "M1":
+        pkl = ROOT / "build" / "m1" / f"m1_{w['input']}.pkl"
+        m = pickle.load(open(pkl, "rb"))
+        tl = Transliterator()
+
+        def f(texts):
+            raws = [scrub(t) for t in texts]
+            xs = raws if w["input"] == "text_raw" else [normalize(tl([r])[0] if script(r) == "latin" else r) for r in raws]
+            p = m.predict_proba(xs)
+            return p[:, [list(m.classes_).index(l) for l in LABELS]]
+        return f, pkl
+    import torch
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+    from .kaggle_runner import fetch
+    d = KAG / w["model"] / "results" / w["id"]
+    ck = sorted(d.glob("best_s*"))
+    if not ck or not (ck[0] / "config.json").exists():
+        fetch(w["model"], rf"results/{w['id']}/best_s.*")
+        ck = sorted(d.glob("best_s*"))
+    ck = ck[0]
+    tok = AutoTokenizer.from_pretrained(ck)
+    model = AutoModelForSequenceClassification.from_pretrained(ck).eval()
+    tl = Transliterator()
+
+    def f(texts):
+        out = []
+        for t in texts:
+            raw = scrub(t)
+            x = raw if w["input"] == "text_raw" else normalize(tl([raw])[0] if script(raw) == "latin" else raw)
+            with torch.no_grad():
+                out.append(torch.softmax(model(**tok(x, truncation=True, max_length=128, return_tensors="pt")).logits, -1)[0].numpy())
+        return np.stack(out)
+    return f, ck
+
+
+def figures(rows, winner):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig_dir = RESULTS / "figures"
+    fig_dir.mkdir(parents=True, exist_ok=True)
+    # per-class F1, all models (val)
+    rs = sorted(rows, key=lambda r: -r["macro_f1"])
+    x = np.arange(len(LABELS))
+    w = 0.8 / max(1, len(rs))
+    plt.figure(figsize=(12, 5))
+    for i, r in enumerate(rs):
+        plt.bar(x + i * w, [r["per_class_f1"][l] for l in LABELS], w, label=r["id"])
+    plt.xticks(x + 0.4 - w / 2, LABELS, rotation=30)
+    plt.ylabel("F1 (validation)")
+    plt.ylim(0, 1)
+    plt.legend(fontsize=7, ncol=3)
+    plt.title("Per-class F1 on validation (synthetic data)")
+    plt.tight_layout()
+    plt.savefig(fig_dir / "per_class_f1_val.png", dpi=130)
+    plt.close()
+    # reliability (winner, val)
+    rel = winner["reliability"]
+    plt.figure(figsize=(4.5, 4.5))
+    plt.plot([0, 1], [0, 1], "k--", lw=1)
+    plt.plot([b["conf"] for b in rel], [b["acc"] for b in rel], "o-")
+    plt.xlabel("confidence")
+    plt.ylabel("accuracy")
+    plt.title(f'Reliability, {winner["id"]} (val), ECE {winner["ece"]:.3f}')
+    plt.tight_layout()
+    plt.savefig(fig_dir / "reliability_winner_val.png", dpi=130)
+    plt.close()
+    # ablation: M2 with vs without Stage 1
+    ab = [r for r in rows if r["model"] == "M2"]
+    if len(ab) >= 2:
+        plt.figure(figsize=(4.5, 4))
+        plt.bar([r["id"] for r in ab], [r["macro_f1"] for r in ab],
+                yerr=[[r["macro_f1"] - r["macro_f1_ci95"][0] for r in ab], [r["macro_f1_ci95"][1] - r["macro_f1"] for r in ab]], capsize=4)
+        plt.ylabel("val macro-F1")
+        plt.ylim(0, 1)
+        plt.title("Ablation: Stage 1 pre-training (M2)")
+        plt.xticks(rotation=15, fontsize=8)
+        plt.tight_layout()
+        plt.savefig(fig_dir / "ablation_stage1.png", dpi=130)
+        plt.close()
+
+
+def test_once(rows, winner):
+    out = RESULTS / "test_winner.json"
+    if out.exists():
+        sys.exit("test already evaluated once; refusing to evaluate again")
+    te = pd.read_csv(PROC / "stage2_test.csv")
+    f, _ = winner_predictor(winner)
+    res = metrics(list(te.label), f(list(te.text_raw)), LABELS, lang=te.lang, source=te.source)
+    res.update({"winner": winner["id"], "split": "test", "data_label": "Synthetic-data"})
+    save_json(res, out)
+    from sklearn.metrics import confusion_matrix
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    cm = confusion_matrix(te.label, res["y_pred"], labels=LABELS)
+    plt.figure(figsize=(7, 6))
+    plt.imshow(cm, cmap="Blues")
+    for i in range(len(LABELS)):
+        for j in range(len(LABELS)):
+            plt.text(j, i, cm[i, j], ha="center", va="center", fontsize=8, color="white" if cm[i, j] > cm.max() / 2 else "black")
+    plt.xticks(range(len(LABELS)), LABELS, rotation=45, ha="right")
+    plt.yticks(range(len(LABELS)), LABELS)
+    plt.xlabel("predicted")
+    plt.ylabel("true")
+    plt.title(f'{winner["id"]} on test (n={len(te)})')
+    plt.tight_layout()
+    plt.savefig(RESULTS / "figures" / "confusion_winner_test.png", dpi=130)
+    plt.close()
+    print("TEST", winner["id"], res["macro_f1"], res["macro_f1_ci95"], "n", res["n"], res.get("by_source"))
+
+
+def export(winner):
+    dst = ROOT / "ml" / "model"
+    shutil.rmtree(dst, ignore_errors=True)
+    dst.mkdir(parents=True)
+    _, src = winner_predictor(winner)
+    if winner["model"] == "M1":
+        shutil.copy(src, dst / "model.pkl")
+    else:
+        for f in Path(src).iterdir():
+            shutil.copy(f, dst / f.name)
+    (dst / "labels.json").write_text(json.dumps(LABELS))
+    (dst / "threshold.json").write_text(json.dumps(winner["threshold"]))
+    (dst / "serving.json").write_text(json.dumps({"model_id": winner["id"], "input": winner["input"], "max_len": 128}))
+    print("exported", winner["id"], "to", dst)
+
+
+def main():
+    rows = leaderboard()
+    winner, disq = choose(rows)
+    write_leaderboard(rows, winner, disq)
+    save_json({"winner": winner["id"], "disqualified": disq, "rows": rows}, RESULTS / "selection.json")
+    figures(rows, winner)
+    print("WINNER", winner["id"], winner["macro_f1"], winner["macro_f1_ci95"], "p95", winner["p95_ms"])
+    if "--test" in sys.argv:
+        test_once(rows, winner)
+    if "--export" in sys.argv:
+        export(winner)
+
+
+if __name__ == "__main__":
+    main()

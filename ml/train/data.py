@@ -55,7 +55,7 @@ def map_faisal():
 
 def map_bdshs():
     d = pd.concat([pd.read_csv(RAW / "bdshs" / f"{s}.csv") for s in ("train", "val", "test")])
-    t = d["type"].astype(str).str.strip()
+    t = d["type"].fillna("").astype(str).str.strip()
 
     def f(x):
         if "religion" in x:
@@ -249,11 +249,17 @@ def main():
     random.seed(SEED)
     np.random.seed(SEED)
     OUT.mkdir(parents=True, exist_ok=True)
+    import sys
+    which = sys.argv[1] if len(sys.argv) > 1 else "all"
     tr = Transliterator()
-    rep = {"stage2": build_stage2(tr)}
-    rep["stage1"] = build_stage1(tr)
-    rep["translit_cer_banth_500"] = translit_cer(tr)
-    (OUT / "data_report.json").write_text(json.dumps(rep, indent=2, ensure_ascii=False))
+    rp = OUT / "data_report.json"
+    rep = json.loads(rp.read_text(encoding="utf-8")) if rp.exists() else {}
+    if which in ("all", "stage2"):
+        rep["stage2"] = build_stage2(tr)
+    if which in ("all", "stage1"):
+        rep["stage1"] = build_stage1(tr)
+        rep["translit_cer_banth_500"] = translit_cer(tr)
+    rp.write_text(json.dumps(rep, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps({k: (v if k != "stage1" else {kk: vv for kk, vv in v.items() if kk != "final"}) for k, v in rep.items()
                       if k not in ("stage2",)}, indent=1, default=str)[:3000])
 

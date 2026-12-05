@@ -7,3 +7,4 @@ One line per decision made without asking.
 3. The `kaggle` CLI 2.2.5 failed to import without `six`; installed `six`.
 4. Local Python is 3.14 (only version installed); the Docker image uses python:3.11-slim. Packages pinned in `ml/requirements*.txt`.
 5. A Tavily key was also supplied; nothing in this plan needs web search, so it is unused.
+6. Docker image uses python:3.14-slim (not 3.11 as ARCHITECTURE.md says) so the pinned numpy/torch/transformers versions match the ones trained and tested locally.

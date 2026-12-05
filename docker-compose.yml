@@ -1,0 +1,11 @@
+services:
+  ml:
+    build:
+      context: .
+      dockerfile: ml/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      TORCH_THREADS: "2"
+      HF_HUB_OFFLINE: "1"
+    restart: unless-stopped

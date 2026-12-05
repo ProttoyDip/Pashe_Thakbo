@@ -143,14 +143,20 @@ def nv_chat(client, model, prompt, tries=4):
 
 def nv(model):
     client = nv_client()
-    out = []
+    from concurrent.futures import ThreadPoolExecutor
+    jobs = []
     for lab in LABELS:
         others = ", ".join(l for l in LABELS if l != lab)
         for lang, n in NV_PER.items():
-            p = NV_PROMPT.format(n=n, label=lab, definition=DEFINITIONS[lab], langdesc=LANGDESC[lang], others=others)
-            got = nv_chat(client, model, p)
-            print(lab, lang, len(got))
-            out += [{"text": t, "label": lab, "lang": lang, "source": "nv"} for t in got[:n]]
+            jobs.append((lab, lang, n, NV_PROMPT.format(n=n, label=lab, definition=DEFINITIONS[lab], langdesc=LANGDESC[lang], others=others)))
+
+    def work(j):
+        lab, lang, n, p = j
+        got = nv_chat(client, model, p)
+        print(lab, lang, len(got), flush=True)
+        return [{"text": t, "label": lab, "lang": lang, "source": "nv"} for t in got[:n]]
+    with ThreadPoolExecutor(6) as ex:
+        out = [r for rows in ex.map(work, jobs) for r in rows]
     # exact + near-dup removal, and drop anything that also appears in the Opus set
     opus_keys = {norm_key(r["text"]) for r in read_batches()}
     seen, rows = set(), []
