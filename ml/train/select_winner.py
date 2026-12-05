@@ -22,7 +22,9 @@ from .preprocess import Transliterator, normalize, scrub, script
 ROOT = Path(__file__).resolve().parents[2]
 PROC = ROOT / "data" / "processed"
 KAG = RESULTS / "kaggle"
-HF = {"M2": "csebuetnlp/banglabert", "M3": "csebuetnlp/banglishbert", "M4": "FacebookAI/xlm-roberta-base"}
+CPU = RESULTS / "cpu"  # fallback runs trained on the laptop, same layout as KAG
+ROOTS = {"kaggle-gpu": KAG, "laptop-cpu": CPU}
+HF ={"M2": "csebuetnlp/banglabert", "M3": "csebuetnlp/banglishbert", "M4": "FacebookAI/xlm-roberta-base"}
 P95_LIMIT = 400.0
 
 
@@ -37,9 +39,31 @@ def seed_mean_ci(y, probas, n=1000, seed=0):
     return [round(float(np.percentile(vals, 2.5)), 4), round(float(np.percentile(vals, 97.5)), 4)]
 
 
+def collect_cpu():
+    """Copy build/cpu/<MID>_<input>_s2only_s<seed>/ runs into results/cpu/<MID>/results/<MID>_<input>_s2only_cpu/,
+    keeping only the best seed's checkpoint (as the Kaggle kernel does)."""
+    best = {}
+    for run in sorted((ROOT / "build" / "cpu").glob("M*_s2only_s*")):
+        if not (run / "metrics.json").exists():
+            continue
+        tag, seed = run.name.rsplit("_s", 1)
+        mid = tag.split("_")[0]
+        vd = CPU / mid / "results" / f"{tag}_cpu"
+        vd.mkdir(parents=True, exist_ok=True)
+        shutil.copy(run / "metrics.json", vd / f"metrics_s{seed}.json")
+        shutil.copy(run / "val_proba.npy", vd / f"val_proba_s{seed}.npy")
+        f1 = json.loads((run / "metrics.json").read_text())["best_val_macro_f1"]
+        if vd not in best or f1 > best[vd][0]:
+            best[vd] = (f1, seed, run)
+    for vd, (_, seed, run) in best.items():
+        for old in vd.glob("best_s*"):
+            shutil.rmtree(old)
+        shutil.copytree(run / "best", vd / f"best_s{seed}")
+
+
 def transformer_runs(va):
     rows = []
-    for vdir in sorted(glob.glob(str(KAG / "*" / "results" / "*"))):
+    for vdir in sorted(d for r in ROOTS.values() for d in glob.glob(str(r / "*" / "results" / "*"))):
         vdir = Path(vdir)
         if not vdir.is_dir():
             continue
@@ -56,13 +80,14 @@ def transformer_runs(va):
         pc = {l: round(float(np.mean([m["per_class"][l]["f1"] for m in per_seed])), 4) for l in LABELS}
         by = lambda k: {g: round(float(np.mean([m[k][g]["macro_f1"] for m in per_seed])), 4) for g in per_seed[0][k]}
         best_i = int(np.argmax([m["macro_f1"] for m in per_seed]))
-        rows.append({"id": name, "model": mid, "hf": HF[mid], "input": inp, "stage1": not name.endswith("s2only"),
+        rows.append({"id": name, "model": mid, "hf": HF[mid], "input": inp, "stage1": "s2only" not in name,
                      "seeds": seeds, "macro_f1": mean("macro_f1"), "macro_f1_ci95": seed_mean_ci(va.label, probas),
                      "per_seed": [m["macro_f1"] for m in per_seed], "per_class_f1": pc,
                      "lowest_class_f1": min(pc.values()), "lowest_class": min(pc, key=pc.get),
                      "by_lang": by("by_lang"), "by_source": by("by_source"), "ece": mean("ece"),
                      "threshold": per_seed[best_i]["threshold"], "best_seed": seeds[best_i],
-                     "reliability": per_seed[best_i]["reliability"], "data_label": "Synthetic-data"})
+                     "reliability": per_seed[best_i]["reliability"], "data_label": "Synthetic-data",
+                     "where": "laptop-cpu" if CPU in vdir.parents else "kaggle-gpu", "dir": str(vdir)})
     return rows
 
 
@@ -103,7 +128,7 @@ def leaderboard():
                      "by_source": {k: v["macro_f1"] for k, v in m["by_source"].items()}, "ece": m["ece"],
                      "threshold": m["threshold"], "reliability": m["reliability"],
                      "p95_ms": m["latency"]["p95_ms"], "p50_ms": m["latency"]["p50_ms"], "size_mb": m["size_mb"],
-                     "data_label": m["data_label"]})
+                     "data_label": m["data_label"], "where": "laptop-cpu"})
     lat_cache_p = RESULTS / "latency.json"
     lat_cache = json.loads(lat_cache_p.read_text()) if lat_cache_p.exists() else {}
     texts = list(va.text_raw)
@@ -123,7 +148,7 @@ def leaderboard():
                      "by_lang": {k: v["macro_f1"] for k, v in m["by_lang"].items()},
                      "by_source": {k: v["macro_f1"] for k, v in m["by_source"].items()}, "ece": m["ece"],
                      "p95_ms": (m.get("latency") or {}).get("p95_ms"), "p50_ms": (m.get("latency") or {}).get("p50_ms"),
-                     "size_mb": None, "data_label": m["data_label"], "llm": m["llm"]})
+                     "size_mb": None, "data_label": m["data_label"], "llm": m["llm"], "where": "api"})
     for r in rows:
         bl, bn = r["by_lang"].get("banglish"), r["by_lang"].get("bn")
         r["lang_gap"] = round(abs(bl - bn), 4) if bl is not None and bn is not None else None
@@ -144,7 +169,7 @@ def fmt(v):
 
 
 def write_leaderboard(rows, winner, disq):
-    cols = ["id", "model", "input", "stage1", "seeds", "macro_f1", "ci_lo", "ci_hi", "lowest_class_f1", "lowest_class",
+    cols = ["id", "model", "where", "input", "stage1", "seeds", "macro_f1", "ci_lo", "ci_hi", "lowest_class_f1", "lowest_class",
             "f1_bn", "f1_banglish", "f1_en", "f1_opus", "f1_nv", "f1_gx", "f1_team", "ece", "p50_ms", "p95_ms", "size_mb", "data_label"]
     flat = []
     for r in sorted(rows, key=lambda r: -r["macro_f1"]):
@@ -154,11 +179,11 @@ def write_leaderboard(rows, winner, disq):
                      **{f"f1_{g}": r["by_source"].get(g) for g in ("opus", "nv", "gx", "team")}})
     pd.DataFrame(flat)[cols].to_csv(RESULTS / "leaderboard.csv", index=False)
     md = ["# Leaderboard (validation)", "",
-          "| Model | Input | Stage 1? | Seeds | Val macro-F1 (95% CI) | Lowest class F1 | bn / banglish / en | opus / nv / gx / team | p95 ms | Size MB | Data |",
-          "|---|---|---|---|---|---|---|---|---|---|---|"]
+          "| Model | Trained on | Input | Stage 1? | Seeds | Val macro-F1 (95% CI) | Lowest class F1 | bn / banglish / en | opus / nv / gx / team | p95 ms | Size MB | Data |",
+          "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for f in flat:
         star = " **(winner)**" if f["id"] == winner["id"] else (" (disqualified: p95)" if f["id"] in disq else "")
-        md.append(f'| {f["id"]}{star} | {f["input"]} | {"yes" if f["stage1"] else "no"} | {f["seeds"]} | '
+        md.append(f'| {f["id"]}{star} | {f["where"]} | {f["input"]} | {"yes" if f["stage1"] else "no"} | {f["seeds"]} | '
                   f'{fmt(f["macro_f1"])} ({fmt(f["ci_lo"])}–{fmt(f["ci_hi"])}) | {fmt(f["lowest_class_f1"])} ({f["lowest_class"]}) | '
                   f'{fmt(f["f1_bn"])} / {fmt(f["f1_banglish"])} / {fmt(f["f1_en"])} | {fmt(f["f1_opus"])} / {fmt(f["f1_nv"])} / {fmt(f["f1_gx"])} / {fmt(f["f1_team"]) or "–"} | '
                   f'{fmt(f["p95_ms"])} | {fmt(f["size_mb"])} | {f["data_label"]} |')
@@ -184,9 +209,9 @@ def winner_predictor(w):
     import torch
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
     from .kaggle_runner import fetch
-    d = KAG / w["model"] / "results" / w["id"]
+    d = Path(w["dir"])
     ck = sorted(d.glob("best_s*"))
-    if not ck or not (ck[0] / "config.json").exists():
+    if w["where"] == "kaggle-gpu" and (not ck or not (ck[0] / "config.json").exists()):
         fetch(w["model"], rf"results/{w['id']}/best_s.*")
         ck = sorted(d.glob("best_s*"))
     ck = ck[0]
@@ -299,6 +324,7 @@ def export(winner):
 
 
 def main():
+    collect_cpu()
     rows = leaderboard()
     winner, disq = choose(rows)
     write_leaderboard(rows, winner, disq)

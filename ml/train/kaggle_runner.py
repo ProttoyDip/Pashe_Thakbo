@@ -6,6 +6,7 @@ python -m ml.train.kaggle_runner wait M2          # poll every 2 min until done,
 python -m ml.train.kaggle_runner fetch M2 [regex] # download outputs matching regex into results/kaggle/M2
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -130,7 +131,7 @@ def push(mid, seeds=None):
         "id": f"{user}/{slug}", "title": slug, "code_file": "train_kernel.py", "language": "python",
         "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True,
         "dataset_sources": [f"{user}/{DS_SLUG}"], "competition_sources": [], "kernel_sources": []}))
-    print(k("kernels", "push", "-p", str(d), "--accelerator", "NvidiaTeslaT4"))
+    print(k("kernels", "push", "-p", str(d), "--accelerator", os.environ.get("KAGGLE_ACCEL", "NvidiaTeslaT4")))
     return f"{user}/{slug}"
 
 
