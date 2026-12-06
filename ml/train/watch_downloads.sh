@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Watch ~/Downloads for Kaggle result zips of M2, M3 and M4 and import each one.
+# Watch ~/Downloads for Kaggle result zips (default M2, M3, M4) and import each one.
 #   bash ml/train/watch_downloads.sh >> build/logs/watch.log 2>&1
+#   WATCH_MODELS="V2A V2B V2D" HOURS=14 bash ml/train/watch_downloads.sh >> build/logs/watch_v2.log 2>&1
 # Accepts res_<M>.zip, res_<M> (1).zip, res_<M>_partial.zip (full zips win). Only files newer than the
 # first start of this watcher count, so old downloads (e.g. results.zip) are ignored. Checks every 5 min,
 # for HOURS (default 4). After a full M3 import it stops the CPU M3 backup (BanglishBERT) runs.
@@ -10,6 +11,7 @@ STATE=build/tmp/watch
 mkdir -p "$STATE" build/logs
 [ -f "$STATE/start" ] || touch "$STATE/start"
 END=$(( $(date +%s) + ${HOURS:-4} * 3600 ))
+WATCH_MODELS="${WATCH_MODELS:-M2 M3 M4}"
 
 stable() {  # size unchanged over 20 s and non-zero: the download has finished
   local a b
@@ -24,10 +26,10 @@ stop_cpu_m3() {
   done
 }
 
-echo "$(date +%H:%M) watching $DL for res_M2/M3/M4 zips (every 5 min, ${HOURS:-4} h)"
+echo "$(date +%H:%M) watching $DL for res_{${WATCH_MODELS// /,}} zips (every 5 min, ${HOURS:-4} h)"
 while [ "$(date +%s)" -lt "$END" ]; do
   pending=0
-  for M in M2 M3 M4; do
+  for M in $WATCH_MODELS; do
     [ -f "$STATE/$M.full" ] && continue
     pending=1
     for f in "$DL/res_$M.zip" "$DL/res_$M (1).zip" "$DL/res_$M (2).zip" "$DL/res_${M}_partial.zip" "$DL/res_${M}_partial (1).zip"; do

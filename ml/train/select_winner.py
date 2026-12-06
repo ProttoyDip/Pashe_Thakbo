@@ -24,7 +24,9 @@ PROC = ROOT / "data" / "processed"
 KAG = RESULTS / "kaggle"
 CPU = RESULTS / "cpu"  # fallback runs trained on the laptop, same layout as KAG
 ROOTS = {"kaggle-gpu": KAG, "laptop-cpu": CPU}
-HF ={"M2": "csebuetnlp/banglabert", "M3": "csebuetnlp/banglishbert", "M4": "FacebookAI/xlm-roberta-base"}
+HF = {"M2": "csebuetnlp/banglabert", "M3": "csebuetnlp/banglishbert", "M4": "FacebookAI/xlm-roberta-base",
+      "V2A": "FacebookAI/xlm-roberta-base", "V2B": "FacebookAI/xlm-roberta-large", "V2D": "FacebookAI/xlm-roberta-base"}
+V1_MODELS = ("M2", "M3", "M4")  # scored on the v1 val split; V2* runs are scored on val_v2
 P95_LIMIT = 400.0
 
 
@@ -61,7 +63,8 @@ def collect_cpu():
         shutil.copytree(run / "best", vd / f"best_s{seed}")
 
 
-def transformer_runs(va):
+def transformer_runs(va, only=None):
+    """Rows for the run folders of the models in `only` (all if None); every one must be scored on `va`."""
     rows = []
     for vdir in sorted(d for r in ROOTS.values() for d in glob.glob(str(r / "*" / "results" / "*"))):
         vdir = Path(vdir)
@@ -71,6 +74,8 @@ def transformer_runs(va):
         if not files:
             continue
         mid = vdir.parents[1].name
+        if only is not None and mid not in only:
+            continue
         name = vdir.name  # e.g. M4_text_raw, M2_text_bn_s2only
         inp = "text_raw" if "text_raw" in name else "text_bn"
         probas = [np.load(f) for f in files]
@@ -134,7 +139,7 @@ def leaderboard():
     lat_cache_p = RESULTS / "latency.json"
     lat_cache = json.loads(lat_cache_p.read_text()) if lat_cache_p.exists() else {}
     texts = list(va.text_raw)
-    for r in transformer_runs(va):
+    for r in transformer_runs(va, only=V1_MODELS):
         key = f'{r["hf"]}|{r["input"]}'
         if key not in lat_cache:
             lat_cache[key] = transformer_latency(r["hf"], r["input"], texts)

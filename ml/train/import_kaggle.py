@@ -168,10 +168,11 @@ def main():
                       "checkpoint": ck.name, "cpu_busy": busy}
 
     save_json({"model": mid, "partial": partial}, sw.KAG / mid / "import_report.json")  # read by transformer_runs
-    rows = [r for r in sw.transformer_runs(va) if r["model"] == mid and r["where"] == "kaggle-gpu"]
+    rows = [r for r in sw.transformer_runs(va, only=(mid,)) if r["model"] == mid and r["where"] == "kaggle-gpu"]
     for r in rows:
         r.update({k: latency.get(r["id"], {}).get(k) for k in ("p50_ms", "p95_ms", "size_mb")})
-    lb_p = sw.RESULTS / "leaderboard.csv"
+    lb_p = sw.RESULTS / ("v2/leaderboard_v2.csv" if config(mid)["data_sub"] else "leaderboard.csv")  # v2 is scored on val_v2
+    lb_p.parent.mkdir(parents=True, exist_ok=True)
     lb = pd.read_csv(lb_p) if lb_p.exists() else pd.DataFrame(columns=sw.COLS)
     lb = lb[~lb.id.isin([r["id"] for r in rows])]
     if rows:
