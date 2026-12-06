@@ -42,7 +42,29 @@ PLAN = {"M2": {"seeds_by_input": {"text_bn": [42]}},
         "V2A": {"data_sub": "v2", "s2_args": ["--save_train_proba"], "size_limit": 2.0e9},
         "V2B": {"data_sub": "v2", "s1_args": B_ARGS, "s2_args": B_ARGS + ["--save_train_proba"], "budget_h": 5.0, "size_limit": 3.6e9},
         # __DATA__ is replaced in the notebook by the v2 data folder; the teacher file is added to the dataset after A/B/C exist
-        "V2D": {"data_sub": "v2", "s2_args": ["--soft_labels", "__DATA__/teacher_train_proba.npy"], "size_limit": 2.0e9}}
+        # V2D: the teacher's soft labels are computed in the notebook from the teacher's weights (TEACHER cell, DECISIONS 64)
+        "V2D": {"data_sub": "v2", "s2_args": ["--soft_labels", "__TEACHER__"], "size_limit": 2.0e9}}
+# MD5 of each joined res_<MID>.zip, as checked on this PC when it was imported; the TEACHER cell checks the same value
+RES_ZIP_MD5 = {"V2A": "04873ed949b374a2490e0f7b2286dc65", "V2B": "7782c9808a459dd8efff36fc425d122a"}
+
+
+def teacher_cfg():
+    """PREREG_v2 §3 D / DECISIONS 75: C if its val macro-F1 beats B's mean over seeds, else B's best seed. None until
+    results/v2/ensemble_C.json exists (`python -m ml.train.v2_candidates ensemble --no-teacher`)."""
+    f = ROOT / "results" / "v2" / "ensemble_C.json"
+    if not f.exists():
+        return None
+    C = json.loads(f.read_text())
+    b = {r: v for r, v in C["run_scores"].items() if r.startswith("V2B_")}
+    b_mean = sum(b.values()) / len(b)
+    if C["macro_f1"] > b_mean:
+        src, members, expect = "C", C["members"], C["macro_f1"]
+    else:
+        best = max(b, key=b.get)
+        src, members, expect = f"B ({best})", [best], b[best]
+    mids = sorted({m.split("_")[0] for m in members})
+    return {"source": src, "members": [m.replace("_s", "_text_raw_s") for m in members], "expect_val_macro_f1": expect,
+            "zips": {m: RES_ZIP_MD5[m] for m in mids}, "b_mean": round(b_mean, 4), "c_macro_f1": C["macro_f1"]}
 
 
 def config(mid, seeds=None):
@@ -51,7 +73,8 @@ def config(mid, seeds=None):
     return {"id": mid, "hf": hf, "inputs": inputs, "ablation": ablation, "seeds": seeds or SEEDS,
             "seeds_by_input": p.get("seeds_by_input", {}), "s2only_inputs": p.get("s2only_inputs", []),
             "data_sub": p.get("data_sub", ""), "s1_args": p.get("s1_args", []), "s2_args": p.get("s2_args", []),
-            "budget_h": p.get("budget_h", 2.5), "size_limit": p.get("size_limit", 0.95e9)}
+            "budget_h": p.get("budget_h", 2.5), "size_limit": p.get("size_limit", 0.95e9),
+            "teacher": teacher_cfg() if "__TEACHER__" in p.get("s2_args", []) else None}
 
 
 def planned_runs(mid, seeds=None):
@@ -218,6 +241,86 @@ def make_zip(name):
     return os.path.getsize(dst) / 1e6
 '''
 
+TEACHER = r'''import hashlib
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
+T = CFG.get("teacher")
+TEACHER_P = os.path.join(WORK, "teacher", "teacher_train_proba.npy")  # in /kaggle/working: a resumed session reuses it
+TEACHER_INFO = {k: T[k] for k in ("source", "members", "expect_val_macro_f1")} if T else None
+TEACHER_ERROR = None
+
+
+def make_teacher():
+    TMP = os.environ.get("PT_TMP", "/kaggle/tmp")
+    for mid, want in T["zips"].items():  # join the parts IN SORTED ORDER, check the MD5, extract only the members
+        parts = sorted(glob.glob(f"{INPUT}/**/res_{mid}.zip.part*", recursive=True))
+        assert parts, f"dataset pashe-thakbo-res-{mid.lower()} is not attached (Add Input)"
+        os.makedirs(TMP, exist_ok=True)
+        zp, h = os.path.join(TMP, f"res_{mid}.zip"), hashlib.md5()
+        with open(zp, "wb") as w:
+            for p in parts:
+                with open(p, "rb") as f:
+                    while b := f.read(1 << 24):
+                        h.update(b)
+                        w.write(b)
+        assert h.hexdigest() == want, f"res_{mid}.zip MD5 {h.hexdigest()} != {want}: not using this teacher"
+        with zipfile.ZipFile(zp) as z:
+            assert z.testzip() is None, f"corrupt member in res_{mid}.zip"
+            z.extractall(os.path.join(TMP, "teacher"), [n for n in z.namelist() if any(f"/{m}/best/" in n for m in T["members"])])
+        os.remove(zp)
+        print(f"teacher zip {mid}: {len(parts)} parts, MD5 ok, testzip ok", flush=True)
+    tr = pd.read_csv(os.path.join(DATA2, "stage2_train.csv")).dropna(subset=["text_raw"])  # the rows the trainer reads, in order
+    va = pd.read_csv(os.path.join(DATA2, "stage2_val.csv")).dropna(subset=["text_raw"])
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+
+    def proba(m, tok, texts):
+        out = []
+        with torch.no_grad(), torch.autocast(dev, dtype=torch.float16, enabled=dev == "cuda"):
+            for i in range(0, len(texts), 64):
+                x = tok(texts[i:i + 64], truncation=True, max_length=128, padding=True, return_tensors="pt").to(dev)
+                out.append(torch.softmax(m(**x).logits.float(), -1).cpu().numpy())
+        return np.concatenate(out)
+    ptr, pva, labels = [], [], None
+    for mem in T["members"]:
+        ck = glob.glob(f"{TMP}/teacher/**/{mem}/best", recursive=True)
+        assert ck, f"teacher member {mem} not in the zip"
+        lab = json.load(open(os.path.join(ck[0], "labels.json")))
+        assert labels in (None, lab), "teacher members disagree on label order"
+        labels = lab
+        m = AutoModelForSequenceClassification.from_pretrained(ck[0], dtype=torch.float32).to(dev).eval()
+        tok = AutoTokenizer.from_pretrained(ck[0])
+        ptr.append(proba(m, tok, list(tr.text_raw.astype(str))))
+        pva.append(proba(m, tok, list(va.text_raw.astype(str))))
+        del m
+        print("teacher member", mem, "done", flush=True)
+    tp, vp = np.mean(ptr, 0), np.mean(pva, 0)  # C = mean of probabilities (PREREG_v2 §3)
+    from sklearn.metrics import f1_score
+    f1 = float(f1_score(va.label, [labels[i] for i in vp.argmax(1)], labels=labels, average="macro", zero_division=0))
+    print(f"teacher {T['source']}: val macro-F1 {f1:.4f} (expected {T['expect_val_macro_f1']})", flush=True)
+    assert abs(f1 - T["expect_val_macro_f1"]) <= 0.005, "the teacher does not reproduce its val score: not distilling from it"
+    assert tp.shape == (len(tr), len(labels)) and np.allclose(tp.sum(1), 1, atol=1e-3)
+    os.makedirs(os.path.dirname(TEACHER_P), exist_ok=True)
+    np.save(TEACHER_P.replace("train", "val"), vp.astype(np.float32))
+    TEACHER_INFO.update({"val_macro_f1": round(f1, 4), "train_rows": len(tr),
+                         "train_label_agreement": round(float((np.asarray(labels)[tp.argmax(1)] == tr.label.values).mean()), 4)})
+    json.dump(TEACHER_INFO, open(os.path.join(WORK, "teacher", "teacher.json"), "w"))
+    np.save(TEACHER_P, tp.astype(np.float32))  # written last: its presence means the teacher is complete
+    shutil.rmtree(os.path.join(TMP, "teacher"), ignore_errors=True)
+    print("teacher ready:", TEACHER_INFO, flush=True)
+
+
+try:  # a failed teacher is logged, training is skipped (no student without its teacher) and the FINAL cell still runs
+    if not T:
+        raise RuntimeError("no teacher in CFG: build V2D after `python -m ml.train.v2_candidates ensemble --no-teacher`")
+    if os.path.exists(TEACHER_P):
+        TEACHER_INFO.update(json.load(open(os.path.join(WORK, "teacher", "teacher.json"))))
+        print("teacher: reusing", TEACHER_P, TEACHER_INFO, flush=True)
+    else:
+        make_teacher()
+except Exception as e:
+    TEACHER_ERROR = f"teacher: {type(e).__name__}: {e}"[:500]
+    print("ERROR", TEACHER_ERROR, flush=True)
+'''
+
 TRAIN = r'''from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 
@@ -316,6 +419,10 @@ def save_run(vtag, seed, inp, od, init):
 
 done = {r["run"] for r in finished()}
 skipped, errors = [], []
+if "__TEACHER__" in CFG.get("s2_args", []) and (globals().get("TEACHER_ERROR") or not os.path.exists(globals().get("TEACHER_P", ""))):
+    errors.append(globals().get("TEACHER_ERROR") or "teacher missing")
+    skipped += [f"{MID}_{i}" for i in CFG["inputs"]]
+    CFG = {**CFG, "inputs": []}  # nothing to distil from: train nothing, let the FINAL cell report it
 
 
 def failed(name, e):
@@ -360,7 +467,7 @@ for inp in CFG["inputs"]:
                 continue
             od = os.path.join(RUNS, name)
             args = ["--model", CFG["hf"], "--stage", "2", "--seed", str(seed), "--input", inp, "--out_dir", od,
-                    *[a.replace("__DATA__", DATA2) for a in CFG.get("s2_args", [])]]
+                    *[a.replace("__DATA__", DATA2).replace("__TEACHER__", globals().get("TEACHER_P", "")) for a in CFG.get("s2_args", [])]]
             if init:
                 args += ["--init_from", init]
             try:
@@ -380,22 +487,56 @@ errors = globals().get("errors", ["training cell did not finish"])
 runs = finished()
 summary = {"model": MID, "hf": CFG["hf"], "gpu": GPU, "seeds": CFG["seeds"], "inputs": CFG["inputs"],
            "ablation": CFG["ablation"], "runs": runs, "skipped": skipped, "stalled": stalled, "errors": errors,
-           "minutes_this_session": round((time.time() - T0) / 60, 1)}
+           "minutes_this_session": round((time.time() - T0) / 60, 1), "teacher": globals().get("TEACHER_INFO")}
 json.dump(summary, open(os.path.join(RES, "summary.json"), "w"), indent=2)
 print(json.dumps({r["run"]: r["val_macro_f1"] for r in runs}, indent=1))
 mb = make_zip(f"res_{MID}.zip")
 with zipfile.ZipFile(os.path.join(WORK, f"res_{MID}.zip")) as z:
     bad = z.testzip()
 assert bad is None, f"corrupt member in res_{MID}.zip: {bad}"
+# opaque 700M parts + MD5 for a private-dataset upload (Kaggle auto-extracts an uploaded .zip; browser downloads of big files fail)
+import hashlib
+PD, h, n = os.path.join(WORK, f"parts_{MID}"), hashlib.md5(), 0
+shutil.rmtree(PD, ignore_errors=True)
+os.makedirs(PD)
+with open(os.path.join(WORK, f"res_{MID}.zip"), "rb") as f:
+    while b := f.read(700 * 1024 * 1024):
+        h.update(b)
+        with open(os.path.join(PD, f"res_{MID}.zip.part{n:02d}"), "wb") as w:
+            w.write(b)
+        n += 1
+with open(os.path.join(PD, f"res_{MID}.md5"), "w") as w:
+    w.write(f"{h.hexdigest()}  res_{MID}.zip\n")
+print(f"PARTS {MID} {n} parts in {PD}, md5 {h.hexdigest()}", flush=True)
 print(f"DONE {MID} {mb:.0f}")
 '''
 
 CELLS = (SETUP, TRAIN, FINAL)
+HEADER = {"V2D": """# V2D: XLM-R base student distilled from the V2 teacher (PREREG_v2 §3 D)
+
+**Pre-registered:** XLM-R base (`FacebookAI/xlm-roberta-base`) student, trained on train_v2 with the soft labels of B or C,
+whichever has the higher val macro-F1; 3 seeds (13, 42, 2026); text_raw input. test_v2 is not in any input of this notebook.
+
+**Teacher:** __TEACHER__. The TEACHER cell joins the res_V2B.zip parts (attached dataset `pashe-thakbo-res-v2b`) in sorted
+order into /kaggle/tmp, checks the MD5 and `testzip`, extracts only the members' checkpoints, and runs them on the GPU over
+train_v2 and val_v2 (mean of probabilities, as C is defined). It stops the student (and reports it in summary.json) unless
+the teacher reproduces its local val macro-F1 within 0.005.
+
+**Not fixed by PREREG_v2, chosen conservatively (as logged in DECISIONS 50/64 before this run):**
+- loss = 0.5 x weighted cross-entropy on the hard labels + 0.5 x KL(teacher || student) at temperature T = 2 (x T^2);
+  the trainer defaults `--kd_alpha 0.5 --kd_T 2`, the common middle setting; no tuning on val;
+- the student follows the A recipe unchanged (Stage 1 on the public abuse data, then Stage 2; v1 learning rate,
+  batch, epochs, early stopping on val macro-F1 with the hard labels), so D differs from A only by the soft labels;
+- teacher probabilities from the fp16 checkpoints under fp16 autocast, max_length 128 (the training/eval setting).
+
+Run All with Accelerator **GPU T4 x2**, Internet on, Persistence **Files only**, secret HF_TOKEN. Watch for `SAVED`, `HB`,
+`PARTS V2D` and `DONE V2D <MB>`; the parts for upload are in /kaggle/working/parts_V2D.
+"""}
 EST_MIN = {"M2": 20, "M3": 40, "M4": 35}  # estimates on one T4 (M3 Stage 1 measured ~15 min/input), not measurements
 # v2 per-run T4 estimates in minutes, scaled from v1 timings (docs/ml/PROGRESS.md); not measurements
 EST_RUN_MIN = {"V2A": {"stage1": 24, "seed": 4.5, "overhead": 10},
                "V2B": {"stage1": 110, "seed": 20, "overhead": 15},
-               "V2D": {"stage1": 24, "seed": 5, "overhead": 10}}
+               "V2D": {"stage1": 24, "seed": 5, "overhead": 18}}  # + ~8 min: join/check the 3.1 GB teacher zip, 3 teacher passes
 EST_MIN.update({m: e["stage1"] + len(SEEDS) * e["seed"] + e["overhead"] for m, e in EST_RUN_MIN.items()})
 HANDOVER_MIN = {"V2B": 15, "V2D": 30}  # before each: download, import, push; V2D also puts the teacher proba in the dataset
 DHAKA = dt.timezone(dt.timedelta(hours=6), "Dhaka")  # Bangladesh: UTC+6, no daylight saving
@@ -428,8 +569,14 @@ def build(mid, user, seeds=None):
     shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True)
     cfg = config(mid, seeds)
-    cells = [c.replace("__CFG__", repr(cfg)) for c in CELLS]
-    nb = {"cells": [{"cell_type": "code", "execution_count": None, "metadata": {}, "outputs": [],
+    if cfg["teacher"] is None and "__TEACHER__" in cfg["s2_args"]:
+        print(f"WARNING: {mid} has no teacher yet (results/v2/ensemble_C.json missing); its TEACHER cell will stop", flush=True)
+    cells = [c.replace("__CFG__", repr(cfg)) for c in ((SETUP, TEACHER, TRAIN, FINAL) if "__TEACHER__" in cfg["s2_args"] else CELLS)]
+    head = HEADER.get(mid, "").replace("__TEACHER__", f"{cfg['teacher']['source']} = {', '.join(cfg['teacher']['members'])} "
+                                       f"(val macro-F1 {cfg['teacher']['c_macro_f1']} vs B mean {cfg['teacher']['b_mean']})"
+                                       if cfg.get("teacher") else "NOT SET (build after the ensemble step)")
+    nb = {"cells": ([{"cell_type": "markdown", "metadata": {}, "source": head.splitlines(keepends=True)}] if head else []) +
+                   [{"cell_type": "code", "execution_count": None, "metadata": {}, "outputs": [],
                      "source": c.splitlines(keepends=True)} for c in cells],
           "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
                        "language_info": {"name": "python"}},
@@ -441,7 +588,8 @@ def build(mid, user, seeds=None):
         "id": f"{user}/{slug}", "title": slug, "code_file": "train_kernel.ipynb", "language": "python",
         "kernel_type": "notebook", "is_private": True, "enable_gpu": True, "enable_internet": True,
         "machine_shape": "NvidiaTeslaT4",
-        "dataset_sources": [f"{user}/{DS_SLUG}"], "competition_sources": [], "kernel_sources": []}))
+        "dataset_sources": [f"{user}/{DS_SLUG}", *[f"{user}/pashe-thakbo-res-{m.lower()}" for m in (cfg["teacher"] or {}).get("zips", {})]],
+        "competition_sources": [], "kernel_sources": []}))
     return d
 
 

@@ -120,8 +120,11 @@ def report():
 
     rows = []
 
+    same = {"V2B-ens3": "C", "V2B-ens3-int8": "C-int8"} if set(rep["ensembles"].get("C", {}).get("members", [])) == set(
+        rep["ensembles"].get("V2B-ens3", {}).get("members", ["-"])) else {}  # same members in sequence: same latency
+
     def row(id_, model, variant, seeds, a, size, notes=""):
-        l = lat.get(id_, {})
+        l = lat.get(id_) or lat.get(same.get(id_, ""), {})
         sc = a.get("by_script", {})
         pc = a.get("per_class_f1", {})
         miss = [c for c in LABELS if pc.get(c, 1) < FLOOR[c]]

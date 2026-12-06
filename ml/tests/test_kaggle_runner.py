@@ -20,14 +20,14 @@ def test_notebook_cells_compile_without_json_literals(mid, tmp_path, monkeypatch
     monkeypatch.setattr(kr, "BUILD", tmp_path)
     d = kr.build(mid, "someuser")
     cells = code_cells(d)
-    assert len(cells) == 3
+    assert len(cells) == (4 if mid == "V2D" else 3)  # V2D adds the TEACHER cell
     for i, src in enumerate(cells):
         compile(src, f"{mid}_cell{i}", "exec")
         ast.parse(src)
         names = {t.string for t in tokenize.generate_tokens(io.StringIO(src).readline) if t.type == tokenize.NAME}
         assert not names & {"false", "true", "null"}, f"JSON literal in {mid} cell {i}"
     assert cells[-1].rstrip().splitlines()[-1] == 'print(f"DONE {MID} {mb:.0f}")'
-    assert "make_zip(f\"res_{MID}_partial.zip\")" in cells[1]
+    assert "make_zip(f\"res_{MID}_partial.zip\")" in cells[-2]
     assert "res_{MID}.zip" in cells[-1]
 
 
@@ -43,7 +43,7 @@ def test_embedded_config_is_python(mid, tmp_path, monkeypatch):
     meta = json.loads((d / "kernel-metadata.json").read_text())
     assert meta["kernel_type"] == "notebook" and meta["code_file"] == "train_kernel.ipynb"
     assert meta["enable_gpu"] and meta["enable_internet"] and meta["is_private"]
-    assert meta["dataset_sources"] == ["someuser/pashe-thakbo-processed"]
+    assert meta["dataset_sources"] == ["someuser/pashe-thakbo-processed"] + (["someuser/pashe-thakbo-res-v2b"] if mid == "V2D" else [])  # teacher weights
 
 
 def test_old_json_embedding_would_be_caught():
@@ -245,11 +245,71 @@ def test_v2_large_recipe_reaches_trainer_and_saves_teacher_proba(tmp_path, monke
     assert "DONE V2B" in capsys.readouterr().out
 
 
-def test_student_soft_labels_point_into_v2_data(tmp_path, monkeypatch):
+def test_student_soft_labels_come_from_the_teacher_cell(tmp_path, monkeypatch):
     monkeypatch.setattr(kr, "BUILD", tmp_path)
-    cell = code_cells(kr.build("V2D", "someuser"))[1]
-    assert 'a.replace("__DATA__", DATA2)' in cell
-    assert kr.config("V2D")["s2_args"] == ["--soft_labels", "__DATA__/teacher_train_proba.npy"]
+    cells = code_cells(kr.build("V2D", "someuser"))
+    assert len(cells) == 4 and "make_teacher" in cells[1]  # SETUP, TEACHER, TRAIN, FINAL
+    assert '.replace("__TEACHER__", globals().get("TEACHER_P", ""))' in cells[2]
+    assert kr.config("V2D")["s2_args"] == ["--soft_labels", "__TEACHER__"]
+
+
+def fake_teacher_parts(root):
+    """res_V2B.zip with one tiny checkpoint, split into two opaque parts in its own input dataset; returns the MD5."""
+    import hashlib, shutil
+    z = root / "res_V2B.zip"
+    with zipfile.ZipFile(z, "w") as zf:
+        for f in (root / "input" / "ds" / "ml" / "train" / "tiny").iterdir():
+            zf.write(f, f"results/V2B/V2B_text_raw_s42/best/{f.name}")
+    data = z.read_bytes()
+    d = root / "input" / "pashe-thakbo-res-v2b"
+    d.mkdir()
+    (d / "res_V2B.zip.part01").write_bytes(data[len(data) // 2:])  # written first: the join must sort by name
+    (d / "res_V2B.zip.part00").write_bytes(data[:len(data) // 2])
+    return hashlib.md5(data).hexdigest()
+
+
+def test_v2d_teacher_from_parts_soft_labels_and_final_parts(tmp_path, monkeypatch, capsys):
+    import hashlib, re
+    import numpy as np
+    from ml.train.generate import LABELS
+    fake_dataset(tmp_path)
+    (tmp_path / "input" / "ds" / "data" / "v2" / "stage2_train.csv").write_text(
+        "label,text_raw,text_bn,lang,source\n" + "".join(f"{l},a b,,bn,mm\n" for l in LABELS * 3))
+    md5 = fake_teacher_parts(tmp_path)
+    for k, v in {"PT_INPUT": tmp_path / "input", "PT_RUNS": tmp_path / "runs", "PT_TMP": tmp_path / "ktmp",
+                 "PT_ALLOW_CPU": "1", "PT_SKIP_DOWNLOAD": "1"}.items():
+        monkeypatch.setenv(k, str(v))
+    monkeypatch.setattr(kr, "BUILD", tmp_path / "build")
+    teacher = {"source": "C", "members": ["V2B_text_raw_s42"], "zips": {"V2B": md5}, "expect_val_macro_f1": -1.0}
+    monkeypatch.setattr(kr, "teacher_cfg", lambda: dict(teacher))
+
+    # 1. a teacher that does not reproduce its val score: no training, but the FINAL cell still runs and reports it
+    monkeypatch.setenv("PT_WORK", str(tmp_path / "w1"))
+    (tmp_path / "w1").mkdir()
+    ns = run_cells(code_cells(kr.build("V2D", "someuser", seeds=[42])), 4)
+    out = capsys.readouterr().out
+    assert "teacher zip V2B: 2 parts, MD5 ok, testzip ok" in out and "DONE V2D" in out
+    assert ns["summary"]["runs"] == [] and "does not reproduce" in ns["summary"]["errors"][0]
+    assert not (tmp_path / "w1" / "ml" / "train" / "args.log").exists()  # not even Stage 1
+    f1 = float(re.search(r"val macro-F1 ([0-9.]+) \(expected", out).group(1))
+
+    # 2. the right expectation: the teacher's train probabilities reach the trainer as soft labels
+    teacher["expect_val_macro_f1"] = f1
+    monkeypatch.setenv("PT_WORK", str(tmp_path / "w2"))
+    (tmp_path / "w2").mkdir()
+    ns = run_cells(code_cells(kr.build("V2D", "someuser", seeds=[42])), 4)
+    out = capsys.readouterr().out
+    tp = tmp_path / "w2" / "teacher" / "teacher_train_proba.npy"
+    assert np.load(tp).shape == (27, len(LABELS))
+    s2 = [l for l in (tmp_path / "w2" / "ml" / "train" / "args.log").read_text().splitlines() if l.startswith("stage2")]
+    assert s2 and f"--soft_labels {tp}" in s2[0]
+    assert ns["summary"]["teacher"]["val_macro_f1"] == round(f1, 4) and [r["run"] for r in ns["summary"]["runs"]] == ["V2D_text_raw_s42"]
+    parts = sorted((tmp_path / "w2" / "parts_V2D").glob("res_V2D.zip.part*"))
+    joined = b"".join(p.read_bytes() for p in parts)
+    assert joined == (tmp_path / "w2" / "res_V2D.zip").read_bytes()
+    assert (tmp_path / "w2" / "parts_V2D" / "res_V2D.md5").read_text().split()[0] == hashlib.md5(joined).hexdigest()
+    assert out.rstrip().splitlines()[-1].startswith("DONE V2D")
+    assert not (tmp_path / "ktmp" / "teacher").exists()  # extracted weights cleaned up
 
 
 def test_dataset_never_packs_sealed_test_v2(tmp_path, monkeypatch):

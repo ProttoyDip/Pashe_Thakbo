@@ -13,7 +13,6 @@ preprocess.py are mounted over the image's copies. It refuses to run while anoth
 runs. --host measures the same code in .venv instead, labelled "host" (not the §4 method).
 """
 import argparse
-import io
 import json
 import os
 import shutil
@@ -27,7 +26,7 @@ import pandas as pd
 from . import select_winner as sw
 from .evaluate import metrics, save_json
 from .generate import LABELS
-from .import_kaggle import cpu_busy, load, predict
+from .import_kaggle import cpu_busy
 
 ROOT = Path(__file__).resolve().parents[2]
 V2 = ROOT / "data" / "processed_v2"
@@ -68,29 +67,54 @@ def macro(va, p):
     return metrics(list(va.label), p, LABELS, lang=va.lang, source=va.source)
 
 
+INNER_Q = r"""
+import io, json, numpy as np, torch
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
+torch.set_num_threads(4)
+m = AutoModelForSequenceClassification.from_pretrained("/ck", dtype=torch.float32).eval()
+tok = AutoTokenizer.from_pretrained("/ck")
+q = torch.quantization.quantize_dynamic(m, {torch.nn.Linear}, dtype=torch.qint8)
+buf = io.BytesIO(); torch.save(q.state_dict(), buf)
+t, out = json.load(open("/out/texts.json", encoding="utf-8")), []
+with torch.no_grad():  # same batching and max_length as import_kaggle.predict
+    for i in range(0, len(t), 32):
+        x = tok(t[i:i + 32], truncation=True, max_length=128, padding=True, return_tensors="pt")
+        out.append(torch.softmax(q(**x).logits.float(), -1).numpy())
+np.save("/out/p.npy", np.concatenate(out))
+print("RESULT", json.dumps({"engine": torch.backends.quantized.engine, "state_dict_mb": len(buf.getvalue()) / 1e6}))
+"""
+
+
 def int8(mid):
-    import torch
-    torch.set_num_threads(4)
+    """Quantize and predict inside the `ml` image, where ml.app serves int8 (x86 engine; this Windows build has only onednn).
+    Both engines cost about the same (~0.18 macro-F1 on V2A, ~0.17 on the v1 model; DECISIONS 63)."""
     va, per = val(), {}
+    tmp = ROOT / "build" / "tmp" / "int8"
     for rid, seed, vd in runs(mid):
         ck = vd / f"best_s{seed}"
         if not ck.is_dir():
             print(f"{rid}: no checkpoint (pruned on Kaggle), skipped")
             continue
-        model, tok = load(ck)
-        q = torch.quantization.quantize_dynamic(model, {torch.nn.Linear}, dtype=torch.qint8)
-        buf = io.BytesIO()
-        torch.save(q.state_dict(), buf)  # int8 weights + the tokenizer files the checkpoint carries
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True)
+        (tmp / "texts.json").write_text(json.dumps(list(va.text_raw.astype(str)), ensure_ascii=False), encoding="utf-8")
+        r = subprocess.run(["docker", "run", "--rm", "-v", f"{ck}:/ck:ro", "-v", f"{tmp}:/out", "-e", "HF_HUB_OFFLINE=1",
+                            IMAGE, "python", "-c", INNER_Q], capture_output=True, text=True)
+        line = next((l for l in r.stdout.splitlines() if l.startswith("RESULT ")), None)
+        if r.returncode != 0 or line is None:
+            raise SystemExit(f"{rid} int8 failed: {(r.stderr or r.stdout)[-600:]}")
+        info = json.loads(line[7:])
         tok_mb = sum(f.stat().st_size for f in ck.iterdir() if f.is_file() and f.suffix not in (".safetensors", ".bin")) / 1e6
-        size_mb = round(len(buf.getvalue()) / 1e6 + tok_mb, 1)
-        p = predict(q, tok, list(va.text_raw.astype(str)))
+        size_mb = round(info["state_dict_mb"] + tok_mb, 1)  # int8 weights + the tokenizer files the checkpoint carries
+        p = np.load(tmp / "p.npy")
         (OUT / "int8").mkdir(parents=True, exist_ok=True)
         np.save(OUT / "int8" / f"{rid}_val_proba.npy", p)
         m = macro(va, p)
         fp32 = macro(va, np.load(vd / f"val_proba_s{seed}.npy"))["macro_f1"]
         per[rid] = {"macro_f1": m["macro_f1"], "fp32_macro_f1": fp32, "unclear_f1": m["per_class"]["unclear"]["f1"],
                     "lowest_class": m["lowest_class"], "lowest_class_f1": m["lowest_class_f1"],
-                    "by_lang": {g: v["macro_f1"] for g, v in m["by_lang"].items()}, "ece": m["ece"], "size_mb": size_mb}
+                    "by_lang": {g: v["macro_f1"] for g, v in m["by_lang"].items()}, "ece": m["ece"], "size_mb": size_mb,
+                    "engine": info["engine"]}
         print(f"{rid} int8 val macro-F1 {m['macro_f1']} (fp32 {fp32})")
     if not per:
         raise SystemExit(f"{mid}: no checkpoint to quantize")
