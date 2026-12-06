@@ -27,3 +27,4 @@ p50/p95 latency: 200 single requests (batch 1) on the laptop CPU (4 threads), in
 |---|---|---|---|---|---|
 | M4_text_raw | 0.826 (0.781–0.871) | 254 | 0.526 (unclear) | 0.844 / 0.814 / 0.806 | 0.828 / 0.820 |
 | M5_nemotron-3-ultra-550b-a55b (reference) | 0.969 (0.947–0.988) | 254 | 0.885 (stalking) | 0.962 / 0.963 / 1.000 | 0.964 / 0.978 |
+v2 (7 Dec 2026): see [v2/leaderboard_v2.csv](v2/leaderboard_v2.csv) and [v2/SELECTION.md](v2/SELECTION.md). This file is the v1 leaderboard.

@@ -97,3 +97,23 @@ One line per decision made without asking.
       - Drift control, v1 M4 once at the end: p50 71.3, p95 102.1 ms (83.3 ms on 6 Dec; 100.8 and 110.7 ms on 7 Dec 01:59–02:20).
       - Earlier ad-hoc runs (decision 65) are reported, not used.
     - Under §4 + A8 the val leader is V2B (0.9799), ahead of V2D (0.9519) and V2A (0.9481) by more than 1.0 point, so no tiebreak applies. C and V2B-3seed are out on latency (1072 ms); every int8 entry except V2D-int8 is below a class floor. V2B's val ECE is 0.062 > 0.05, so §4.4 temperature scaling (T ≈ 0.73, per seed 0.718–0.733) is part of the shipped model. No selection has been made; test_v2 is still sealed.
+
+67. **Selection, the single test_v2 pass, and shipping (Mon 7 Dec 2026, 03:15–03:45).**
+    - **Lock** (commit 7e9cfa01, before test_v2 was read):
+      - Winner V2B, the highest mean val macro-F1 (0.9799).
+      - §4 does not name a seed, so the best val seed ships: s42, 0.9817.
+      - T = 0.7329 by NLL on val (val ECE 0.058 → 0.005).
+      - The §4.5 threshold is 0.0, because val precision is already 0.981 with no cut-off. It is reported, not changed.
+      - Checkpoint SHA-256: ffde70966c9b6688471b18f79e11a3637cdcd0deed297e379eda64e1089a2be8.
+      - Before opening test, the evaluation pipeline was dry-run on val. It reproduced the val scores exactly.
+    - **test_v2, one pass** (commit a314d5f; `ml/train/v2_final.py test` writes a marker first and refuses a second run):
+      - V2B s42 + T: macro-F1 0.9852 (0.974–0.9947), accuracy 0.9852, ECE 0.006 with T (0.066 without), all 7 targets met. Lowest class: stalking 0.967.
+      - Test minus val: +0.0035. The expected drop to the unseen writer did not appear. A likely cause, not measured: test_v2 rows were kept only when Nemotron and MiniMax (also a training writer) both agreed with the label, and they were written short (6–12 words).
+      - References, same pass: V2A s2026 0.976 and V2D s42 0.9741.
+      - test_v1 (seen): 0.96.
+      - M5 was not run.
+    - **Ship:**
+      - The float32 export (2.24 GB) is in `C:/pt_models/V2B_s42`, outside OneDrive. `docker-compose.yml` mounts it as `MODEL_DIR`; v1 stays in the image as the fallback.
+      - The first smoke test showed the API returning uncalibrated confidences. The `pashe_thakbo-ml` image was built on 6 Dec at 08:01, before `ml/app.py` gained temperature support (a7e6be7). A8 mounted the current `app.py`, so its numbers stand.
+      - After a rebuild, 20 val messages through the API match the offline calibrated probabilities exactly (labels 20/20, max confidence difference 0.0), with p95 365.2 ms (results/v2/smoke_api.json).
+      - Unit tests: 60 passed.

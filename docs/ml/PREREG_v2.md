@@ -146,3 +146,14 @@ Recorded 6 Dec 2026, before test_v2 was sealed and before any training row was a
   - Latency eligibility = MEDIAN p95 over 10 runs, same Docker image, 2 threads, 200 single-message requests per run after 20 warm-up requests, all other containers stopped, no other heavy disk/CPU work, run back-to-back.
   - The same rule applies to every candidate.
   - Earlier ad-hoc runs are reported but not used.
+
+### Outcome (7 Dec 2026, facts only; recorded under §8 because only §7–8 may change)
+
+- Winner, locked in commit 7e9cfa01 before test_v2 was opened: **V2B_text_raw_s42** (XLM-R large), fp32 with temperature T = 0.7329 (§4.4), threshold 0.0 (§4.5). Details in [SELECTION.md](../../results/v2/SELECTION.md).
+- test_v2 was evaluated once (commit a314d5f); the evaluation code refuses a second run. Macro-F1 0.9852 (95% CI 0.974–0.9947, 1,000 resamples, seed 0), n = 540.
+- Targets: T1 0.9852, T2 0.9661, T3 0.9672 (lowest other class), T4 0.27 points, T5 336.6 ms, T6 0.006 and T7 0.9852 at coverage 1.0. **All met.** Scores: [test_v2_scores.json](../../results/v2/test_v2_scores.json).
+- Deviations from §5:
+  - V2A s2026 and V2D s42 were scored in the same pass as references, at the user's request. They cannot change the selection.
+  - M5 (Nemotron few-shot) was not run on test_v2.
+  - A 10,000-resample CI is reported alongside the pre-registered 1,000-resample one.
+- test_v1 (seen) for the winner: 0.96, n = 254.

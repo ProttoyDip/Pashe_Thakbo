@@ -2,6 +2,8 @@
 
 6 December 2026. Measured numbers only; each comes from a file under `results/` or a log under `build/logs/` (not committed). Decisions referenced as (D<n>) are in [DECISIONS.md](DECISIONS.md); the timeline is in [PROGRESS.md](PROGRESS.md).
 
+> **v2 update (7 Dec 2026):** the served model is now V2B_text_raw_s42 (XLM-R large + temperature). It scored test_v2 macro-F1 0.985 (0.974–0.995, n = 540, evaluated once); see [SELECTION.md](../../results/v2/SELECTION.md), [test_v2_scores.json](../../results/v2/test_v2_scores.json) and the [model card](../MODEL_CARD.md). The rest of this report describes v1.
+
 ## 1. Result in one paragraph
 
 Winner by the pre-registered rule: **M4_text_raw**, XLM-RoBERTa-base with Stage-1 abuse pre-training, fine-tuned on the raw text (no transliteration). Validation macro-F1 0.877 (0.849–0.901, mean of 3 seeds, n = 474). **Test macro-F1 0.826 (0.781–0.871), n = 254**, evaluated once. p95 latency 44.0 ms on the laptop CPU (4 threads) and 83.3 ms in the Docker container (2 threads). Weakest class: `unclear` (test F1 0.526). An API LLM reference (Nemotron Ultra, few-shot) scores 0.969 on the same test, at p95 6.1 s and with no local deployment.

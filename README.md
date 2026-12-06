@@ -62,7 +62,7 @@ See the [concept note](https://claude.ai/artifact/KMQmGWQKoLZL9rwhnVvGyD) for th
 
 - 🛡️ **No login, nothing to sign up for.** It starts with a safety check, then two optional questions (age band and gender).
 - 🧭 **Two paths:** *"It's happening to me"* and *"It's happening to someone I care about."*
-- 🧠 **Understands Bangla, Banglish and English.** An XLM-R classifier sorts the message into 8 abuse types: sextortion, leaked image, deepfake, fake profile, hacked account, stalking, threats and doxxing. If the message is unclear or it isn't confident, it asks instead of guessing. Test macro-F1 0.826 on synthetic data ([model card](docs/MODEL_CARD.md)).
+- 🧠 **Understands Bangla, Banglish and English.** An XLM-R classifier sorts the message into 8 abuse types: sextortion, leaked image, deepfake, fake profile, hacked account, stalking, threats and doxxing. If the message is unclear or it isn't confident, it asks instead of guessing. Test macro-F1 0.985 (95% CI 0.974–0.995, n = 540) on synthetic data from an unseen writer ([model card](docs/MODEL_CARD.md), [results](#results)).
 - 🤖 **An agent with 6 tools:**
   1. **Verified library:** laws, steps and services, each with a source and the date it was last checked
   2. **Evidence kit:** a screenshot checklist with SHA-256 fingerprints, computed on the device
@@ -100,7 +100,7 @@ Full details are in [ARCHITECTURE.md](ARCHITECTURE.md).
 | Frontend | **Next.js (TypeScript)**, Tailwind, next-intl (bn/en), Motion, Lenis | Fast, accessible, good for low-end Android phones. See [DESIGN.md](DESIGN.md) |
 | Agent | Next.js route handlers + an API LLM with tool calling | Safer than small open models for a sensitive domain |
 | ML service | **Python 3.14, FastAPI**, Hugging Face Transformers | CPU inference on the text as typed (bn, Banglish, en) |
-| Model | [`FacebookAI/xlm-roberta-base`](https://huggingface.co/FacebookAI/xlm-roberta-base), fine-tuned | Won a pre-registered comparison against TF-IDF, BanglaBERT and BanglishBERT ([leaderboard](results/leaderboard.md)) |
+| Model | [`FacebookAI/xlm-roberta-large`](https://huggingface.co/FacebookAI/xlm-roberta-large), fine-tuned + temperature-scaled | Won the pre-registered v2 comparison against XLM-R base, a distilled base student, an ensemble and int8 variants ([selection](results/v2/SELECTION.md)); v1 XLM-R base is the fallback |
 | Database | **Supabase (PostgreSQL 16)** with Row Level Security | Public read-only library, no personal data |
 | Local dev | Docker Compose (Postgres, ML, Adminer) | One command to start everything |
 
@@ -132,7 +132,8 @@ cp .env.example .env        # fill in the values; never commit .env
 ### 2. Start the backend
 
 ```bash
-# put the fine-tuned model in ml/model/ (config.json, weights, tokenizer)
+# v2 model: python -m ml.train.v2_final export   (writes C:/pt_models/V2B_s42, mounted by docker-compose.yml)
+# v1 fallback (baked into the image): ML_MODEL_DIR=/app/ml/model docker compose up -d ml
 docker compose up -d --build
 curl http://localhost:8000/health
 ```
@@ -153,6 +154,20 @@ curl -X POST http://localhost:8000/classify \
   -d '{"text": "o amar chobi diye taka chaitese, na dile sobaike pathabe"}'
 # → {"label": "sextortion", "confidence": 0.9, "action": "confirm_with_user", ...}
 ```
+
+## Results
+
+Classifier v2. Selected on validation by a pre-registered rule; test_v2 was evaluated once, after the winner was locked.
+
+| | macro-F1 (95% CI) | Bangla / Banglish / English | `unclear` F1 | p95, 2 CPU threads |
+|---|---|---|---|---|
+| **V2B, XLM-R large + T (served)**, test_v2, n = 540 | **0.985 (0.974–0.995)** | 0.983 / 0.986 / 0.988 | 0.966 | 336.6 ms |
+| V2B, val_v2, n = 1,085 | 0.982 | 0.992 / 0.966 / 0.994 | 0.955 | |
+| V2A, XLM-R base (reference), test_v2 | 0.976 (0.962–0.988) | | 0.919 | 92.4 ms |
+| V2D, distilled base (reference), test_v2 | 0.974 (0.960–0.987) | | 0.942 | 94.1 ms |
+| v1 M4, XLM-R base (previous), test_v1, n = 254 | 0.826 (0.781–0.871) | | 0.526 | 83.3 ms |
+
+All data is synthetic, and test ≥ val here: the test set is probably easier than real messages. See the [model card](docs/MODEL_CARD.md) before quoting these numbers.
 
 ## Project structure
 
@@ -188,7 +203,8 @@ Read [docs/SAFETY.md](docs/SAFETY.md), [docs/PRIVACY.md](docs/PRIVACY.md) and [d
 - [x] Landing page, database schema and verified library seed
 - [x] Classifier training notebook
 - [ ] 1,200 labelled training examples, reviewed by the gender lead
-- [ ] Fine-tuned model reaching macro-F1 ≥ 0.85 on the held-out test set (measured: 0.826, 95% CI 0.781–0.871, n = 254, synthetic)
+- [x] Fine-tuned model reaching macro-F1 ≥ 0.85 on the held-out test set (v2 measured: 0.985, 95% CI 0.974–0.995, n = 540, synthetic; v1 was 0.826)
+- [ ] Evaluation on real, consented messages
 - [ ] Agent with 6 tools, end to end
 - [ ] Fictional-case pilot (8–12 Dec 2026)
 - [ ] Final presentation, 14 Dec 2026

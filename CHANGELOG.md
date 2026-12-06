@@ -5,6 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed (classifier v2, 7 Dec 2026)
+- The served classifier is now **V2B_text_raw_s42**: XLM-R large with temperature scaling (T = 0.7329). It was chosen on val_v2 by the pre-registered rule (PREREG_v2 §4 + A8) and locked in a commit before the test was opened ([SELECTION.md](results/v2/SELECTION.md)).
+- On test_v2 (n = 540, unseen writer, evaluated once): macro-F1 **0.985** (95% CI 0.974–0.995), accuracy 0.985, `unclear` F1 0.966, ECE 0.006, p95 336.6 ms at 2 threads. All 7 pre-registered targets are met. The data is synthetic; see the [model card](docs/MODEL_CARD.md) limitations.
+- `docker-compose.yml` mounts the float32 export from outside the repo (`C:/pt_models/V2B_s42`). v1 stays in the image as a fallback (`ML_MODEL_DIR=/app/ml/model`).
+- The `ml` image is rebuilt: the old image predated temperature support in `ml/app.py`.
+- int8 is not shipped: it costs 0.10–0.21 macro-F1.
+
 ### Added
 - Next.js web app with the two paths, the safety check and the plan view
 - Agent with 6 tools and an output guard
