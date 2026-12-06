@@ -62,7 +62,7 @@ See the [concept note](https://claude.ai/artifact/KMQmGWQKoLZL9rwhnVvGyD) for th
 
 - 🛡️ **No login, nothing to sign up for.** It starts with a safety check, then two optional questions (age band and gender).
 - 🧭 **Two paths:** *"It's happening to me"* and *"It's happening to someone I care about."*
-- 🧠 **Understands Bangla, Banglish and English.** A BanglaBERT classifier sorts the message into 8 abuse types: sextortion, leaked image, deepfake, fake profile, hacked account, stalking, threats and doxxing. If it isn't confident, it asks instead of guessing.
+- 🧠 **Understands Bangla, Banglish and English.** An XLM-R classifier sorts the message into 8 abuse types: sextortion, leaked image, deepfake, fake profile, hacked account, stalking, threats and doxxing. If the message is unclear or it isn't confident, it asks instead of guessing. Test macro-F1 0.826 on synthetic data ([model card](docs/MODEL_CARD.md)).
 - 🤖 **An agent with 6 tools:**
   1. **Verified library:** laws, steps and services, each with a source and the date it was last checked
   2. **Evidence kit:** a screenshot checklist with SHA-256 fingerprints, computed on the device
@@ -79,7 +79,7 @@ See the [concept note](https://claude.ai/artifact/KMQmGWQKoLZL9rwhnVvGyD) for th
 ```mermaid
 flowchart LR
     U([Survivor or family member]) --> W[Next.js web app<br/>Bangla-first, no login]
-    W -->|message, PII scrubbed| ML[ML service · FastAPI<br/>BanglaBERT, 8 types]
+    W -->|message, PII scrubbed| ML[ML service · FastAPI<br/>XLM-R, 8 types + unclear]
     ML -->|label + confidence| AG[Agent · LLM<br/>6 tools]
     AG --> T1[(Verified library<br/>Supabase · RLS)]
     AG --> T2[Evidence kit · SHA-256 on device]
@@ -99,8 +99,8 @@ Full details are in [ARCHITECTURE.md](ARCHITECTURE.md).
 |---|---|---|
 | Frontend | **Next.js (TypeScript)**, Tailwind, next-intl (bn/en), Motion, Lenis | Fast, accessible, good for low-end Android phones. See [DESIGN.md](DESIGN.md) |
 | Agent | Next.js route handlers + an API LLM with tool calling | Safer than small open models for a sensitive domain |
-| ML service | **Python 3.11, FastAPI**, Hugging Face Transformers | BanglaBERT inference with Banglish transliteration |
-| Model | [`csebuetnlp/banglabert`](https://huggingface.co/csebuetnlp/banglabert), fine-tuned | Strong Bangla baseline |
+| ML service | **Python 3.14, FastAPI**, Hugging Face Transformers | CPU inference on the text as typed (bn, Banglish, en) |
+| Model | [`FacebookAI/xlm-roberta-base`](https://huggingface.co/FacebookAI/xlm-roberta-base), fine-tuned | Won a pre-registered comparison against TF-IDF, BanglaBERT and BanglishBERT ([leaderboard](results/leaderboard.md)) |
 | Database | **Supabase (PostgreSQL 16)** with Row Level Security | Public read-only library, no personal data |
 | Local dev | Docker Compose (Postgres, ML, Adminer) | One command to start everything |
 
@@ -189,7 +189,7 @@ Read [docs/SAFETY.md](docs/SAFETY.md), [docs/PRIVACY.md](docs/PRIVACY.md) and [d
 - [x] Landing page, database schema and verified library seed
 - [x] Classifier training notebook
 - [ ] 1,200 labelled training examples, reviewed by the gender lead
-- [ ] Fine-tuned model reaching macro-F1 ≥ 0.85 on the held-out test set
+- [ ] Fine-tuned model reaching macro-F1 ≥ 0.85 on the held-out test set (measured: 0.826, 95% CI 0.781–0.871, n = 254, synthetic)
 - [ ] Agent with 6 tools, end to end
 - [ ] Fictional-case pilot (8–12 Dec 2026)
 - [ ] Final presentation, 14 Dec 2026

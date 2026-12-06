@@ -7,7 +7,7 @@
 | Goal | Design consequence |
 |---|---|
 | Reach a survivor at the first moment, often on a cheap Android phone over mobile data | Server-rendered Next.js, a small JavaScript bundle, no login, works with a slow connection |
-| Understand Bangla, Banglish and English | Transliterate Banglish, normalise, then classify with BanglaBERT |
+| Understand Bangla, Banglish and English | Classify the text as typed with a multilingual encoder (XLM-R); transliterating Banglish was measured and made every model worse ([REPORT](docs/ml/REPORT.md) §7) |
 | Never invent laws, numbers or services | The agent may only cite rows from the **verified library**; an LLM is never the source of truth |
 | Hold as little personal data as possible | No accounts, no chat storage, PII scrubbed before ML, hashing on the device, counts only |
 | Safe under failure | If any part fails, show the help bar and the static emergency contacts |
@@ -27,8 +27,7 @@ flowchart TB
     end
     subgraph ML["ML service (Docker · FastAPI)"]
         SCRUB[PII scrub]
-        TR[Banglish → Bangla]
-        CLS[BanglaBERT · 8 labels]
+        CLS[XLM-R · 9 labels]
     end
     LLM[(API LLM<br/>tool calling)]
     DB[(Supabase Postgres<br/>RLS · read-only library)]
@@ -72,9 +71,9 @@ sequenceDiagram
     S->>W: Describe what happened (Bangla, Banglish or English)
     W->>A: POST {text, path, age_band?, gender?}
     A->>M: POST /classify {text}
-    M->>M: Scrub phones and emails, transliterate, normalise
+    M->>M: Scrub phones, emails, URLs and handles
     M-->>A: {label, confidence, action}
-    alt confidence < 0.60
+    alt label unclear or confidence < 0.39
         A-->>W: "Is it one of these?" (show the 8 sign cards)
     else confident
         A-->>W: "It sounds like sextortion. Is that right?"
@@ -116,12 +115,10 @@ The LLM chooses which tools to use and writes in plain Bangla. **Facts come only
 | Step | Detail |
 |---|---|
 | PII scrub | Regexes remove Bangladeshi phone numbers and emails before any processing or logging |
-| Transliteration | `kazalbrur/BanglishToBanglaTrsnsliteration` for text in Latin script |
-| Normalisation | `csebuetnlp/normalizer` |
-| Classifier | Fine-tuned `csebuetnlp/banglabert`, 8 labels, softmax |
-| Decision | `confidence ≥ 0.60` → `confirm_with_user`; otherwise → `ask_or_show_cards` |
-| API | `GET /health`; `POST /classify` → `{label, confidence, action, scores}` |
-| Runtime | `python:3.11-slim`, CPU-only torch; target p95 latency < 400 ms on 2 vCPU |
+| Classifier | `FacebookAI/xlm-roberta-base`, Stage-1 abuse pre-training + 9-label fine-tune (8 types + `unclear`), softmax; chosen by a pre-registered rule ([MODEL_CARD](docs/MODEL_CARD.md)) |
+| Decision | label `unclear` or confidence < 0.39 (val threshold for precision ≥ 0.90, `ml/model/threshold.json`) → `ask_or_show_cards`; otherwise → `confirm_with_user` |
+| API | `GET /health`; `POST /classify` → `{label, confidence, action, model, scores}` |
+| Runtime | `python:3.14-slim`, CPU-only torch, 2 threads; measured p95 83.3 ms in the container (limit 400 ms) |
 
 The training recipe and evaluation are in [docs/MODEL_CARD.md](docs/MODEL_CARD.md).
 
