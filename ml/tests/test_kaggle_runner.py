@@ -60,7 +60,7 @@ for x in ("--model", "--stage", "--seed", "--input", "--out_dir", "--data_dir", 
     ap.add_argument(x)
 a, extra = ap.parse_known_args()
 here = os.path.dirname(os.path.abspath(__file__))
-open(os.path.join(here, "args.log"), "a").write(f"stage{a.stage} {os.path.basename(a.data_dir)} {' '.join(extra)}\\n")
+open(os.path.join(here, "args.log"), "a").write(f"stage{a.stage} {os.path.basename(a.data_dir)} {' '.join(extra)} init={a.init_from}\\n")
 log = os.path.join(here, "calls.log")
 n_calls = sum(1 for _ in open(log)) if os.path.exists(log) else 0
 open(log, "a").write(f"stage{a.stage} {a.input} s{a.seed}\\n")
@@ -236,7 +236,7 @@ def test_v2_large_recipe_reaches_trainer_and_saves_teacher_proba(tmp_path, monke
     (tmp_path / "work").mkdir()
     monkeypatch.setattr(kr, "BUILD", tmp_path / "build")
     ns = run_cells(code_cells(kr.build("V2B", "someuser", seeds=[42])), 3)
-    assert ns["BUDGET_H"] == 5.0 and ns["SIZE_LIMIT"] == 1.35e9
+    assert ns["BUDGET_H"] == 5.0 and ns["SIZE_LIMIT"] == 3.6e9
     s1, s2 = (tmp_path / "work" / "ml" / "train" / "args.log").read_text().splitlines()
     assert s1.startswith("stage1 data ") and "--llrd 0.9" in s1 and "--grad_accum 2" in s1  # Stage 1: public data, B recipe
     assert s2.startswith("stage2 v2 ") and "--label_smoothing 0.1" in s2 and "--save_train_proba" in s2  # Stage 2: v2 splits
@@ -270,3 +270,55 @@ def test_dataset_never_packs_sealed_test_v2(tmp_path, monkeypatch):
     kr.dataset()
     out = tmp_path / "build" / "kaggle_data"
     assert {p.relative_to(out).as_posix() for p in out.rglob("*.csv")} == {"data/stage2_train.csv", "data/stage2_test.csv", "data/v2/stage2_train.csv"}
+
+
+def test_v2b_one_stage1_for_three_seeds_partial_zip_each_and_resume(tmp_path, monkeypatch, capsys):
+    """XLM-R large: Stage 1 once, reused by every seed; a partial zip after each seed; a crash loses at most the running seed."""
+    fake_dataset(tmp_path)
+    for k, v in {"PT_WORK": tmp_path / "work", "PT_INPUT": tmp_path / "input", "PT_RUNS": tmp_path / "runs",
+                 "PT_ALLOW_CPU": "1", "PT_SKIP_DOWNLOAD": "1", "FAKE_FAIL_FROM": "3"}.items():
+        monkeypatch.setenv(k, str(v))
+    (tmp_path / "work").mkdir()
+    monkeypatch.setattr(kr, "BUILD", tmp_path / "build")
+    cells = code_cells(kr.build("V2B", "someuser"))
+    work, calls = tmp_path / "work", tmp_path / "work" / "ml" / "train" / "calls.log"
+    run_cells(cells, 2)  # session 1: Stage 1 and seed 13 succeed, seed 42 crashes
+    out = capsys.readouterr().out
+    assert out.count("SAVED V2B_text_raw s") == 1
+    with zipfile.ZipFile(work / "res_V2B_partial.zip") as z:
+        assert any(n.endswith("V2B_text_raw_s13/metrics.json") for n in z.namelist())
+    monkeypatch.delenv("FAKE_FAIL_FROM")
+    before = len(calls.read_text().splitlines())
+    ns = run_cells(cells, 1)  # session 2 (resume), with a fresh partial zip after each seed
+    zips = []
+    real = ns["make_zip"]
+    ns["make_zip"] = lambda name: (zips.append(name), real(name))[1]
+    for c in cells[1:]:
+        exec(compile(c, "cell", "exec"), ns)
+    out = capsys.readouterr().out
+    new = calls.read_text().splitlines()[before:]
+    assert not any(c.startswith("stage1") for c in new) and new == ["stage2 text_raw s42", "stage2 text_raw s2026"]
+    assert "skip, already saved: V2B_text_raw_s13" in out and out.count("SAVED V2B_text_raw s") == 2
+    assert zips == ["res_V2B_partial.zip", "res_V2B_partial.zip", "res_V2B.zip"]
+    args = (work / "ml" / "train" / "args.log").read_text().splitlines()
+    s1 = [a for a in args if a.startswith("stage1")]
+    assert len(s1) == 1 and all("stage1" in a.split("init=")[1] for a in args if a.startswith("stage2"))  # every seed starts from Stage 1
+
+
+def test_schedule_orders_v2_notebooks_with_dhaka_finish_times(capsys):
+    import datetime as dt
+    start = dt.datetime(2026, 12, 6, 20, 0, tzinfo=kr.DHAKA)
+    rows = kr.schedule(start)
+    assert [r[0] for r in rows] == ["V2A", "V2B", "V2D"]
+    assert all(a[2] <= b[1] for a, b in zip(rows, rows[1:]))  # sequential: each starts after the previous finishes
+    b = kr.EST_RUN_MIN["V2B"]
+    assert rows[1][2] - rows[1][1] == dt.timedelta(minutes=b["stage1"] + 3 * b["seed"] + b["overhead"])
+    assert "Dhaka" in capsys.readouterr().out
+
+
+def test_v2_size_limits_keep_all_three_seed_checkpoints():
+    """PREREG_v2 §3-4: int8 entries are scored as a mean over seeds and ensembles need members, so no v2 seed is pruned."""
+    fp16 = {"FacebookAI/xlm-roberta-base": 0.56e9, "FacebookAI/xlm-roberta-large": 1.12e9}
+    for mid in ("V2A", "V2B", "V2D"):
+        c = kr.config(mid)
+        assert len(c["seeds"]) * fp16[c["hf"]] < c["size_limit"], mid

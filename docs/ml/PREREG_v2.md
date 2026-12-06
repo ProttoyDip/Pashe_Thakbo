@@ -90,6 +90,12 @@ Export the winner (int8 if that is what was selected), update `ml/app.py` and `t
 
 *(SHA-256 of test_v2 goes here before any v2 training.)*
 
+**Sealed 6 Dec 2026, 18:20 Dhaka, before any v2 training row was built or any v2 model trained.**
+- File: `data/processed/stage2_test_v2.csv` (not committed), n = 540: 60 per class, 27 Bangla script / 24 Banglish / 9 English each.
+- SHA-256: `fa4da50b8d0975b0dab14ce411e1964a5d7c9d8e151217fbae0f312e849f56d0`
+- Writer: Step-5 (§8 A6). Label audit: 1,140 rows, 1,102 kept (both judges returned the intended label). Nemotron agreed on 1,132 (99.3%) and MiniMax on 1,107 (97.1%; 20 no-answers count as disagreement).
+- Seal gate (§8 A5, A7): every cell met its count. Median words per class: sextortion 13, leaked_image 11, deepfake 13, fake_profile 14, hacked 12, stalking 13, threats 12, doxxing 12, unclear 11.
+
 ## 8. Amendments (append-only, facts only)
 
 Recorded 6 Dec 2026, before test_v2 was sealed and before any training row was audited or used. Targets, the selection rule and the test protocol are unchanged.
@@ -117,3 +123,22 @@ Recorded 6 Dec 2026, before test_v2 was sealed and before any training row was a
   - Calls are streamed, with reasoning turned off where the model accepts it.
   - test_v2 uses 10-row jobs and training 15-row jobs. A cut-off reply keeps its complete strings.
   - See DECISIONS 47–48.
+- **A5. test_v2 style and language-mix decisions** (made before sealing and before any v2 model exists; targets, rule and test definition unchanged):
+  - The first 50 Mistral rows used the earlier, longer prompt and were all one class (sextortion). They are excluded from test_v2, because they would tie a style to one class.
+  - Bangla-script cells get one extra prompt line: Bengali script only, Latin letters only for app or platform names. Before it, Bangla script was 7% of Mistral's rows (32 of 473).
+  - Each (class, language) cell must reach its pre-registered count (27 / 24 / 9). Surplus rows are trimmed by the seeded random sample of §2, never by length or difficulty.
+  - The seal is refused if any cell is under its count or any class median is outside 8–16 words. The table of counts and medians is printed at seal time.
+  - See DECISIONS 55.
+- **A6. test_v2 writer: Mistral Large 4 replaced by Step-5** (`stepfun-ai/step-5-preview`, NVIDIA API). Recorded before sealing and before any v2 model exists.
+  - Why: Mistral could not meet the Bangla-script quota. Asked for Bangla script, it wrote Banglish for the abuse classes: probes gave 0–1 of 10 rows in Bangla script for threats, sextortion and stalking, and 420 of 538 rows in the full run were off-script. Step-5 wrote 10 of 10 in Bangla script for threats and sextortion.
+  - Step-5 writes every cell, so writer is not tied to language or class.
+  - Step-5 has no other role in v2: it writes no training or validation row, never judges, and is not the M5 baseline. The audit is unchanged: Nemotron and MiniMax must both return the intended label.
+  - Mistral's rows are not used. (A1 noted Step-5 returned no parseable array in 2 probes with a 4,000-token cap. With the 16,000-token cap it returned 10 of 10 rows in every probe.)
+  - See DECISIONS 56.
+  - Length: test_v2 uses its own copy of the prompt asking for most messages at 6–12 words (the shared prompt allowed 3–60). The first 110 Step-5 rows, written before this change and all in two classes, are excluded (DECISIONS 57).
+- **A7. Seal length gate per class** (user decision, recorded before test_v2 round 0 finished, before sealing and before any v2 model exists; targets, rule and test definition unchanged):
+  - The median length gate is 8–16 words for every class except `sextortion`, which is allowed 8–18 words. Sextortion messages describe a demand and run longer.
+  - Measured in the training sources (median words, sextortion vs the other classes): MiniMax 17 vs 12 and v1 train 12 vs 10, where sextortion is the longest class. Inkling has 20 vs 18 (its longest class is fake_profile at 21), and the 15 Opus v2 sextortion rows have 10 vs 11.
+  - Rows are never trimmed or selected by length or difficulty to pass the gate.
+  - If a class still fails, more rows are generated for it with the same prompt, and its cells are sampled again uniformly at random with the fixed seed.
+  - See DECISIONS 58.

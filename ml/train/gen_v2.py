@@ -24,7 +24,9 @@ V2 = SYN / "v2"
 PROC = ROOT / "data" / "processed"
 TEST_V2 = PROC / "stage2_test_v2.csv"
 WRITERS = {"mx": "mistralai/mistral-large-4-1t-a52b", "mm": "minimaxai/minimax-m3.1-flash", "gl": "z-ai/glm-5.3-flash",
-           "ik": "thinkingmachines/inkling-2-small"}  # ik replaces GLM as third train writer (PREREG_v2 §8 A1)
+           "ik": "thinkingmachines/inkling-2-small",  # ik replaces GLM as third train writer (PREREG_v2 §8 A1)
+           "s5": "stepfun-ai/step-5-preview"}  # test_v2 writer: Mistral wrote Banglish when asked for Bangla script (§8 A6)
+TEST_WRITER = "s5"  # in no other role: writes no training row, never judges, not the M5 baseline
 JUDGE_INDEPENDENT = "nvidia/nemotron-3-ultra-550b-a55b"  # wrote no training row; on every training row (PREREG_v2 §8 A2)
 JUDGES = ["nvidia/nemotron-3-ultra-550b-a55b", "minimaxai/minimax-m3.1-flash"]
 TEST_PER_CLASS = {"bn": 27, "banglish": 24, "en": 9}  # 45 / 40 / 15 %
@@ -61,7 +63,14 @@ CONTRAST = {  # (label, looks like): what makes the message this label and not t
 CONTRAST_EXTRA = ('These are hard cases that look like "{other}" on the surface. What makes each one "{label}": {why}.\n')
 
 # test_v2 only, added after its first 30 rows (median 24 words vs 10-18 for the training writers; DECISIONS 54)
-TEST_STYLE = "Keep them SHORT, like a first message typed on a phone: most 5 to 15 words, a few up to 30; no long stories.\n"
+TEST_STYLE = "Keep them SHORT, like a first message typed on a phone: most 6 to 12 words, a few up to 20; one or two sentences, no long stories.\n"
+# test_v2 only: the shared prompt's "3 to 60 words" line overrode TEST_STYLE for Step-5 (class medians 15-17; DECISIONS 57)
+TEST_PROMPT = PROMPT.replace("lengths from 3 to 60 words (most under 25)", "most 6 to 12 words, a few up to 20")
+# test_v2 Bangla-script cells only: mixed-in Latin words made most bn rows fail the script check (PREREG_v2 §8 A5)
+BN_SCRIPT = ("Write in Bangla (Bengali) script only. Latin letters are allowed only for app or platform names (Facebook, imo, "
+             "WhatsApp); write every other word, English loanwords included, in Bengali script.\n")
+MEDIAN_WORDS = (8, 16)  # seal gate: each class's median length in words must fall in this range
+MEDIAN_WORDS_CLASS = {"sextortion": (8, 18)}  # a demand makes it longer (PREREG_v2 §8 A7)
 
 UNCLEAR_EXTRA = ("Mix four kinds: vague distress with no abuse type; general questions (how to report, is it legal, account settings); "
                  "everyday conflict or worry that is NOT abuse but may look like stalking or threats on the surface (a worried parent "
@@ -135,7 +144,7 @@ def lang_ok(t, lang):
     return s == "bn" if lang == "bn" else s == "latin"
 
 
-def gen_jobs(tag, plan, workers=8):
+def gen_jobs(tag, plan, workers=8, prompt=PROMPT):
     """plan: list of (label, lang, n, extra[, kind]). Appends each finished job to V2/<tag>_raw.jsonl; returns the rows written."""
     client = nv_client("nv").with_options(timeout=120)  # per-read idle timeout while streaming
     model = WRITERS[tag]
@@ -143,30 +152,32 @@ def gen_jobs(tag, plan, workers=8):
     def work(j):
         lab, lang, n, extra, *kind = j
         others = ", ".join(l for l in LABELS if l != lab)
-        got = chat(client, model, PROMPT.format(n=n, label=lab, definition=DEFINITIONS[lab], extra=extra,
+        got = chat(client, model, prompt.format(n=n, label=lab, definition=DEFINITIONS[lab], extra=extra,
                                                 langdesc=LANGDESC[lang], others=others), **REASONING_OFF.get(tag, {"extra_body": NO_THINK}),
                    max_tokens=16000)  # hidden reasoning counts against the limit: 4000 left empty replies (measured)
         return [{"text": clean(t), "label": lab, "lang": lang, "source": tag, "kind": kind[0] if kind else "base"} for t in got[:n]]
     V2.mkdir(parents=True, exist_ok=True)
-    rows, done = [], 0
+    rows, done, off_script = [], 0, 0
     with ThreadPoolExecutor(workers) as ex, open(V2 / f"{tag}_raw.jsonl", "a", encoding="utf-8") as f:
         for fut in as_completed([ex.submit(work, j) for j in plan]):  # write each job as soon as it finishes
-            rs = [r for r in fut.result() if r["text"] and lang_ok(r["text"], r["lang"])]
+            got = [r for r in fut.result() if r["text"]]
+            rs = [r for r in got if lang_ok(r["text"], r["lang"])]
+            off_script += len(got) - len(rs)
             for r in rs:
                 f.write(json.dumps(r, ensure_ascii=False) + "\n")
             f.flush()
             rows += rs
             done += 1
             if done % 10 == 0:
-                print(tag, "jobs", done, "/", len(plan), "rows", len(rows), flush=True)
-    print(tag, "written", len(rows), "jobs", len(plan), flush=True)
+                print(tag, "jobs", done, "/", len(plan), "rows", len(rows), "off_script", off_script, flush=True)
+    print(tag, "written", len(rows), "jobs", len(plan), "off_script", off_script, flush=True)
     return rows
 
 
-def judge(texts, model, bs=20):
+def judge(texts, model, bs=20, cache_tag=""):
     """Labels from one judge, cached by normalized text in V2/judge_<model>.json; invalid or missing -> None."""
     V2.mkdir(parents=True, exist_ok=True)
-    cache_p = V2 / f"judge_{model.split('/')[-1]}.json"
+    cache_p = V2 / f"judge_{cache_tag}{model.split('/')[-1]}.json"  # one cache per process type: no shared writers
     cache = json.loads(cache_p.read_text(encoding="utf-8")) if cache_p.exists() else {}
     todo = sorted({t for t in texts if norm_key(t) not in cache})
     client = nv_client("nv").with_options(timeout=120)
@@ -181,16 +192,18 @@ def judge(texts, model, bs=20):
     with ThreadPoolExecutor(6) as ex:
         for res in ex.map(work, [todo[i:i + bs] for i in range(0, len(todo), bs)]):
             cache.update(res)
-            cache_p.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+            tmp = cache_p.with_suffix(".tmp")
+            tmp.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(cache_p)  # atomic: a reader never sees a half-written cache
     return [cache.get(norm_key(t)) for t in texts]
 
 
-def audited(rows):
+def audited(rows, cache_tag=""):
     """Keep a row only if both judges return its intended label. Returns (kept, stats)."""
     texts = [r["text"] for r in rows]
-    votes = [judge(texts, m) for m in JUDGES]
-    # PREREG_v2 §8 A2: Mistral (the test_v2 writer) never judges; one judge wrote none of the training rows
-    assert WRITERS["mx"] not in JUDGES and JUDGE_INDEPENDENT in JUDGES
+    votes = [judge(texts, m, cache_tag=cache_tag) for m in JUDGES]
+    # PREREG_v2 §8 A2/A6: the test_v2 writers (Mistral, then Step-5) never judge; one judge wrote none of the training rows
+    assert WRITERS["mx"] not in JUDGES and WRITERS[TEST_WRITER] not in JUDGES and JUDGE_INDEPENDENT in JUDGES
     assert JUDGE_INDEPENDENT not in {WRITERS[t] for t in ("mm", "gl", "ik")}
     keep = [all(v[i] == r["label"] for v in votes) for i, r in enumerate(rows)]
     per_writer = {}
@@ -231,39 +244,70 @@ def cross_dup(new, old, thr=0.9):
     return np.asarray((A @ B.T).max(axis=1).todense()).ravel() > thr
 
 
+ROUNDS = 10  # audit/top-up rounds; Bangla-script cells need several (low yield per job)
+
+
+def seal_gate(test):
+    """PREREG_v2 §8 A5: print class x language counts and median words per class; return the failures (empty = may seal)."""
+    counts = test.groupby(["label", "lang"]).size().unstack(fill_value=0).reindex(index=LABELS, columns=list(TEST_PER_CLASS),
+                                                                                 fill_value=0)
+    med = test.groupby("label").text_raw.apply(lambda s: float(s.str.split().str.len().median())).reindex(LABELS)
+    print(counts.assign(median_words=med).to_string(), flush=True)
+    fails = [f"{lab}|{lang} {counts.at[lab, lang]} < {need}" for lab in LABELS for lang, need in TEST_PER_CLASS.items()
+             if counts.at[lab, lang] < need]
+    for lab, m in med.items():
+        lo, hi = MEDIAN_WORDS_CLASS.get(lab, MEDIAN_WORDS)
+        if not lo <= m <= hi:  # NaN fails too
+            fails.append(f"{lab} median {m} words outside {lo}-{hi}")
+    return fails
+
+
+def sample_test(pool):
+    """Uniform seeded sample of each (class, language) cell down to its quota; never by length or difficulty."""
+    df = pd.DataFrame(pool)
+    test = pd.concat(g.sample(min(len(g), TEST_PER_CLASS[lang]), random_state=SEED) for (lab, lang), g in df.groupby(["label", "lang"]))
+    test = test.sample(frac=1, random_state=SEED).reset_index(drop=True)
+    return pd.DataFrame({"text_raw": test.text.map(scrub), "label": test.label, "lang": test.lang, "source": test.source})
+
+
 def test_v2():
     if TEST_V2.exists():
         sys.exit(f"{TEST_V2.name} already exists (sealed); refusing to rebuild")
     old = existing_texts()
-    for rnd in range(4):  # audit everything generated so far (judge answers are cached), then top up the short cells
-        rows = list({norm_key(r["text"]): r for r in reversed(read_raw("mx"))}.values())[::-1]  # exact dedup, first wins
+    for rnd in range(ROUNDS):  # audit everything generated so far (judge answers are cached), then top up the short cells
+        rows = list({norm_key(r["text"]): r for r in reversed(read_raw(TEST_WRITER))}.values())[::-1]  # exact dedup, first wins
         pool = []
         if rows:
             rows = [r for r, k in zip(rows, near_dup_mask([r["text"] for r in rows])) if k]
             rows = [r for r, d in zip(rows, cross_dup([r["text"] for r in rows], old)) if not d]
             pool, stats = audited(rows)
             print("round", rnd, json.dumps(stats), flush=True)
+        fails = seal_gate(sample_test(pool)) if pool else ["no rows"]
+        if not fails:
+            break
         have = pd.DataFrame(pool).groupby(["label", "lang"]).size().to_dict() if pool else {}
         plan = []
         for lab in LABELS:
             for lang, need in TEST_PER_CLASS.items():
                 short = need - have.get((lab, lang), 0)
                 if short > 0:
-                    n = int(short * (2.2 if not rows else 3))
+                    n = int(short * (1.4 if not rows else 3))  # Mistral kept 97% after audit: a first round needs little slack
                     # 10 rows a job: 25 Bangla-script rows overran Mistral's 4000-token reply (measured: every job cut off)
-                    plan += [(lab, lang, min(n, 10), TEST_STYLE + (UNCLEAR_EXTRA if lab == "unclear" else ""))] * -(-n // 10)
-        if not plan or rnd == 3:
+                    extra = TEST_STYLE + (BN_SCRIPT if lang == "bn" else "") + (UNCLEAR_EXTRA if lab == "unclear" else "")
+                    plan += [(lab, lang, min(n, 10), extra)] * -(-n // 10)
+        # a class median outside its range: more rows with the same prompt, then the seeded uniform sample is redrawn
+        for lab in {f.split(" ")[0] for f in fails if " median " in f}:
+            plan += [(lab, lang, 10, TEST_STYLE + (BN_SCRIPT if lang == "bn" else "") + (UNCLEAR_EXTRA if lab == "unclear" else ""))
+                     for lang in TEST_PER_CLASS]
+        if rnd == ROUNDS - 1:
             break
-        gen_jobs("mx", plan, workers=5)
-    df = pd.DataFrame(pool)
-    test = pd.concat(g.sample(min(len(g), TEST_PER_CLASS[lang]), random_state=SEED) for (lab, lang), g in df.groupby(["label", "lang"]))
-    test = test.sample(frac=1, random_state=SEED).reset_index(drop=True)
-    test = pd.DataFrame({"text_raw": test.text.map(scrub), "label": test.label, "lang": test.lang, "source": test.source})
+        gen_jobs(TEST_WRITER, plan, workers=8, prompt=TEST_PROMPT)
+    if fails:
+        sys.exit("seal refused: " + "; ".join(fails))
+    test = sample_test(pool)
     test.to_csv(TEST_V2, index=False, encoding="utf-8")
     sha = hashlib.sha256(TEST_V2.read_bytes()).hexdigest()
-    counts = test.groupby(["label", "lang"]).size().unstack(fill_value=0)
     (V2 / "test_v2_stats.json").write_text(json.dumps({"n": len(test), "sha256": sha, "per_label_lang": {f"{a}|{b}": int(v) for (a, b), v in test.groupby(["label", "lang"]).size().items()}}, indent=2))
-    print(counts.to_string())
     print("n", len(test), "sha256", sha)
 
 
@@ -346,7 +390,7 @@ def build_train():
         held += [clean(t) for t in pd.read_csv(TEST_V2).text_raw]
     df = df[~cross_dup(list(df.text), held)].reset_index(drop=True)
     st["after_cross_dedup"] = df.groupby("source").size().to_dict()
-    kept, ast = audited(df.to_dict("records"))
+    kept, ast = audited(df.to_dict("records"), cache_tag="train_")
     df = pd.DataFrame(kept)
     st["audit"] = ast
     st["after_audit"] = df.groupby("source").size().to_dict()

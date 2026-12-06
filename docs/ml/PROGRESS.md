@@ -43,4 +43,6 @@ Assumptions:
 - Quota: about 25 h of the 30 h/week were left when v2 started.
 - V2B has a 5 h budget: no new run starts after 5 h, and each finished run is zipped immediately.
 - V2D runs last, because it needs the teacher's train probabilities in the dataset.
+- Per seed (GPU-hours, estimate): V2A ~0.08 h, V2B ~0.33 h, V2D ~0.08 h. Stage 1 runs once per notebook and every seed starts from it: V2B's Stage 1 (~1.8 h) is shared by its 3 seeds. Each seed is saved with a partial zip, so a crash loses at most the seed in progress.
+- `python -m ml.train.kaggle_runner schedule [HH:MM]` prints the order and estimated Dhaka finish times, including each seed's partial zip.
 - Measured GPU minutes are recorded here after each import.

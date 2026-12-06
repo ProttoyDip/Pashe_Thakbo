@@ -2,10 +2,13 @@
 
 python -m ml.train.kaggle_runner dataset          # create/version the private dataset <user>/pashe-thakbo-processed
 python -m ml.train.kaggle_runner push M2          # save the notebook on Kaggle without running it, print OPEN <url>
+python -m ml.train.kaggle_runner push V2A --run   # save and start a batch run on Kaggle (no editor click needed)
 python -m ml.train.kaggle_runner build M2         # write the notebook locally only
 python -m ml.train.kaggle_runner wait M2          # poll every 2 min until done, then download metrics
 python -m ml.train.kaggle_runner fetch M2 [regex] # download outputs matching regex into results/kaggle/M2
+python -m ml.train.kaggle_runner schedule [HH:MM] # V2A -> V2B -> V2D order with estimated Dhaka finish times
 """
+import datetime as dt
 import json
 import os
 import shutil
@@ -35,10 +38,11 @@ SEEDS = [13, 42, 2026]
 B_ARGS = ["--batch", "8", "--grad_accum", "2", "--lr", "1e-5", "--llrd", "0.9", "--warmup", "0.1", "--label_smoothing", "0.1"]
 PLAN = {"M2": {"seeds_by_input": {"text_bn": [42]}},
         "M4": {"seeds_by_input": {"text_bn": [42]}, "s2only_inputs": ["text_bn"]},
-        "V2A": {"data_sub": "v2", "s2_args": ["--save_train_proba"]},
-        "V2B": {"data_sub": "v2", "s1_args": B_ARGS, "s2_args": B_ARGS + ["--save_train_proba"], "budget_h": 5.0, "size_limit": 1.35e9},
+        # size_limit keeps every seed's fp16 checkpoint: int8 entries need the mean over seeds, ensemble C its members
+        "V2A": {"data_sub": "v2", "s2_args": ["--save_train_proba"], "size_limit": 2.0e9},
+        "V2B": {"data_sub": "v2", "s1_args": B_ARGS, "s2_args": B_ARGS + ["--save_train_proba"], "budget_h": 5.0, "size_limit": 3.6e9},
         # __DATA__ is replaced in the notebook by the v2 data folder; the teacher file is added to the dataset after A/B/C exist
-        "V2D": {"data_sub": "v2", "s2_args": ["--soft_labels", "__DATA__/teacher_train_proba.npy"]}}
+        "V2D": {"data_sub": "v2", "s2_args": ["--soft_labels", "__DATA__/teacher_train_proba.npy"], "size_limit": 2.0e9}}
 
 
 def config(mid, seeds=None):
@@ -387,7 +391,31 @@ print(f"DONE {MID} {mb:.0f}")
 '''
 
 CELLS = (SETUP, TRAIN, FINAL)
-EST_MIN = {"M2": 20, "M3": 40, "M4": 35, "V2A": 60, "V2B": 200, "V2D": 60}  # estimates on one T4 (M3 Stage 1 measured ~15 min/input), not measurements
+EST_MIN = {"M2": 20, "M3": 40, "M4": 35}  # estimates on one T4 (M3 Stage 1 measured ~15 min/input), not measurements
+# v2 per-run T4 estimates in minutes, scaled from v1 timings (docs/ml/PROGRESS.md); not measurements
+EST_RUN_MIN = {"V2A": {"stage1": 24, "seed": 4.5, "overhead": 10},
+               "V2B": {"stage1": 110, "seed": 20, "overhead": 15},
+               "V2D": {"stage1": 24, "seed": 5, "overhead": 10}}
+EST_MIN.update({m: e["stage1"] + len(SEEDS) * e["seed"] + e["overhead"] for m, e in EST_RUN_MIN.items()})
+HANDOVER_MIN = {"V2B": 15, "V2D": 30}  # before each: download, import, push; V2D also puts the teacher proba in the dataset
+DHAKA = dt.timezone(dt.timedelta(hours=6), "Dhaka")  # Bangladesh: UTC+6, no daylight saving
+
+
+def schedule(start=None, order=("V2A", "V2B", "V2D")):
+    """Print each notebook's estimated start, per-seed partial-zip times and DONE time (Dhaka); return (mid, start, done)."""
+    t, rows = start or dt.datetime.now(DHAKA), []
+    for mid in order:
+        e, t0 = EST_RUN_MIN[mid], t + dt.timedelta(minutes=HANDOVER_MIN.get(mid, 0) if rows else 0)
+        print(f"{mid} start ~{t0:%a %H:%M} Dhaka | {EST_MIN[mid] / 60:.1f} GPU-h (estimate; Stage 1 ~{e['stage1']} min once, "
+              f"~{e['seed']} min per seed, ~{e['overhead']} min download/zip)")
+        t = t0 + dt.timedelta(minutes=e["stage1"])
+        for s in SEEDS:
+            t += dt.timedelta(minutes=e["seed"])
+            print(f"  s{s} saved + partial zip ~{t:%H:%M}", flush=True)
+        t += dt.timedelta(minutes=e["overhead"])
+        print(f"  DONE ~{t:%a %H:%M} Dhaka", flush=True)
+        rows.append((mid, t0, t))
+    return rows
 
 
 def url(mid, user="prottoysahadip08"):
@@ -417,14 +445,16 @@ def build(mid, user, seeds=None):
     return d
 
 
-def push(mid, seeds=None):
+def push(mid, seeds=None, batch=False):
     """Save the notebook on Kaggle without running it (Quick Save, --no-run): no batch GPU session is used.
-    It is then run interactively from the editor (Run All)."""
+    It is then run interactively from the editor (Run All). batch=True starts a batch run instead (unattended)."""
     user = username()
     d = build(mid, user, seeds)
-    print(k("kernels", "push", "-p", str(d), "--accelerator", "NvidiaTeslaT4", "--no-run").strip())
+    print(k("kernels", "push", "-p", str(d), "--accelerator", "NvidiaTeslaT4", *([] if batch else ["--no-run"])).strip())
     left = remaining(mid, seeds)
-    print(f"OPEN {url(mid, user)} | remaining runs: {', '.join(left) or 'none'} | est. {EST_MIN[mid]} min on T4 (estimate)")
+    print(f"OPEN {url(mid, user)} | remaining runs: {', '.join(left) or 'none'} | est. {EST_MIN[mid]:.0f} min on T4 (estimate)")
+    if mid in EST_RUN_MIN:
+        schedule(order=(mid,))
     return url(mid, user)
 
 
@@ -464,12 +494,15 @@ if __name__ == "__main__":
     if cmd == "dataset":
         dataset()
     elif cmd == "push":
-        push(sys.argv[2])
+        push(sys.argv[2], batch="--run" in sys.argv[3:])
     elif cmd == "build":
         print(build(sys.argv[2], "prottoysahadip08"))
     elif cmd == "status":
         print(status(sys.argv[2]))
     elif cmd == "wait":
         print(wait(sys.argv[2]))
+    elif cmd == "schedule":
+        now = dt.datetime.now(DHAKA)
+        schedule(now.replace(hour=int(sys.argv[2][:2]), minute=int(sys.argv[2][3:5])) if sys.argv[2:] else now)
     elif cmd == "fetch":
         print(fetch(sys.argv[2], *(sys.argv[3:4] or [])))
