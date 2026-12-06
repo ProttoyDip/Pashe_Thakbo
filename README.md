@@ -110,8 +110,8 @@ Full details are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 - Node.js 20 or later and pnpm (or npm)
 - Docker and Docker Compose
-- Python 3.11 (only to train the model outside Docker)
-- A fine-tuned model, from [`notebooks/Pashe_Thakbo_Classifier.ipynb`](notebooks/Pashe_Thakbo_Classifier.ipynb) (runs on Google Colab)
+- Python 3.14 (only to train the model outside Docker)
+- The fine-tuned model in `ml/model/` (not in git, 1.1 GB): train on Kaggle and export with `python -m ml.train.select_winner --export`; see [docs/ml/REPORT.md](docs/ml/REPORT.md) §14
 
 ### 1. Clone and configure
 
@@ -159,9 +159,8 @@ curl -X POST http://localhost:8000/classify \
 ```text
 pashe-thakbo/
 ├── apps/web/                 # Next.js app: UI, agent routes, tools
-├── ml/                       # FastAPI classification service + Dockerfile
+├── ml/                       # FastAPI classification service + Dockerfile; ml/train/ = data, training, Kaggle, selection
 ├── db/init/                  # 01_schema.sql, 02_seed.sql (verified library)
-├── notebooks/                # Colab training notebook
 ├── docs/                     # SAFETY, PRIVACY, MODEL_CARD
 ├── .github/                  # issue and PR templates, CODEOWNERS
 ├── docker-compose.yml
