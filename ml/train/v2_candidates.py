@@ -18,6 +18,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -32,6 +33,8 @@ ROOT = Path(__file__).resolve().parents[2]
 V2 = ROOT / "data" / "processed_v2"
 OUT = sw.RESULTS / "v2"
 IMAGE = os.environ.get("PT_ML_IMAGE", "pashe_thakbo-ml")
+# latency copies of the weights; A8 runs set PT_STAGE=C:\pt_models (outside the OneDrive-synced repo)
+STAGE = Path(os.environ.get("PT_STAGE", ROOT / "build" / "tmp"))
 TEACHERS = ("V2A", "V2B")  # C is built from A and B runs (§3)
 
 # Runs inside the container (or .venv with --host): ml.app preprocessing + model, batch 1.
@@ -41,7 +44,7 @@ import numpy as np, torch
 import ml.app as app
 app.load()
 t = json.load(open(os.path.join(os.environ["MODEL_DIR"], "texts.json"), encoding="utf-8"))
-for x in t[:5]:
+for x in t[:int(os.environ.get("WARMUP", "5"))]:
     app.scores_for(app.prepare(x))
 ts = []
 for i in range(200):
@@ -187,7 +190,7 @@ def stage(entry, int8_):
             raise SystemExit(f"{entry}: no checkpoint imported")
         best = max(rs, key=lambda r: macro(va, np.load(r[2] / f"val_proba_s{r[1]}.npy"))["macro_f1"])
         cks = [best[2] / f"best_s{best[1]}"]
-    d = ROOT / "build" / "tmp" / f"lat_{entry}{'_int8' if int8_ else ''}"
+    d = STAGE / f"lat_{entry}{'_int8' if int8_ else ''}"
     shutil.rmtree(d, ignore_errors=True)
     names = []
     for i, ck in enumerate(cks):
@@ -202,18 +205,14 @@ def stage(entry, int8_):
         serving["quantize"] = "int8"
     (d / "serving.json").write_text(json.dumps(serving))
     (d / "texts.json").write_text(json.dumps(list(va.text_raw.astype(str))[:200], ensure_ascii=False), encoding="utf-8")
-    return d, [str(c.relative_to(ROOT)) for c in cks]
+    return d, [str(c.relative_to(ROOT)) for c in cks]  # d may be outside ROOT (STAGE); cks never are
 
 
-def latency(entry, int8_, host=False):
-    name = entry + ("-int8" if int8_ else "")
-    if cpu_busy():
-        raise SystemExit("a training process is running: p95 would be pessimistic, refused")
-    d, cks = stage(entry, int8_)
-    env = {"MODEL_DIR": str(d), "TORCH_THREADS": "2", "HF_HUB_OFFLINE": "1"}
+def run_inner(d, host=False, warmup=5):
+    """One timing run (INNER) over the staged folder d: in the `ml` image (§4) or, with host=True, in .venv."""
+    env = {"MODEL_DIR": str(d), "TORCH_THREADS": "2", "HF_HUB_OFFLINE": "1", "WARMUP": str(warmup)}
     if host:
         r = subprocess.run([sys.executable, "-c", INNER], capture_output=True, text=True, cwd=ROOT, env={**os.environ, **env})
-        where = "host .venv (not the §4 method)"
     else:
         others = subprocess.run(["docker", "ps", "-q"], capture_output=True, text=True)
         if others.returncode != 0:
@@ -224,11 +223,19 @@ def latency(entry, int8_, host=False):
                   "-v", f"{ROOT / 'ml' / 'train' / 'preprocess.py'}:/app/ml/train/preprocess.py:ro"]
         envs = [x for k, v in {**env, "MODEL_DIR": "/m"}.items() for x in ("-e", f"{k}={v}")]
         r = subprocess.run(["docker", "run", "--rm", *mounts, *envs, IMAGE, "python", "-c", INNER], capture_output=True, text=True)
-        where = f"docker {IMAGE}"
     line = next((l for l in r.stdout.splitlines() if l.startswith("RESULT ")), None)
     if r.returncode != 0 or line is None:
-        raise SystemExit(f"{name} latency failed: {(r.stderr or r.stdout)[-600:]}")
-    res = {**json.loads(line[7:]), "where": where, "checkpoints": cks}
+        raise SystemExit(f"{d.name} latency failed: {(r.stderr or r.stdout)[-600:]}")
+    return json.loads(line[7:])
+
+
+def latency(entry, int8_, host=False):
+    name = entry + ("-int8" if int8_ else "")
+    if cpu_busy():
+        raise SystemExit("a training process is running: p95 would be pessimistic, refused")
+    d, cks = stage(entry, int8_)
+    where = "host .venv (not the §4 method)" if host else f"docker {IMAGE}"
+    res = {**run_inner(d, host), "where": where, "checkpoints": cks}
     p = OUT / "latency.json"
     allres = json.loads(p.read_text()) if p.exists() else {}
     allres[name + (" (host)" if host else "")] = res
@@ -238,9 +245,42 @@ def latency(entry, int8_, host=False):
     return res
 
 
+def a8(entries=("V2A", "V2B", "V2D"), n=10, limit=400):
+    """PREREG_v2 §8 A8: per entry, the MEDIAN p95 over n runs (20 warm-ups + 200 requests each), entries interleaved
+    round by round, in the `ml` image with no other container running. Weights are staged once, before the first run,
+    in STAGE (C:/pt_models, outside OneDrive). v1 M4 (ml/model) runs once at the end as a drift control."""
+    if cpu_busy():
+        raise SystemExit("a training process is running: refused")
+    staged = {e: stage(e, False) for e in entries}
+    ctrl = STAGE / "lat_M4_v1"
+    shutil.rmtree(ctrl, ignore_errors=True)
+    shutil.copytree(ROOT / "ml" / "model", ctrl)
+    shutil.copy(staged[entries[0]][0] / "texts.json", ctrl / "texts.json")
+    runs_ = {e: [] for e in entries}
+    for i in range(n):
+        for e in entries:
+            r = run_inner(staged[e][0], warmup=20)
+            runs_[e].append({"p50_ms": r["p50_ms"], "p95_ms": r["p95_ms"], "at": time.strftime("%H:%M:%S")})
+            print(f"run {i + 1:2d} {e}: p50 {r['p50_ms']} ms, p95 {r['p95_ms']} ms", flush=True)
+    c = run_inner(ctrl, warmup=20)
+    print(f"control v1 M4: p50 {c['p50_ms']} ms, p95 {c['p95_ms']} ms (83.3 ms on 6 Dec)", flush=True)
+    med = {e: round(float(np.median([r["p95_ms"] for r in rs])), 1) for e, rs in runs_.items()}
+    res = {"rule": "PREREG_v2 §8 A8", "image": IMAGE, "threads": 2, "requests": 200, "warmup": 20, "runs_per_entry": n,
+           "stage_dir": str(STAGE), "checkpoints": {e: v[1] for e, v in staged.items()}, "runs": runs_, "median_p95_ms": med,
+           "median_p50_ms": {e: round(float(np.median([r["p50_ms"] for r in rs])), 1) for e, rs in runs_.items()},
+           "eligible": {e: m <= limit for e, m in med.items()}, "control_v1_m4": {"p50_ms": c["p50_ms"], "p95_ms": c["p95_ms"]}}
+    save_json(res, OUT / "latency_a8.json")
+    for d, _ in staged.values():
+        shutil.rmtree(d, ignore_errors=True)
+    shutil.rmtree(ctrl, ignore_errors=True)
+    for e in entries:
+        print(f"A8 {e}: median p95 {med[e]} ms -> {'ELIGIBLE' if res['eligible'][e] else 'NOT eligible'} (<= {limit} ms)")
+    return res
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["int8", "ensemble", "latency"])
+    ap.add_argument("cmd", choices=["int8", "ensemble", "latency", "a8"])
     ap.add_argument("entry", nargs="?", help="V2A, V2B, V2D or C (latency)")
     ap.add_argument("--int8", action="store_true")
     ap.add_argument("--host", action="store_true")
@@ -251,6 +291,8 @@ def main():
         int8(a.entry)
     elif a.cmd == "ensemble":
         ensemble(teacher=not a.no_teacher)
+    elif a.cmd == "a8":
+        a8()
     else:
         latency(a.entry, a.int8, a.host)
 

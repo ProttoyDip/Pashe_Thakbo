@@ -573,7 +573,7 @@ def build(mid, user, seeds=None):
         print(f"WARNING: {mid} has no teacher yet (results/v2/ensemble_C.json missing); its TEACHER cell will stop", flush=True)
     cells = [c.replace("__CFG__", repr(cfg)) for c in ((SETUP, TEACHER, TRAIN, FINAL) if "__TEACHER__" in cfg["s2_args"] else CELLS)]
     head = HEADER.get(mid, "").replace("__TEACHER__", f"{cfg['teacher']['source']} = {', '.join(cfg['teacher']['members'])} "
-                                       f"(val macro-F1 {cfg['teacher']['c_macro_f1']} vs B mean {cfg['teacher']['b_mean']})"
+                                       f"(val macro-F1 {cfg['teacher'].get('c_macro_f1')} vs B mean {cfg['teacher'].get('b_mean')})"
                                        if cfg.get("teacher") else "NOT SET (build after the ensemble step)")
     nb = {"cells": ([{"cell_type": "markdown", "metadata": {}, "source": head.splitlines(keepends=True)}] if head else []) +
                    [{"cell_type": "code", "execution_count": None, "metadata": {}, "outputs": [],

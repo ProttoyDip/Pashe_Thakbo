@@ -86,3 +86,14 @@ One line per decision made without asking.
     - C = V2B-ens3 (the same 3 members): p95 1072 ms, not eligible. All int8 entries are eligible on latency but fall below the per-class floors (see 63).
     - Calibration: V2B is underconfident (label smoothing 0.1): val ECE 0.062, fitted T ≈ 0.73, ECE after scaling 0.006 (fitted and scored on val, so optimistic). V2A: ECE 0.040, T ≈ 1.3–1.5.
     - The lawconnect containers (db, phpmyadmin; restart=always) were found stopped: exit 137 at 01:25:23, while a V2A int8 Docker run was finishing (01:25:37; the Docker VM has 8 GB). Docker's event log no longer covered that time, so the cause is unproven. They were started again at 01:59, and every later measurement stopped and restarted them as before.
+
+66. **V2D imported; A8 latency measured (Mon 7 Dec 2026, 02:30–03:08).**
+    - TRANSFER OK V2D: dataset pashe-thakbo-res-v2d, 3 parts joined in sorted order, MD5 eb38b3ce6d5a125203d012cb38fbc9ae matches, testzip OK, 1543 MB. Local re-score vs Kaggle: s42 0.9555 vs 0.9546, s13 0.9461 vs 0.9461, s2026 0.9540 vs 0.9540 (all within ±0.005). Teacher (summary.json): C = V2B s42, s13, s2026; val macro-F1 reproduced on Kaggle at 0.9817 (expected 0.9817); 4597 train rows, teacher argmax agrees with the label on 99.85%.
+    - V2D val macro-F1 0.9519 ± 0.0051 (local); unclear 0.923; ECE 0.028 (T ≈ 0.93–0.98, after 0.015). V2D-int8 0.8588 ± 0.016 (best-seed drop 0.107); it clears every per-class floor (lowest: unclear 0.774 ≥ 0.75), the only int8 entry that does; its p95 was not measured.
+    - A8 (§8), applied as written: image pashe_thakbo-ml, TORCH_THREADS=2, 20 warm-ups + 200 batch-1 requests per run, 10 runs per entry interleaved V2A → V2B → V2D, all containers stopped (pashe_thakbo-ml-1, buildx_buildkit_default, lawconnect-phpmyadmin-1, lawconnect-db-1; restarted afterwards), host CPU 4–7% before the start. Weights were measured from copies in C:\pt_models, outside OneDrive; the copies were removed afterwards.
+      - V2A p95 (ms): 108.6, 92.4, 94.2, 90.5, 92.0, 91.8, 92.4, 94.0, 93.3, 91.9 → median 92.4 → ELIGIBLE.
+      - V2B p95 (ms): 336.0, 342.6, 332.9, 337.1, 331.4, 334.1, 337.7, 334.3, 343.1, 337.5 → median 336.6 → ELIGIBLE.
+      - V2D p95 (ms): 94.5, 95.2, 96.2, 90.7, 92.9, 93.2, 93.8, 91.5, 94.4, 96.0 → median 94.1 → ELIGIBLE.
+      - Drift control, v1 M4 once at the end: p50 71.3, p95 102.1 ms (83.3 ms on 6 Dec; 100.8 and 110.7 ms on 7 Dec 01:59–02:20).
+      - Earlier ad-hoc runs (decision 65) are reported, not used.
+    - Under §4 + A8 the val leader is V2B (0.9799), ahead of V2D (0.9519) and V2A (0.9481) by more than 1.0 point, so no tiebreak applies. C and V2B-3seed are out on latency (1072 ms); every int8 entry except V2D-int8 is below a class floor. V2B's val ECE is 0.062 > 0.05, so §4.4 temperature scaling (T ≈ 0.73, per seed 0.718–0.733) is part of the shipped model. No selection has been made; test_v2 is still sealed.

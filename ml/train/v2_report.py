@@ -72,6 +72,9 @@ def report():
     va = vc.val()
     lat = json.loads((OUT / "latency.json").read_text()) if (OUT / "latency.json").exists() else {}
     reps = json.loads((OUT / "latency_repeats.json").read_text()) if (OUT / "latency_repeats.json").exists() else {}
+    a8 = json.loads((OUT / "latency_a8.json").read_text()) if (OUT / "latency_a8.json").exists() else {}
+    for e, m in a8.get("median_p95_ms", {}).items():  # §8 A8: the median over 10 runs replaces any single run
+        lat[e] = {"p50_ms": a8["median_p50_ms"][e], "p95_ms": m, "a8": True}
     rep, problems = {"n_val": len(va), "models": {}, "ensembles": {}}, []
     probs, probs8 = {}, {}
     for mid in MODELS:
@@ -102,7 +105,7 @@ def report():
         if not seeds:
             continue
         best = max(seeds, key=lambda r: seeds[r]["macro_f1"])
-        rep["models"][mid] = {"summary": {k: (summ or {}).get(k) for k in ("seeds", "runs", "skipped", "stalled", "errors")},
+        rep["models"][mid] = {"summary": {k: (summ or {}).get(k) for k in ("seeds", "runs", "skipped", "stalled", "errors", "teacher")},
                               "per_seed": seeds, "best_seed": best, **agg(seeds),
                               "int8": {"per_seed": seeds8, **(agg(seeds8) if seeds8 else {}),
                                        "best_seed_drop": round(seeds[best]["macro_f1"] - seeds8[best]["macro_f1"], 4) if best in seeds8 else None}}
@@ -134,7 +137,8 @@ def report():
                      "f1_bn": sc.get("bn"), "f1_banglish": sc.get("banglish"), "f1_en": sc.get("en"), "unclear_f1": pc.get("unclear"),
                      "lowest_class_f1": min(pc.values()) if pc else None, "below_class_floor": ";".join(miss),
                      "ece": a.get("ece"), "ece_after_t": a.get("ece_after_t"), "p50_ms": l.get("p50_ms"), "p95_ms": l.get("p95_ms"),
-                     "size_mb": size, "notes": "; ".join(x for x in (notes, f"p95 repeats {reps[id_]['p95_ms']}" if id_ in reps else "") if x)})
+                     "size_mb": size, "notes": "; ".join(x for x in (notes, "p50/p95 = A8 median of 10 runs" if l.get("a8") else "",
+                                                                     f"earlier ad-hoc p95 runs (not used) {reps[id_]['p95_ms']}" if id_ in reps else "") if x)})
 
     for mid, m in rep["models"].items():
         b = m["best_seed"]

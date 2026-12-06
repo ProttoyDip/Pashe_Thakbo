@@ -39,7 +39,8 @@
         ],
         "skipped": [],
         "stalled": [],
-        "errors": []
+        "errors": [],
+        "teacher": null
       },
       "per_seed": {
         "V2A_s13": {
@@ -277,7 +278,8 @@
         ],
         "skipped": [],
         "stalled": [],
-        "errors": []
+        "errors": [],
+        "teacher": null
       },
       "per_seed": {
         "V2B_s13": {
@@ -476,6 +478,256 @@
         "ece_after_t": 0.0946,
         "best_seed_drop": 0.1796
       }
+    },
+    "V2D": {
+      "summary": {
+        "seeds": [
+          13,
+          42,
+          2026
+        ],
+        "runs": [
+          {
+            "run": "V2D_text_raw_s13",
+            "variant": "V2D_text_raw",
+            "seed": 13,
+            "input": "text_raw",
+            "stage1": true,
+            "val_macro_f1": 0.9461,
+            "checkpoint": true
+          },
+          {
+            "run": "V2D_text_raw_s2026",
+            "variant": "V2D_text_raw",
+            "seed": 2026,
+            "input": "text_raw",
+            "stage1": true,
+            "val_macro_f1": 0.954,
+            "checkpoint": true
+          },
+          {
+            "run": "V2D_text_raw_s42",
+            "variant": "V2D_text_raw",
+            "seed": 42,
+            "input": "text_raw",
+            "stage1": true,
+            "val_macro_f1": 0.9546,
+            "checkpoint": true
+          }
+        ],
+        "skipped": [],
+        "stalled": [],
+        "errors": [],
+        "teacher": {
+          "source": "C",
+          "members": [
+            "V2B_text_raw_s42",
+            "V2B_text_raw_s13",
+            "V2B_text_raw_s2026"
+          ],
+          "expect_val_macro_f1": 0.9817,
+          "val_macro_f1": 0.9817,
+          "train_rows": 4597,
+          "train_label_agreement": 0.9985
+        }
+      },
+      "per_seed": {
+        "V2D_s13": {
+          "macro_f1": 0.9461,
+          "accuracy": 0.9456,
+          "per_class_f1": {
+            "sextortion": 0.9719,
+            "leaked_image": 0.9504,
+            "deepfake": 0.9309,
+            "fake_profile": 0.9636,
+            "hacked": 0.9417,
+            "stalking": 0.9191,
+            "threats": 0.9545,
+            "doxxing": 0.9593,
+            "unclear": 0.9231
+          },
+          "by_script": {
+            "banglish": 0.9436,
+            "bn": 0.9431,
+            "en": 0.9589
+          },
+          "ece": 0.0227,
+          "temperature": 0.979,
+          "ece_after_t": 0.0204,
+          "kaggle_macro_f1": 0.9461,
+          "size_mb": 573.2
+        },
+        "V2D_s2026": {
+          "macro_f1": 0.954,
+          "accuracy": 0.953,
+          "per_class_f1": {
+            "sextortion": 0.9796,
+            "leaked_image": 0.9675,
+            "deepfake": 0.9417,
+            "fake_profile": 0.9712,
+            "hacked": 0.9496,
+            "stalking": 0.9258,
+            "threats": 0.9459,
+            "doxxing": 0.9862,
+            "unclear": 0.9186
+          },
+          "by_script": {
+            "banglish": 0.9333,
+            "bn": 0.9664,
+            "en": 0.9722
+          },
+          "ece": 0.0261,
+          "temperature": 0.944,
+          "ece_after_t": 0.0113,
+          "kaggle_macro_f1": 0.954,
+          "size_mb": 573.2
+        },
+        "V2D_s42": {
+          "macro_f1": 0.9555,
+          "accuracy": 0.9548,
+          "per_class_f1": {
+            "sextortion": 0.9758,
+            "leaked_image": 0.9587,
+            "deepfake": 0.9493,
+            "fake_profile": 0.9714,
+            "hacked": 0.9623,
+            "stalking": 0.9362,
+            "threats": 0.9502,
+            "doxxing": 0.9677,
+            "unclear": 0.9281
+          },
+          "by_script": {
+            "banglish": 0.9417,
+            "bn": 0.9622,
+            "en": 0.9705
+          },
+          "ece": 0.0345,
+          "temperature": 0.934,
+          "ece_after_t": 0.0121,
+          "kaggle_macro_f1": 0.9546,
+          "size_mb": 573.2
+        }
+      },
+      "best_seed": "V2D_s42",
+      "macro_f1_mean": 0.9519,
+      "macro_f1_std": 0.0051,
+      "accuracy": 0.9511,
+      "per_class_f1": {
+        "sextortion": 0.9758,
+        "leaked_image": 0.9589,
+        "deepfake": 0.9406,
+        "fake_profile": 0.9687,
+        "hacked": 0.9512,
+        "stalking": 0.927,
+        "threats": 0.9502,
+        "doxxing": 0.9711,
+        "unclear": 0.9233
+      },
+      "by_script": {
+        "banglish": 0.9395,
+        "bn": 0.9572,
+        "en": 0.9672
+      },
+      "ece": 0.0278,
+      "ece_after_t": 0.0146,
+      "int8": {
+        "per_seed": {
+          "V2D_s13": {
+            "macro_f1": 0.8772,
+            "accuracy": 0.8737,
+            "per_class_f1": {
+              "sextortion": 0.9274,
+              "leaked_image": 0.8622,
+              "deepfake": 0.87,
+              "fake_profile": 0.8984,
+              "hacked": 0.8716,
+              "stalking": 0.8139,
+              "threats": 0.9366,
+              "doxxing": 0.8952,
+              "unclear": 0.8192
+            },
+            "by_script": {
+              "banglish": 0.8585,
+              "bn": 0.889,
+              "en": 0.8877
+            },
+            "ece": 0.0509,
+            "temperature": 0.814,
+            "ece_after_t": 0.0222,
+            "size_mb": 872.8
+          },
+          "V2D_s2026": {
+            "macro_f1": 0.8505,
+            "accuracy": 0.8442,
+            "per_class_f1": {
+              "sextortion": 0.8676,
+              "leaked_image": 0.8156,
+              "deepfake": 0.8511,
+              "fake_profile": 0.8939,
+              "hacked": 0.8898,
+              "stalking": 0.7843,
+              "threats": 0.9192,
+              "doxxing": 0.8629,
+              "unclear": 0.7696
+            },
+            "by_script": {
+              "banglish": 0.8228,
+              "bn": 0.8705,
+              "en": 0.8643
+            },
+            "ece": 0.0582,
+            "temperature": 0.979,
+            "ece_after_t": 0.0577,
+            "size_mb": 872.8
+          },
+          "V2D_s42": {
+            "macro_f1": 0.8488,
+            "accuracy": 0.8396,
+            "per_class_f1": {
+              "sextortion": 0.8841,
+              "leaked_image": 0.8596,
+              "deepfake": 0.8491,
+              "fake_profile": 0.9035,
+              "hacked": 0.835,
+              "stalking": 0.8089,
+              "threats": 0.8632,
+              "doxxing": 0.902,
+              "unclear": 0.734
+            },
+            "by_script": {
+              "banglish": 0.8081,
+              "bn": 0.8821,
+              "en": 0.8521
+            },
+            "ece": 0.0697,
+            "temperature": 0.821,
+            "ece_after_t": 0.0485,
+            "size_mb": 872.8
+          }
+        },
+        "macro_f1_mean": 0.8588,
+        "macro_f1_std": 0.0159,
+        "accuracy": 0.8525,
+        "per_class_f1": {
+          "sextortion": 0.893,
+          "leaked_image": 0.8458,
+          "deepfake": 0.8567,
+          "fake_profile": 0.8986,
+          "hacked": 0.8655,
+          "stalking": 0.8024,
+          "threats": 0.9063,
+          "doxxing": 0.8867,
+          "unclear": 0.7743
+        },
+        "by_script": {
+          "banglish": 0.8298,
+          "bn": 0.8805,
+          "en": 0.868
+        },
+        "ece": 0.0596,
+        "ece_after_t": 0.0428,
+        "best_seed_drop": 0.1067
+      }
     }
   },
   "ensembles": {
@@ -610,10 +862,10 @@
       "below_class_floor": "",
       "ece": 0.04,
       "ece_after_t": 0.0179,
-      "p50_ms": 71.3,
-      "p95_ms": 98.5,
+      "p50_ms": 66.3,
+      "p95_ms": 92.4,
       "size_mb": 573.2,
-      "notes": "p95 and size: best val seed V2A_s2026; p95 repeats [178.3, 108.2, 98.5]"
+      "notes": "p95 and size: best val seed V2A_s2026; p50/p95 = A8 median of 10 runs; earlier ad-hoc p95 runs (not used) [178.3, 108.2, 98.5]"
     },
     {
       "id": "V2A-int8",
@@ -650,10 +902,10 @@
       "below_class_floor": "",
       "ece": 0.0623,
       "ece_after_t": 0.0063,
-      "p50_ms": 282.4,
-      "p95_ms": 408.2,
+      "p50_ms": 244.8,
+      "p95_ms": 336.6,
       "size_mb": 1136.9,
-      "notes": "p95 and size: best val seed V2B_s42; p95 repeats [375.9, 415.1, 360.2, 358.0, 408.2]"
+      "notes": "p95 and size: best val seed V2B_s42; p50/p95 = A8 median of 10 runs; earlier ad-hoc p95 runs (not used) [375.9, 415.1, 360.2, 358.0, 408.2]"
     },
     {
       "id": "V2B-int8",
@@ -674,6 +926,46 @@
       "p95_ms": 102.1,
       "size_mb": 1347.8,
       "notes": "torch dynamic int8 (§3); best-seed drop 0.1796"
+    },
+    {
+      "id": "V2D",
+      "model": "V2D",
+      "variant": "fp32",
+      "seeds": "V2D_s13;V2D_s2026;V2D_s42",
+      "val_macro_f1_mean": 0.9519,
+      "val_macro_f1_std": 0.0051,
+      "f1_bn": 0.9572,
+      "f1_banglish": 0.9395,
+      "f1_en": 0.9672,
+      "unclear_f1": 0.9233,
+      "lowest_class_f1": 0.9233,
+      "below_class_floor": "",
+      "ece": 0.0278,
+      "ece_after_t": 0.0146,
+      "p50_ms": 66.2,
+      "p95_ms": 94.1,
+      "size_mb": 573.2,
+      "notes": "p95 and size: best val seed V2D_s42; p50/p95 = A8 median of 10 runs"
+    },
+    {
+      "id": "V2D-int8",
+      "model": "V2D",
+      "variant": "int8",
+      "seeds": "V2D_s13;V2D_s2026;V2D_s42",
+      "val_macro_f1_mean": 0.8588,
+      "val_macro_f1_std": 0.0159,
+      "f1_bn": 0.8805,
+      "f1_banglish": 0.8298,
+      "f1_en": 0.868,
+      "unclear_f1": 0.7743,
+      "lowest_class_f1": 0.7743,
+      "below_class_floor": "",
+      "ece": 0.0596,
+      "ece_after_t": 0.0428,
+      "p50_ms": null,
+      "p95_ms": null,
+      "size_mb": 872.8,
+      "notes": "torch dynamic int8 (§3); best-seed drop 0.1067"
     },
     {
       "id": "V2B-ens3",
@@ -765,9 +1057,9 @@
     }
   ],
   "problems": [],
-  "leader_under_prereg_rule": "V2A",
+  "leader_under_prereg_rule": "V2B",
   "not_eligible": [
-    "V2B",
+    "V2D-int8",
     "V2B-ens3",
     "C"
   ],
