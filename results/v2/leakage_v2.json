@@ -1,0 +1,26 @@
+{
+  "n": {
+    "train": 4597,
+    "val": 1085,
+    "test_v2": 540
+  },
+  "method": "norm_key text; near = character 5-gram Jaccard > 0.8",
+  "exact_within_train": 0,
+  "near_within_train_rows": 0,
+  "near_within_train_pairs": 0,
+  "exact_within_val": 0,
+  "near_within_val_rows": 0,
+  "near_within_val_pairs": 0,
+  "exact_within_test_v2": 0,
+  "near_within_test_v2_rows": 0,
+  "near_within_test_v2_pairs": 0,
+  "exact_val_rows_in_train": 0,
+  "near_val_rows_vs_train": 0,
+  "near_val_vs_train_pairs": 0,
+  "exact_test_v2_rows_in_train": 0,
+  "near_test_v2_rows_vs_train": 0,
+  "near_test_v2_vs_train_pairs": 0,
+  "exact_test_v2_rows_in_val": 0,
+  "near_test_v2_rows_vs_val": 0,
+  "near_test_v2_vs_val_pairs": 0
+}

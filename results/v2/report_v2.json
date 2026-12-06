@@ -1,0 +1,780 @@
+{
+  "n_val": 1085,
+  "models": {
+    "V2A": {
+      "summary": {
+        "seeds": [
+          13,
+          42,
+          2026
+        ],
+        "runs": [
+          {
+            "run": "V2A_text_raw_s13",
+            "variant": "V2A_text_raw",
+            "seed": 13,
+            "input": "text_raw",
+            "stage1": true,
+            "val_macro_f1": 0.9501,
+            "checkpoint": true
+          },
+          {
+            "run": "V2A_text_raw_s2026",
+            "variant": "V2A_text_raw",
+            "seed": 2026,
+            "input": "text_raw",
+            "stage1": true,
+            "val_macro_f1": 0.9523,
+            "checkpoint": true
+          },
+          {
+            "run": "V2A_text_raw_s42",
+            "variant": "V2A_text_raw",
+            "seed": 42,
+            "input": "text_raw",
+            "stage1": true,
+            "val_macro_f1": 0.9419,
+            "checkpoint": true
+          }
+        ],
+        "skipped": [],
+        "stalled": [],
+        "errors": []
+      },
+      "per_seed": {
+        "V2A_s13": {
+          "macro_f1": 0.9501,
+          "accuracy": 0.9484,
+          "per_class_f1": {
+            "sextortion": 0.9675,
+            "leaked_image": 0.9593,
+            "deepfake": 0.9364,
+            "fake_profile": 0.9672,
+            "hacked": 0.954,
+            "stalking": 0.9145,
+            "threats": 0.9813,
+            "doxxing": 0.9683,
+            "unclear": 0.902
+          },
+          "by_script": {
+            "banglish": 0.936,
+            "bn": 0.9553,
+            "en": 0.9722
+          },
+          "ece": 0.0365,
+          "temperature": 1.292,
+          "ece_after_t": 0.0158,
+          "kaggle_macro_f1": 0.9501,
+          "size_mb": 573.2
+        },
+        "V2A_s2026": {
+          "macro_f1": 0.9523,
+          "accuracy": 0.9512,
+          "per_class_f1": {
+            "sextortion": 0.9717,
+            "leaked_image": 0.9555,
+            "deepfake": 0.9589,
+            "fake_profile": 0.9669,
+            "hacked": 0.9461,
+            "stalking": 0.9185,
+            "threats": 0.9589,
+            "doxxing": 0.9772,
+            "unclear": 0.9175
+          },
+          "by_script": {
+            "banglish": 0.9375,
+            "bn": 0.9663,
+            "en": 0.9552
+          },
+          "ece": 0.04,
+          "temperature": 1.463,
+          "ece_after_t": 0.0121,
+          "kaggle_macro_f1": 0.9523,
+          "size_mb": 573.2
+        },
+        "V2A_s42": {
+          "macro_f1": 0.9419,
+          "accuracy": 0.9401,
+          "per_class_f1": {
+            "sextortion": 0.952,
+            "leaked_image": 0.9551,
+            "deepfake": 0.9455,
+            "fake_profile": 0.958,
+            "hacked": 0.9451,
+            "stalking": 0.8974,
+            "threats": 0.9537,
+            "doxxing": 0.9725,
+            "unclear": 0.8974
+          },
+          "by_script": {
+            "banglish": 0.9168,
+            "bn": 0.9565,
+            "en": 0.9669
+          },
+          "ece": 0.0434,
+          "temperature": 1.309,
+          "ece_after_t": 0.0257,
+          "kaggle_macro_f1": 0.9419,
+          "size_mb": 573.2
+        }
+      },
+      "best_seed": "V2A_s2026",
+      "macro_f1_mean": 0.9481,
+      "macro_f1_std": 0.0055,
+      "accuracy": 0.9466,
+      "per_class_f1": {
+        "sextortion": 0.9637,
+        "leaked_image": 0.9566,
+        "deepfake": 0.9469,
+        "fake_profile": 0.964,
+        "hacked": 0.9484,
+        "stalking": 0.9101,
+        "threats": 0.9646,
+        "doxxing": 0.9727,
+        "unclear": 0.9056
+      },
+      "by_script": {
+        "banglish": 0.9301,
+        "bn": 0.9594,
+        "en": 0.9648
+      },
+      "ece": 0.04,
+      "ece_after_t": 0.0179,
+      "int8": {
+        "per_seed": {
+          "V2A_s13": {
+            "macro_f1": 0.7463,
+            "accuracy": 0.7539,
+            "per_class_f1": {
+              "sextortion": 0.7895,
+              "leaked_image": 0.7826,
+              "deepfake": 0.8493,
+              "fake_profile": 0.9084,
+              "hacked": 0.8534,
+              "stalking": 0.237,
+              "threats": 0.7865,
+              "doxxing": 0.8812,
+              "unclear": 0.6292
+            },
+            "by_script": {
+              "banglish": 0.7271,
+              "bn": 0.7717,
+              "en": 0.7276
+            },
+            "ece": 0.0835,
+            "temperature": 1.194,
+            "ece_after_t": 0.0763,
+            "size_mb": 872.8
+          },
+          "V2A_s2026": {
+            "macro_f1": 0.8032,
+            "accuracy": 0.8009,
+            "per_class_f1": {
+              "sextortion": 0.7016,
+              "leaked_image": 0.786,
+              "deepfake": 0.8731,
+              "fake_profile": 0.8374,
+              "hacked": 0.9298,
+              "stalking": 0.6944,
+              "threats": 0.7845,
+              "doxxing": 0.8673,
+              "unclear": 0.7545
+            },
+            "by_script": {
+              "banglish": 0.7695,
+              "bn": 0.8169,
+              "en": 0.8569
+            },
+            "ece": 0.0982,
+            "temperature": 1.397,
+            "ece_after_t": 0.0403,
+            "size_mb": 872.8
+          },
+          "V2A_s42": {
+            "macro_f1": 0.7274,
+            "accuracy": 0.7014,
+            "per_class_f1": {
+              "sextortion": 0.75,
+              "leaked_image": 0.71,
+              "deepfake": 0.8111,
+              "fake_profile": 0.8871,
+              "hacked": 0.6404,
+              "stalking": 0.6019,
+              "threats": 0.7746,
+              "doxxing": 0.8272,
+              "unclear": 0.5448
+            },
+            "by_script": {
+              "banglish": 0.6868,
+              "bn": 0.75,
+              "en": 0.7601
+            },
+            "ece": 0.1463,
+            "temperature": 1.341,
+            "ece_after_t": 0.1055,
+            "size_mb": 872.8
+          }
+        },
+        "macro_f1_mean": 0.759,
+        "macro_f1_std": 0.0395,
+        "accuracy": 0.7521,
+        "per_class_f1": {
+          "sextortion": 0.747,
+          "leaked_image": 0.7595,
+          "deepfake": 0.8445,
+          "fake_profile": 0.8776,
+          "hacked": 0.8079,
+          "stalking": 0.5111,
+          "threats": 0.7819,
+          "doxxing": 0.8586,
+          "unclear": 0.6428
+        },
+        "by_script": {
+          "banglish": 0.7278,
+          "bn": 0.7795,
+          "en": 0.7815
+        },
+        "ece": 0.1093,
+        "ece_after_t": 0.074,
+        "best_seed_drop": 0.1491
+      }
+    },
+    "V2B": {
+      "summary": {
+        "seeds": [
+          13,
+          42,
+          2026
+        ],
+        "runs": [
+          {
+            "run": "V2B_text_raw_s13",
+            "variant": "V2B_text_raw",
+            "seed": 13,
+            "input": "text_raw",
+            "stage1": true,
+            "val_macro_f1": 0.9799,
+            "checkpoint": true
+          },
+          {
+            "run": "V2B_text_raw_s2026",
+            "variant": "V2B_text_raw",
+            "seed": 2026,
+            "input": "text_raw",
+            "stage1": true,
+            "val_macro_f1": 0.9789,
+            "checkpoint": true
+          },
+          {
+            "run": "V2B_text_raw_s42",
+            "variant": "V2B_text_raw",
+            "seed": 42,
+            "input": "text_raw",
+            "stage1": true,
+            "val_macro_f1": 0.9817,
+            "checkpoint": true
+          }
+        ],
+        "skipped": [],
+        "stalled": [],
+        "errors": []
+      },
+      "per_seed": {
+        "V2B_s13": {
+          "macro_f1": 0.9799,
+          "accuracy": 0.9788,
+          "per_class_f1": {
+            "sextortion": 0.9799,
+            "leaked_image": 0.9756,
+            "deepfake": 0.986,
+            "fake_profile": 0.9835,
+            "hacked": 0.9705,
+            "stalking": 0.9873,
+            "threats": 0.986,
+            "doxxing": 0.9954,
+            "unclear": 0.9548
+          },
+          "by_script": {
+            "banglish": 0.9654,
+            "bn": 0.9902,
+            "en": 0.9884
+          },
+          "ece": 0.0632,
+          "temperature": 0.728,
+          "ece_after_t": 0.008,
+          "kaggle_macro_f1": 0.9799,
+          "size_mb": 1136.9
+        },
+        "V2B_s2026": {
+          "macro_f1": 0.978,
+          "accuracy": 0.977,
+          "per_class_f1": {
+            "sextortion": 0.9798,
+            "leaked_image": 0.9837,
+            "deepfake": 0.9953,
+            "fake_profile": 0.9754,
+            "hacked": 0.9707,
+            "stalking": 0.9744,
+            "threats": 0.9674,
+            "doxxing": 1.0,
+            "unclear": 0.9548
+          },
+          "by_script": {
+            "banglish": 0.9635,
+            "bn": 0.9882,
+            "en": 0.9883
+          },
+          "ece": 0.066,
+          "temperature": 0.718,
+          "ece_after_t": 0.006,
+          "kaggle_macro_f1": 0.9789,
+          "size_mb": 1136.9
+        },
+        "V2B_s42": {
+          "macro_f1": 0.9817,
+          "accuracy": 0.9806,
+          "per_class_f1": {
+            "sextortion": 0.9839,
+            "leaked_image": 0.9837,
+            "deepfake": 0.9907,
+            "fake_profile": 0.9794,
+            "hacked": 0.9833,
+            "stalking": 0.9829,
+            "threats": 0.9767,
+            "doxxing": 1.0,
+            "unclear": 0.9548
+          },
+          "by_script": {
+            "banglish": 0.9656,
+            "bn": 0.9924,
+            "en": 0.994
+          },
+          "ece": 0.0576,
+          "temperature": 0.733,
+          "ece_after_t": 0.005,
+          "kaggle_macro_f1": 0.9817,
+          "size_mb": 1136.9
+        }
+      },
+      "best_seed": "V2B_s42",
+      "macro_f1_mean": 0.9799,
+      "macro_f1_std": 0.0019,
+      "accuracy": 0.9788,
+      "per_class_f1": {
+        "sextortion": 0.9812,
+        "leaked_image": 0.981,
+        "deepfake": 0.9907,
+        "fake_profile": 0.9794,
+        "hacked": 0.9748,
+        "stalking": 0.9815,
+        "threats": 0.9767,
+        "doxxing": 0.9985,
+        "unclear": 0.9548
+      },
+      "by_script": {
+        "banglish": 0.9648,
+        "bn": 0.9903,
+        "en": 0.9902
+      },
+      "ece": 0.0623,
+      "ece_after_t": 0.0063,
+      "int8": {
+        "per_seed": {
+          "V2B_s13": {
+            "macro_f1": 0.8324,
+            "accuracy": 0.8166,
+            "per_class_f1": {
+              "sextortion": 0.8789,
+              "leaked_image": 0.8824,
+              "deepfake": 0.9189,
+              "fake_profile": 0.9304,
+              "hacked": 0.6207,
+              "stalking": 0.8054,
+              "threats": 0.9091,
+              "doxxing": 0.8889,
+              "unclear": 0.6567
+            },
+            "by_script": {
+              "banglish": 0.7913,
+              "bn": 0.8528,
+              "en": 0.876
+            },
+            "ece": 0.0625,
+            "temperature": 0.975,
+            "ece_after_t": 0.0665,
+            "size_mb": 1347.8
+          },
+          "V2B_s2026": {
+            "macro_f1": 0.7738,
+            "accuracy": 0.7419,
+            "per_class_f1": {
+              "sextortion": 0.8279,
+              "leaked_image": 0.8148,
+              "deepfake": 0.9296,
+              "fake_profile": 0.9099,
+              "hacked": 0.663,
+              "stalking": 0.6188,
+              "threats": 0.8737,
+              "doxxing": 0.7778,
+              "unclear": 0.549
+            },
+            "by_script": {
+              "banglish": 0.7119,
+              "bn": 0.8272,
+              "en": 0.7632
+            },
+            "ece": 0.1079,
+            "temperature": 1.099,
+            "ece_after_t": 0.1335,
+            "size_mb": 1347.8
+          },
+          "V2B_s42": {
+            "macro_f1": 0.8021,
+            "accuracy": 0.776,
+            "per_class_f1": {
+              "sextortion": 0.8263,
+              "leaked_image": 0.8584,
+              "deepfake": 0.9023,
+              "fake_profile": 0.9224,
+              "hacked": 0.6328,
+              "stalking": 0.701,
+              "threats": 0.901,
+              "doxxing": 0.8832,
+              "unclear": 0.5912
+            },
+            "by_script": {
+              "banglish": 0.7579,
+              "bn": 0.8265,
+              "en": 0.8467
+            },
+            "ece": 0.0847,
+            "temperature": 1.042,
+            "ece_after_t": 0.0838,
+            "size_mb": 1347.8
+          }
+        },
+        "macro_f1_mean": 0.8028,
+        "macro_f1_std": 0.0293,
+        "accuracy": 0.7782,
+        "per_class_f1": {
+          "sextortion": 0.8444,
+          "leaked_image": 0.8519,
+          "deepfake": 0.9169,
+          "fake_profile": 0.9209,
+          "hacked": 0.6388,
+          "stalking": 0.7084,
+          "threats": 0.8946,
+          "doxxing": 0.85,
+          "unclear": 0.599
+        },
+        "by_script": {
+          "banglish": 0.7537,
+          "bn": 0.8355,
+          "en": 0.8286
+        },
+        "ece": 0.085,
+        "ece_after_t": 0.0946,
+        "best_seed_drop": 0.1796
+      }
+    }
+  },
+  "ensembles": {
+    "V2B-ens3": {
+      "members": [
+        "V2B_s13",
+        "V2B_s2026",
+        "V2B_s42"
+      ],
+      "combine": "mean of log-probabilities (logit average)",
+      "macro_f1": 0.9827,
+      "accuracy": 0.9816,
+      "per_class_f1": {
+        "sextortion": 0.988,
+        "leaked_image": 0.9837,
+        "deepfake": 0.9907,
+        "fake_profile": 0.9794,
+        "hacked": 0.9791,
+        "stalking": 0.9872,
+        "threats": 0.9813,
+        "doxxing": 1.0,
+        "unclear": 0.9548
+      },
+      "by_script": {
+        "banglish": 0.968,
+        "bn": 0.9924,
+        "en": 0.994
+      },
+      "ece": 0.0683,
+      "temperature": 0.702,
+      "ece_after_t": 0.0074
+    },
+    "V2B-ens3-int8": {
+      "members": [
+        "V2B_s13",
+        "V2B_s2026",
+        "V2B_s42"
+      ],
+      "macro_f1": 0.8306,
+      "accuracy": 0.8092,
+      "per_class_f1": {
+        "sextortion": 0.8889,
+        "leaked_image": 0.8957,
+        "deepfake": 0.9439,
+        "fake_profile": 0.9417,
+        "hacked": 0.6207,
+        "stalking": 0.7861,
+        "threats": 0.9036,
+        "doxxing": 0.8718,
+        "unclear": 0.6235
+      },
+      "by_script": {
+        "banglish": 0.7916,
+        "bn": 0.8571,
+        "en": 0.8507
+      },
+      "ece": 0.0795,
+      "temperature": 0.891,
+      "ece_after_t": 0.0833
+    },
+    "C": {
+      "members": [
+        "V2B_s42",
+        "V2B_s13",
+        "V2B_s2026"
+      ],
+      "combine": "mean of probabilities (§3)",
+      "macro_f1": 0.9817,
+      "accuracy": 0.9806,
+      "per_class_f1": {
+        "sextortion": 0.9839,
+        "leaked_image": 0.9837,
+        "deepfake": 0.9907,
+        "fake_profile": 0.9794,
+        "hacked": 0.9791,
+        "stalking": 0.9872,
+        "threats": 0.9767,
+        "doxxing": 1.0,
+        "unclear": 0.9548
+      },
+      "by_script": {
+        "banglish": 0.9658,
+        "bn": 0.9924,
+        "en": 0.994
+      },
+      "ece": 0.066,
+      "temperature": 0.694,
+      "ece_after_t": 0.0074
+    },
+    "C-int8": {
+      "members": [
+        "V2B_s42",
+        "V2B_s13",
+        "V2B_s2026"
+      ],
+      "macro_f1": 0.8299,
+      "accuracy": 0.8065,
+      "per_class_f1": {
+        "sextortion": 0.8889,
+        "leaked_image": 0.8908,
+        "deepfake": 0.9528,
+        "fake_profile": 0.9412,
+        "hacked": 0.6364,
+        "stalking": 0.7677,
+        "threats": 0.898,
+        "doxxing": 0.8776,
+        "unclear": 0.616
+      },
+      "by_script": {
+        "banglish": 0.7825,
+        "bn": 0.8631,
+        "en": 0.8507
+      },
+      "ece": 0.0706,
+      "temperature": 0.865,
+      "ece_after_t": 0.0703
+    }
+  },
+  "leaderboard": [
+    {
+      "id": "V2A",
+      "model": "V2A",
+      "variant": "fp32",
+      "seeds": "V2A_s13;V2A_s2026;V2A_s42",
+      "val_macro_f1_mean": 0.9481,
+      "val_macro_f1_std": 0.0055,
+      "f1_bn": 0.9594,
+      "f1_banglish": 0.9301,
+      "f1_en": 0.9648,
+      "unclear_f1": 0.9056,
+      "lowest_class_f1": 0.9056,
+      "below_class_floor": "",
+      "ece": 0.04,
+      "ece_after_t": 0.0179,
+      "p50_ms": 71.3,
+      "p95_ms": 98.5,
+      "size_mb": 573.2,
+      "notes": "p95 and size: best val seed V2A_s2026; p95 repeats [178.3, 108.2, 98.5]"
+    },
+    {
+      "id": "V2A-int8",
+      "model": "V2A",
+      "variant": "int8",
+      "seeds": "V2A_s13;V2A_s2026;V2A_s42",
+      "val_macro_f1_mean": 0.759,
+      "val_macro_f1_std": 0.0395,
+      "f1_bn": 0.7795,
+      "f1_banglish": 0.7278,
+      "f1_en": 0.7815,
+      "unclear_f1": 0.6428,
+      "lowest_class_f1": 0.5111,
+      "below_class_floor": "sextortion;leaked_image;stalking;threats;unclear",
+      "ece": 0.1093,
+      "ece_after_t": 0.074,
+      "p50_ms": 21.1,
+      "p95_ms": 34.1,
+      "size_mb": 872.8,
+      "notes": "torch dynamic int8 (§3); best-seed drop 0.1491"
+    },
+    {
+      "id": "V2B",
+      "model": "V2B",
+      "variant": "fp32",
+      "seeds": "V2B_s13;V2B_s2026;V2B_s42",
+      "val_macro_f1_mean": 0.9799,
+      "val_macro_f1_std": 0.0019,
+      "f1_bn": 0.9903,
+      "f1_banglish": 0.9648,
+      "f1_en": 0.9902,
+      "unclear_f1": 0.9548,
+      "lowest_class_f1": 0.9548,
+      "below_class_floor": "",
+      "ece": 0.0623,
+      "ece_after_t": 0.0063,
+      "p50_ms": 282.4,
+      "p95_ms": 408.2,
+      "size_mb": 1136.9,
+      "notes": "p95 and size: best val seed V2B_s42; p95 repeats [375.9, 415.1, 360.2, 358.0, 408.2]"
+    },
+    {
+      "id": "V2B-int8",
+      "model": "V2B",
+      "variant": "int8",
+      "seeds": "V2B_s13;V2B_s2026;V2B_s42",
+      "val_macro_f1_mean": 0.8028,
+      "val_macro_f1_std": 0.0293,
+      "f1_bn": 0.8355,
+      "f1_banglish": 0.7537,
+      "f1_en": 0.8286,
+      "unclear_f1": 0.599,
+      "lowest_class_f1": 0.599,
+      "below_class_floor": "hacked;stalking;unclear",
+      "ece": 0.085,
+      "ece_after_t": 0.0946,
+      "p50_ms": 63.1,
+      "p95_ms": 102.1,
+      "size_mb": 1347.8,
+      "notes": "torch dynamic int8 (§3); best-seed drop 0.1796"
+    },
+    {
+      "id": "V2B-ens3",
+      "model": "V2B-ens3",
+      "variant": "ensemble",
+      "seeds": "V2B_s13;V2B_s2026;V2B_s42",
+      "val_macro_f1_mean": 0.9827,
+      "val_macro_f1_std": null,
+      "f1_bn": 0.9924,
+      "f1_banglish": 0.968,
+      "f1_en": 0.994,
+      "unclear_f1": 0.9548,
+      "lowest_class_f1": 0.9548,
+      "below_class_floor": "",
+      "ece": 0.0683,
+      "ece_after_t": 0.0074,
+      "p50_ms": 772.0,
+      "p95_ms": 1072.0,
+      "size_mb": 3410.7,
+      "notes": "mean of log-probabilities (logit average); p95 = members in sequence"
+    },
+    {
+      "id": "V2B-ens3-int8",
+      "model": "V2B-ens3",
+      "variant": "ensemble-int8",
+      "seeds": "V2B_s13;V2B_s2026;V2B_s42",
+      "val_macro_f1_mean": 0.8306,
+      "val_macro_f1_std": null,
+      "f1_bn": 0.8571,
+      "f1_banglish": 0.7916,
+      "f1_en": 0.8507,
+      "unclear_f1": 0.6235,
+      "lowest_class_f1": 0.6207,
+      "below_class_floor": "hacked;stalking;unclear",
+      "ece": 0.0795,
+      "ece_after_t": 0.0833,
+      "p50_ms": 200.6,
+      "p95_ms": 345.4,
+      "size_mb": 4043.4,
+      "notes": "p95 = members in sequence"
+    },
+    {
+      "id": "C",
+      "model": "C",
+      "variant": "ensemble",
+      "seeds": "V2B_s42;V2B_s13;V2B_s2026",
+      "val_macro_f1_mean": 0.9817,
+      "val_macro_f1_std": null,
+      "f1_bn": 0.9924,
+      "f1_banglish": 0.9658,
+      "f1_en": 0.994,
+      "unclear_f1": 0.9548,
+      "lowest_class_f1": 0.9548,
+      "below_class_floor": "",
+      "ece": 0.066,
+      "ece_after_t": 0.0074,
+      "p50_ms": 772.0,
+      "p95_ms": 1072.0,
+      "size_mb": 3410.7,
+      "notes": "mean of probabilities (§3); p95 = members in sequence"
+    },
+    {
+      "id": "C-int8",
+      "model": "C",
+      "variant": "ensemble-int8",
+      "seeds": "V2B_s42;V2B_s13;V2B_s2026",
+      "val_macro_f1_mean": 0.8299,
+      "val_macro_f1_std": null,
+      "f1_bn": 0.8631,
+      "f1_banglish": 0.7825,
+      "f1_en": 0.8507,
+      "unclear_f1": 0.616,
+      "lowest_class_f1": 0.616,
+      "below_class_floor": "hacked;stalking;unclear",
+      "ece": 0.0706,
+      "ece_after_t": 0.0703,
+      "p50_ms": 200.6,
+      "p95_ms": 345.4,
+      "size_mb": 4043.4,
+      "notes": "p95 = members in sequence"
+    },
+    {
+      "id": "M4_text_raw (v1)",
+      "model": "M4",
+      "variant": "fp32",
+      "seeds": "13;42;2026",
+      "p95_ms": 83.3,
+      "notes": "REFERENCE ONLY: v1 winner, test macro-F1 0.826 on the v1 test set (n=254); NOT comparable with val_v2"
+    }
+  ],
+  "problems": [],
+  "leader_under_prereg_rule": "V2A",
+  "not_eligible": [
+    "V2B",
+    "V2B-ens3",
+    "C"
+  ],
+  "below_class_floor": {
+    "V2A-int8": "sextortion;leaked_image;stalking;threats;unclear",
+    "V2B-int8": "hacked;stalking;unclear",
+    "V2B-ens3-int8": "hacked;stalking;unclear",
+    "C-int8": "hacked;stalking;unclear"
+  }
+}

@@ -1,0 +1,49 @@
+{
+ "V2B": {
+  "p95_ms": [
+   375.9,
+   415.1,
+   360.2,
+   358.0,
+   408.2
+  ],
+  "p50_ms": [
+   285.1,
+   286.6,
+   266.0,
+   267.8,
+   282.4
+  ],
+  "times": [
+   "01:4x (first pass)",
+   "02:07 (clean pass)",
+   "02:21",
+   "02:22",
+   "02:23"
+  ],
+  "note": "same \u00a74 method each time, all containers stopped; latency.json keeps the last run"
+ },
+ "V2A": {
+  "p95_ms": [
+   178.3,
+   108.2,
+   98.5
+  ],
+  "times": [
+   "01:36 (first pass, PC busier)",
+   "02:0x",
+   "02:06 (clean pass)"
+  ]
+ },
+ "v1_M4_control": {
+  "p95_ms": [
+   100.8,
+   110.7
+  ],
+  "times": [
+   "02:06",
+   "02:20"
+  ],
+  "note": "ml/model on the same 200 val_v2 texts; it measured 83.3 ms on 6 Dec 08:09"
+ }
+}

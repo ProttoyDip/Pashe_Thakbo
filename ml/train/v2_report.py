@@ -71,6 +71,7 @@ def agg(entries):
 def report():
     va = vc.val()
     lat = json.loads((OUT / "latency.json").read_text()) if (OUT / "latency.json").exists() else {}
+    reps = json.loads((OUT / "latency_repeats.json").read_text()) if (OUT / "latency_repeats.json").exists() else {}
     rep, problems = {"n_val": len(va), "models": {}, "ensembles": {}}, []
     probs, probs8 = {}, {}
     for mid in MODELS:
@@ -133,7 +134,7 @@ def report():
                      "f1_bn": sc.get("bn"), "f1_banglish": sc.get("banglish"), "f1_en": sc.get("en"), "unclear_f1": pc.get("unclear"),
                      "lowest_class_f1": min(pc.values()) if pc else None, "below_class_floor": ";".join(miss),
                      "ece": a.get("ece"), "ece_after_t": a.get("ece_after_t"), "p50_ms": l.get("p50_ms"), "p95_ms": l.get("p95_ms"),
-                     "size_mb": size, "notes": notes})
+                     "size_mb": size, "notes": "; ".join(x for x in (notes, f"p95 repeats {reps[id_]['p95_ms']}" if id_ in reps else "") if x)})
 
     for mid, m in rep["models"].items():
         b = m["best_seed"]
