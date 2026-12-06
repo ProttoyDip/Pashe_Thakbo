@@ -142,3 +142,7 @@ Recorded 6 Dec 2026, before test_v2 was sealed and before any training row was a
   - Rows are never trimmed or selected by length or difficulty to pass the gate.
   - If a class still fails, more rows are generated for it with the same prompt, and its cells are sampled again uniformly at random with the fixed seed.
   - See DECISIONS 58.
+- **A8 (2026-12-07, written before re-measurement): latency eligibility** (user decision, 7 Dec 2026; recorded after the val report showed V2B's single-run p95 between 358 and 415 ms around the 400 ms limit, and before any measurement under this rule; targets, the selection rule and the test protocol are otherwise unchanged).
+  - Latency eligibility = MEDIAN p95 over 10 runs, same Docker image, 2 threads, 200 single-message requests per run after 20 warm-up requests, all other containers stopped, no other heavy disk/CPU work, run back-to-back.
+  - The same rule applies to every candidate.
+  - Earlier ad-hoc runs are reported but not used.
