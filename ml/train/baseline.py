@@ -1,5 +1,7 @@
 """M1: TF-IDF (char 2-5 + word 1-2) + Logistic Regression, C tuned on val. python -m ml.train.baseline"""
+import json
 import pickle
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -28,6 +30,32 @@ def ordered_proba(model, X):
     return p[:, idx]
 
 
+def latency(m, inp):
+    """p50/p95 of 200 single requests (4 threads), incl. PII scrub and, for text_bn, transliteration from an empty cache."""
+    tl = None
+    if inp == "text_bn":
+        tl = Transliterator(cache_path=ROOT / "build" / "tmp" / "lat_cache_m1.jsonl")
+        tl.cache_path.unlink(missing_ok=True)
+        tl.cache = {}
+
+    def predict_one(text):
+        raw = scrub(text)
+        x = raw
+        if inp == "text_bn":
+            x = normalize(tl([raw])[0] if script(raw) == "latin" else raw)
+        return m.predict_proba([x])
+    return cpu_latency(predict_one, list(pd.read_csv(PROC / "stage2_val.csv").text_raw))
+
+
+def remeasure(inp):
+    """Latency only, for the saved model: python -m ml.train.baseline latency"""
+    f = RESULTS / "runs" / f"M1_{inp}.json"
+    res = json.loads(f.read_text(encoding="utf-8"))
+    res["latency"] = latency(pickle.load(open(BUILD / f"m1_{inp}.pkl", "rb")), inp)
+    save_json(res, f)
+    print("M1", inp, "p50", res["latency"]["p50_ms"], "p95", res["latency"]["p95_ms"])
+
+
 def run(inp):
     tr, va = pd.read_csv(PROC / "stage2_train.csv"), pd.read_csv(PROC / "stage2_val.csv")
     best = None
@@ -41,17 +69,7 @@ def run(inp):
     res = metrics(list(va.label), ordered_proba(m, va[inp]), LABELS, lang=va.lang, source=va.source)
     BUILD.mkdir(parents=True, exist_ok=True)
     pickle.dump(m, open(BUILD / f"m1_{inp}.pkl", "wb"))
-    tl = Transliterator(cache_path=ROOT / "build" / "tmp" / "latency_cache.jsonl") if inp == "text_bn" else None
-
-    def predict_one(text):
-        raw = scrub(text)
-        x = raw
-        if inp == "text_bn":
-            x = normalize(tl([raw])[0] if script(raw) == "latin" else raw)
-        return m.predict_proba([x])
-
-    raw_texts = list(pd.read_csv(PROC / "stage2_val.csv").text_raw)
-    res["latency"] = cpu_latency(predict_one, raw_texts)
+    res["latency"] = latency(m, inp)
     res["size_mb"] = round((BUILD / f"m1_{inp}.pkl").stat().st_size / 1e6, 1)
     res.update({"model": "M1", "input": inp, "C": C, "stage1": False, "seeds": [0], "data_label": "Synthetic-data"})
     save_json(res, RESULTS / "runs" / f"M1_{inp}.json")
@@ -60,4 +78,4 @@ def run(inp):
 
 if __name__ == "__main__":
     for inp in ("text_raw", "text_bn"):
-        run(inp)
+        remeasure(inp) if sys.argv[1:] == ["latency"] else run(inp)

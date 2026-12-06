@@ -97,5 +97,5 @@ def classify(body: ClassifyIn):
     label = max(scores, key=scores.get)
     conf = scores[label]
     action = "ask_or_show_cards" if (label == "unclear" or conf < THRESHOLD) else "confirm_with_user"
-    return {"label": label, "confidence": round(conf, 4), "action": action,
+    return {"label": label, "confidence": round(conf, 4), "action": action, "model": SERVING.get("model_id"),
             "scores": {k: round(v, 4) for k, v in sorted(scores.items(), key=lambda kv: -kv[1])}}

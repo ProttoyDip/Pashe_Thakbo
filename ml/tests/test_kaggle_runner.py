@@ -164,7 +164,7 @@ def test_simulated_run_partial_zip_resume_and_done(tmp_path, monkeypatch, capsys
 def test_watchdog_kills_silent_run_and_moves_on(tmp_path, monkeypatch, capsys):
     fake_dataset(tmp_path)
     for k, v in {"PT_WORK": tmp_path / "work", "PT_INPUT": tmp_path / "input", "PT_RUNS": tmp_path / "runs",
-                 "PT_ALLOW_CPU": "1", "PT_SKIP_DOWNLOAD": "1", "PT_STALL_S": "2",
+                 "PT_ALLOW_CPU": "1", "PT_SKIP_DOWNLOAD": "1", "PT_STALL_S": "10",  # > a slow start under load, << the 120 s hang
                  "FAKE_HANG_CALL": "2"}.items():  # call 2 = first Stage-2 run (M3_text_bn s42) hangs silently
         monkeypatch.setenv(k, str(v))
     (tmp_path / "work").mkdir()

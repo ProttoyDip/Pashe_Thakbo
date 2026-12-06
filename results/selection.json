@@ -1,8 +1,12 @@
 {
-  "winner": "M3_text_raw_s2only_cpu",
+  "winner": "M4_text_raw",
   "disqualified": [
     "M1_text_bn",
-    "M2_text_bn_s2only_cpu"
+    "M2_text_bn_s2only_cpu",
+    "M2_text_bn",
+    "M2_text_bn_s2only",
+    "M3_text_bn",
+    "M4_text_bn_s2only"
   ],
   "rows": [
     {
@@ -175,8 +179,8 @@
           "n": 2
         }
       ],
-      "p95_ms": 2214.4,
-      "p50_ms": 594.3,
+      "p95_ms": 896.1,
+      "p50_ms": 319.8,
       "size_mb": 2.1,
       "data_label": "Synthetic-data",
       "where": "laptop-cpu",
@@ -343,8 +347,8 @@
           "n": 101
         }
       ],
-      "p95_ms": 3.4,
-      "p50_ms": 1.9,
+      "p95_ms": 1.7,
+      "p50_ms": 1.4,
       "size_mb": 2.4,
       "data_label": "Synthetic-data",
       "where": "laptop-cpu",
@@ -484,8 +488,8 @@
       "where": "laptop-cpu",
       "dir": "C:\\Users\\user\\OneDrive\\Desktop\\TGBV\\Pashe_Thakbo\\results\\cpu\\M2\\results\\M2_text_bn_s2only_cpu",
       "partial": false,
-      "p95_ms": 1504.1,
-      "p50_ms": 568.1,
+      "p95_ms": 980.7,
+      "p50_ms": 358.8,
       "size_mb": 443.6,
       "lang_gap": 0.397
     },
@@ -645,8 +649,8 @@
       "where": "laptop-cpu",
       "dir": "C:\\Users\\user\\OneDrive\\Desktop\\TGBV\\Pashe_Thakbo\\results\\cpu\\M3\\results\\M3_text_raw_s2only_cpu",
       "partial": false,
-      "p95_ms": 70.8,
-      "p50_ms": 58.4,
+      "p95_ms": 48.0,
+      "p50_ms": 37.6,
       "size_mb": 443.4,
       "lang_gap": 0.1036
     },
@@ -806,10 +810,955 @@
       "where": "laptop-cpu",
       "dir": "C:\\Users\\user\\OneDrive\\Desktop\\TGBV\\Pashe_Thakbo\\results\\cpu\\M4\\results\\M4_text_raw_s2only_cpu",
       "partial": false,
-      "p95_ms": 64.4,
-      "p50_ms": 55.2,
+      "p95_ms": 44.0,
+      "p50_ms": 36.6,
       "size_mb": 1129.3,
       "lang_gap": 0.0617
+    },
+    {
+      "id": "M2_text_bn",
+      "model": "M2",
+      "hf": "csebuetnlp/banglabert",
+      "input": "text_bn",
+      "stage1": true,
+      "seeds": [
+        42
+      ],
+      "macro_f1": 0.6303,
+      "macro_f1_ci95": [
+        0.5879,
+        0.672
+      ],
+      "per_seed": [
+        0.6303
+      ],
+      "per_class_f1": {
+        "sextortion": 0.6667,
+        "leaked_image": 0.5902,
+        "deepfake": 0.6606,
+        "fake_profile": 0.6316,
+        "hacked": 0.6667,
+        "stalking": 0.5946,
+        "threats": 0.6087,
+        "doxxing": 0.6731,
+        "unclear": 0.5806
+      },
+      "lowest_class_f1": 0.5806,
+      "lowest_class": "unclear",
+      "by_lang": {
+        "banglish": 0.4642,
+        "bn": 0.8909,
+        "en": 0.307
+      },
+      "by_source": {
+        "gx": 0.6305,
+        "nv": 0.5599,
+        "opus": 0.6806
+      },
+      "ece": 0.1123,
+      "threshold": {
+        "threshold": 0.68,
+        "precision": 0.9143,
+        "coverage": 0.2954
+      },
+      "best_seed": 42,
+      "reliability": [
+        {
+          "bin": [
+            0.2,
+            0.267
+          ],
+          "conf": 0.2418738603591919,
+          "acc": 0.3333333333333333,
+          "n": 12
+        },
+        {
+          "bin": [
+            0.267,
+            0.333
+          ],
+          "conf": 0.299441933631897,
+          "acc": 0.3103448275862069,
+          "n": 29
+        },
+        {
+          "bin": [
+            0.333,
+            0.4
+          ],
+          "conf": 0.36773183941841125,
+          "acc": 0.3230769230769231,
+          "n": 65
+        },
+        {
+          "bin": [
+            0.4,
+            0.467
+          ],
+          "conf": 0.435141384601593,
+          "acc": 0.4,
+          "n": 45
+        },
+        {
+          "bin": [
+            0.467,
+            0.533
+          ],
+          "conf": 0.4995172321796417,
+          "acc": 0.38461538461538464,
+          "n": 52
+        },
+        {
+          "bin": [
+            0.533,
+            0.6
+          ],
+          "conf": 0.5669212937355042,
+          "acc": 0.6818181818181818,
+          "n": 44
+        },
+        {
+          "bin": [
+            0.6,
+            0.667
+          ],
+          "conf": 0.6327057480812073,
+          "acc": 0.85,
+          "n": 60
+        },
+        {
+          "bin": [
+            0.667,
+            0.733
+          ],
+          "conf": 0.6937331557273865,
+          "acc": 0.8541666666666666,
+          "n": 96
+        },
+        {
+          "bin": [
+            0.733,
+            0.8
+          ],
+          "conf": 0.7618370056152344,
+          "acc": 0.8285714285714286,
+          "n": 35
+        },
+        {
+          "bin": [
+            0.8,
+            0.867
+          ],
+          "conf": 0.8185776472091675,
+          "acc": 0.9722222222222222,
+          "n": 36
+        }
+      ],
+      "data_label": "Synthetic-data",
+      "where": "kaggle-gpu",
+      "dir": "C:\\Users\\user\\OneDrive\\Desktop\\TGBV\\Pashe_Thakbo\\results\\kaggle\\M2\\results\\M2_text_bn",
+      "partial": false,
+      "p95_ms": 980.7,
+      "p50_ms": 358.8,
+      "size_mb": 443.6,
+      "lang_gap": 0.4267
+    },
+    {
+      "id": "M2_text_bn_s2only",
+      "model": "M2",
+      "hf": "csebuetnlp/banglabert",
+      "input": "text_bn",
+      "stage1": false,
+      "seeds": [
+        42
+      ],
+      "macro_f1": 0.6703,
+      "macro_f1_ci95": [
+        0.6233,
+        0.7089
+      ],
+      "per_seed": [
+        0.6703
+      ],
+      "per_class_f1": {
+        "sextortion": 0.64,
+        "leaked_image": 0.6838,
+        "deepfake": 0.6729,
+        "fake_profile": 0.6429,
+        "hacked": 0.6882,
+        "stalking": 0.661,
+        "threats": 0.6667,
+        "doxxing": 0.7321,
+        "unclear": 0.6452
+      },
+      "lowest_class_f1": 0.64,
+      "lowest_class": "sextortion",
+      "by_lang": {
+        "banglish": 0.5539,
+        "bn": 0.9107,
+        "en": 0.2735
+      },
+      "by_source": {
+        "gx": 0.6808,
+        "nv": 0.6006,
+        "opus": 0.721
+      },
+      "ece": 0.2079,
+      "threshold": {
+        "threshold": 0.52,
+        "precision": 0.9,
+        "coverage": 0.3586
+      },
+      "best_seed": 42,
+      "reliability": [
+        {
+          "bin": [
+            0.133,
+            0.2
+          ],
+          "conf": 0.1938128024339676,
+          "acc": 0.3333333333333333,
+          "n": 3
+        },
+        {
+          "bin": [
+            0.2,
+            0.267
+          ],
+          "conf": 0.23815342783927917,
+          "acc": 0.21621621621621623,
+          "n": 37
+        },
+        {
+          "bin": [
+            0.267,
+            0.333
+          ],
+          "conf": 0.3043181896209717,
+          "acc": 0.2962962962962963,
+          "n": 54
+        },
+        {
+          "bin": [
+            0.333,
+            0.4
+          ],
+          "conf": 0.3664599359035492,
+          "acc": 0.4827586206896552,
+          "n": 58
+        },
+        {
+          "bin": [
+            0.4,
+            0.467
+          ],
+          "conf": 0.4298337697982788,
+          "acc": 0.6086956521739131,
+          "n": 69
+        },
+        {
+          "bin": [
+            0.467,
+            0.533
+          ],
+          "conf": 0.5065219402313232,
+          "acc": 0.8333333333333334,
+          "n": 108
+        },
+        {
+          "bin": [
+            0.533,
+            0.6
+          ],
+          "conf": 0.5656576752662659,
+          "acc": 0.9295774647887324,
+          "n": 71
+        },
+        {
+          "bin": [
+            0.6,
+            0.667
+          ],
+          "conf": 0.6350822448730469,
+          "acc": 0.8076923076923077,
+          "n": 26
+        },
+        {
+          "bin": [
+            0.667,
+            0.733
+          ],
+          "conf": 0.7003068923950195,
+          "acc": 0.9534883720930233,
+          "n": 43
+        },
+        {
+          "bin": [
+            0.733,
+            0.8
+          ],
+          "conf": 0.738869309425354,
+          "acc": 1.0,
+          "n": 5
+        }
+      ],
+      "data_label": "Synthetic-data",
+      "where": "kaggle-gpu",
+      "dir": "C:\\Users\\user\\OneDrive\\Desktop\\TGBV\\Pashe_Thakbo\\results\\kaggle\\M2\\results\\M2_text_bn_s2only",
+      "partial": false,
+      "p95_ms": 980.7,
+      "p50_ms": 358.8,
+      "size_mb": 443.6,
+      "lang_gap": 0.3568
+    },
+    {
+      "id": "M3_text_bn",
+      "model": "M3",
+      "hf": "csebuetnlp/banglishbert",
+      "input": "text_bn",
+      "stage1": true,
+      "seeds": [
+        13,
+        2026,
+        42
+      ],
+      "macro_f1": 0.6485,
+      "macro_f1_ci95": [
+        0.6083,
+        0.6849
+      ],
+      "per_seed": [
+        0.6444,
+        0.651,
+        0.6501
+      ],
+      "per_class_f1": {
+        "sextortion": 0.6137,
+        "leaked_image": 0.6554,
+        "deepfake": 0.6829,
+        "fake_profile": 0.6096,
+        "hacked": 0.6716,
+        "stalking": 0.5651,
+        "threats": 0.6456,
+        "doxxing": 0.7326,
+        "unclear": 0.6601
+      },
+      "lowest_class_f1": 0.5651,
+      "lowest_class": "stalking",
+      "by_lang": {
+        "banglish": 0.4979,
+        "bn": 0.8866,
+        "en": 0.3435
+      },
+      "by_source": {
+        "gx": 0.5896,
+        "nv": 0.5599,
+        "opus": 0.7375
+      },
+      "ece": 0.0835,
+      "threshold": {
+        "threshold": 0.82,
+        "precision": 0.9096,
+        "coverage": 0.3502
+      },
+      "best_seed": 2026,
+      "reliability": [
+        {
+          "bin": [
+            0.2,
+            0.267
+          ],
+          "conf": 0.2564811706542969,
+          "acc": 0.0,
+          "n": 2
+        },
+        {
+          "bin": [
+            0.267,
+            0.333
+          ],
+          "conf": 0.30990394949913025,
+          "acc": 0.3684210526315789,
+          "n": 19
+        },
+        {
+          "bin": [
+            0.333,
+            0.4
+          ],
+          "conf": 0.36648422479629517,
+          "acc": 0.20689655172413793,
+          "n": 29
+        },
+        {
+          "bin": [
+            0.4,
+            0.467
+          ],
+          "conf": 0.43528541922569275,
+          "acc": 0.4358974358974359,
+          "n": 39
+        },
+        {
+          "bin": [
+            0.467,
+            0.533
+          ],
+          "conf": 0.49882274866104126,
+          "acc": 0.4594594594594595,
+          "n": 37
+        },
+        {
+          "bin": [
+            0.533,
+            0.6
+          ],
+          "conf": 0.5679142475128174,
+          "acc": 0.3125,
+          "n": 32
+        },
+        {
+          "bin": [
+            0.6,
+            0.667
+          ],
+          "conf": 0.638903021812439,
+          "acc": 0.3939393939393939,
+          "n": 33
+        },
+        {
+          "bin": [
+            0.667,
+            0.733
+          ],
+          "conf": 0.701487123966217,
+          "acc": 0.5853658536585366,
+          "n": 41
+        },
+        {
+          "bin": [
+            0.733,
+            0.8
+          ],
+          "conf": 0.7713630199432373,
+          "acc": 0.8771929824561403,
+          "n": 57
+        },
+        {
+          "bin": [
+            0.8,
+            0.867
+          ],
+          "conf": 0.8383446335792542,
+          "acc": 0.8235294117647058,
+          "n": 102
+        },
+        {
+          "bin": [
+            0.867,
+            0.933
+          ],
+          "conf": 0.8929487466812134,
+          "acc": 0.963855421686747,
+          "n": 83
+        }
+      ],
+      "data_label": "Synthetic-data",
+      "where": "kaggle-gpu",
+      "dir": "C:\\Users\\user\\OneDrive\\Desktop\\TGBV\\Pashe_Thakbo\\results\\kaggle\\M3\\results\\M3_text_bn",
+      "partial": true,
+      "p95_ms": 906.1,
+      "p50_ms": 347.3,
+      "size_mb": 443.4,
+      "lang_gap": 0.3887
+    },
+    {
+      "id": "M3_text_raw",
+      "model": "M3",
+      "hf": "csebuetnlp/banglishbert",
+      "input": "text_raw",
+      "stage1": true,
+      "seeds": [
+        13,
+        2026,
+        42
+      ],
+      "macro_f1": 0.8507,
+      "macro_f1_ci95": [
+        0.8208,
+        0.876
+      ],
+      "per_seed": [
+        0.8514,
+        0.8452,
+        0.8554
+      ],
+      "per_class_f1": {
+        "sextortion": 0.8083,
+        "leaked_image": 0.8858,
+        "deepfake": 0.889,
+        "fake_profile": 0.8553,
+        "hacked": 0.8845,
+        "stalking": 0.7394,
+        "threats": 0.9525,
+        "doxxing": 0.8684,
+        "unclear": 0.773
+      },
+      "lowest_class_f1": 0.7394,
+      "lowest_class": "stalking",
+      "by_lang": {
+        "banglish": 0.7856,
+        "bn": 0.9164,
+        "en": 0.8333
+      },
+      "by_source": {
+        "gx": 0.8225,
+        "nv": 0.7813,
+        "opus": 0.9103
+      },
+      "ece": 0.0601,
+      "threshold": {
+        "threshold": 0.72,
+        "precision": 0.9014,
+        "coverage": 0.8987
+      },
+      "best_seed": 42,
+      "reliability": [
+        {
+          "bin": [
+            0.267,
+            0.333
+          ],
+          "conf": 0.2715570330619812,
+          "acc": 0.0,
+          "n": 1
+        },
+        {
+          "bin": [
+            0.333,
+            0.4
+          ],
+          "conf": 0.38294529914855957,
+          "acc": 0.25,
+          "n": 4
+        },
+        {
+          "bin": [
+            0.4,
+            0.467
+          ],
+          "conf": 0.43183866143226624,
+          "acc": 0.14285714285714285,
+          "n": 7
+        },
+        {
+          "bin": [
+            0.467,
+            0.533
+          ],
+          "conf": 0.5047593116760254,
+          "acc": 0.5,
+          "n": 8
+        },
+        {
+          "bin": [
+            0.533,
+            0.6
+          ],
+          "conf": 0.5685645341873169,
+          "acc": 0.42857142857142855,
+          "n": 7
+        },
+        {
+          "bin": [
+            0.6,
+            0.667
+          ],
+          "conf": 0.6276005506515503,
+          "acc": 0.4,
+          "n": 10
+        },
+        {
+          "bin": [
+            0.667,
+            0.733
+          ],
+          "conf": 0.6972485184669495,
+          "acc": 0.75,
+          "n": 12
+        },
+        {
+          "bin": [
+            0.733,
+            0.8
+          ],
+          "conf": 0.7743675708770752,
+          "acc": 0.4444444444444444,
+          "n": 18
+        },
+        {
+          "bin": [
+            0.8,
+            0.867
+          ],
+          "conf": 0.8392808437347412,
+          "acc": 0.6,
+          "n": 25
+        },
+        {
+          "bin": [
+            0.867,
+            0.933
+          ],
+          "conf": 0.9082444906234741,
+          "acc": 0.8235294117647058,
+          "n": 85
+        },
+        {
+          "bin": [
+            0.933,
+            1.0
+          ],
+          "conf": 0.9592050909996033,
+          "acc": 0.9764309764309764,
+          "n": 297
+        }
+      ],
+      "data_label": "Synthetic-data",
+      "where": "kaggle-gpu",
+      "dir": "C:\\Users\\user\\OneDrive\\Desktop\\TGBV\\Pashe_Thakbo\\results\\kaggle\\M3\\results\\M3_text_raw",
+      "partial": true,
+      "p95_ms": 48.0,
+      "p50_ms": 37.6,
+      "size_mb": 443.4,
+      "lang_gap": 0.1308
+    },
+    {
+      "id": "M4_text_bn_s2only",
+      "model": "M4",
+      "hf": "FacebookAI/xlm-roberta-base",
+      "input": "text_bn",
+      "stage1": false,
+      "seeds": [
+        42
+      ],
+      "macro_f1": 0.6177,
+      "macro_f1_ci95": [
+        0.5686,
+        0.6572
+      ],
+      "per_seed": [
+        0.6177
+      ],
+      "per_class_f1": {
+        "sextortion": 0.6491,
+        "leaked_image": 0.5714,
+        "deepfake": 0.5354,
+        "fake_profile": 0.6087,
+        "hacked": 0.6476,
+        "stalking": 0.6182,
+        "threats": 0.6535,
+        "doxxing": 0.6667,
+        "unclear": 0.6087
+      },
+      "lowest_class_f1": 0.5354,
+      "lowest_class": "deepfake",
+      "by_lang": {
+        "banglish": 0.4833,
+        "bn": 0.844,
+        "en": 0.3203
+      },
+      "by_source": {
+        "gx": 0.5543,
+        "nv": 0.5521,
+        "opus": 0.6866
+      },
+      "ece": 0.0557,
+      "threshold": {
+        "threshold": 0.83,
+        "precision": 0.9245,
+        "coverage": 0.2236
+      },
+      "best_seed": 42,
+      "reliability": [
+        {
+          "bin": [
+            0.133,
+            0.2
+          ],
+          "conf": 0.17535091936588287,
+          "acc": 0.4,
+          "n": 5
+        },
+        {
+          "bin": [
+            0.2,
+            0.267
+          ],
+          "conf": 0.2357097715139389,
+          "acc": 0.3076923076923077,
+          "n": 13
+        },
+        {
+          "bin": [
+            0.267,
+            0.333
+          ],
+          "conf": 0.3071555197238922,
+          "acc": 0.2727272727272727,
+          "n": 22
+        },
+        {
+          "bin": [
+            0.333,
+            0.4
+          ],
+          "conf": 0.3743537366390228,
+          "acc": 0.358974358974359,
+          "n": 39
+        },
+        {
+          "bin": [
+            0.4,
+            0.467
+          ],
+          "conf": 0.43682488799095154,
+          "acc": 0.25,
+          "n": 32
+        },
+        {
+          "bin": [
+            0.467,
+            0.533
+          ],
+          "conf": 0.4992039203643799,
+          "acc": 0.4,
+          "n": 45
+        },
+        {
+          "bin": [
+            0.533,
+            0.6
+          ],
+          "conf": 0.5640395879745483,
+          "acc": 0.46808510638297873,
+          "n": 47
+        },
+        {
+          "bin": [
+            0.6,
+            0.667
+          ],
+          "conf": 0.6420153379440308,
+          "acc": 0.6538461538461539,
+          "n": 52
+        },
+        {
+          "bin": [
+            0.667,
+            0.733
+          ],
+          "conf": 0.7023956179618835,
+          "acc": 0.7735849056603774,
+          "n": 53
+        },
+        {
+          "bin": [
+            0.733,
+            0.8
+          ],
+          "conf": 0.766403079032898,
+          "acc": 0.7804878048780488,
+          "n": 41
+        },
+        {
+          "bin": [
+            0.8,
+            0.867
+          ],
+          "conf": 0.8383158445358276,
+          "acc": 0.8529411764705882,
+          "n": 68
+        },
+        {
+          "bin": [
+            0.867,
+            0.933
+          ],
+          "conf": 0.8932489156723022,
+          "acc": 0.9298245614035088,
+          "n": 57
+        }
+      ],
+      "data_label": "Synthetic-data",
+      "where": "kaggle-gpu",
+      "dir": "C:\\Users\\user\\OneDrive\\Desktop\\TGBV\\Pashe_Thakbo\\results\\kaggle\\M4\\results\\M4_text_bn_s2only",
+      "partial": false,
+      "p95_ms": 1046.8,
+      "p50_ms": 374.8,
+      "size_mb": 1129.3,
+      "lang_gap": 0.3607
+    },
+    {
+      "id": "M4_text_raw",
+      "model": "M4",
+      "hf": "FacebookAI/xlm-roberta-base",
+      "input": "text_raw",
+      "stage1": true,
+      "seeds": [
+        13,
+        2026,
+        42
+      ],
+      "macro_f1": 0.8765,
+      "macro_f1_ci95": [
+        0.849,
+        0.9014
+      ],
+      "per_seed": [
+        0.8688,
+        0.8627,
+        0.898
+      ],
+      "per_class_f1": {
+        "sextortion": 0.8981,
+        "leaked_image": 0.8659,
+        "deepfake": 0.9021,
+        "fake_profile": 0.8841,
+        "hacked": 0.8929,
+        "stalking": 0.8229,
+        "threats": 0.9259,
+        "doxxing": 0.9089,
+        "unclear": 0.7878
+      },
+      "lowest_class_f1": 0.7878,
+      "lowest_class": "unclear",
+      "by_lang": {
+        "banglish": 0.8532,
+        "bn": 0.896,
+        "en": 0.8837
+      },
+      "by_source": {
+        "gx": 0.8588,
+        "nv": 0.8287,
+        "opus": 0.9163
+      },
+      "ece": 0.0538,
+      "threshold": {
+        "threshold": 0.39,
+        "precision": 0.9004,
+        "coverage": 0.9958
+      },
+      "best_seed": 42,
+      "reliability": [
+        {
+          "bin": [
+            0.267,
+            0.333
+          ],
+          "conf": 0.2930814325809479,
+          "acc": 1.0,
+          "n": 1
+        },
+        {
+          "bin": [
+            0.333,
+            0.4
+          ],
+          "conf": 0.38719531893730164,
+          "acc": 0.0,
+          "n": 1
+        },
+        {
+          "bin": [
+            0.4,
+            0.467
+          ],
+          "conf": 0.4210464656352997,
+          "acc": 0.0,
+          "n": 3
+        },
+        {
+          "bin": [
+            0.467,
+            0.533
+          ],
+          "conf": 0.4996384084224701,
+          "acc": 0.7692307692307693,
+          "n": 13
+        },
+        {
+          "bin": [
+            0.533,
+            0.6
+          ],
+          "conf": 0.5663499236106873,
+          "acc": 0.5454545454545454,
+          "n": 11
+        },
+        {
+          "bin": [
+            0.6,
+            0.667
+          ],
+          "conf": 0.6356210112571716,
+          "acc": 0.8571428571428571,
+          "n": 14
+        },
+        {
+          "bin": [
+            0.667,
+            0.733
+          ],
+          "conf": 0.6996632218360901,
+          "acc": 0.7272727272727273,
+          "n": 11
+        },
+        {
+          "bin": [
+            0.733,
+            0.8
+          ],
+          "conf": 0.7653228640556335,
+          "acc": 0.8,
+          "n": 15
+        },
+        {
+          "bin": [
+            0.8,
+            0.867
+          ],
+          "conf": 0.8341501951217651,
+          "acc": 0.6333333333333333,
+          "n": 30
+        },
+        {
+          "bin": [
+            0.867,
+            0.933
+          ],
+          "conf": 0.9060426354408264,
+          "acc": 0.9215686274509803,
+          "n": 102
+        },
+        {
+          "bin": [
+            0.933,
+            1.0
+          ],
+          "conf": 0.9543703198432922,
+          "acc": 0.967032967032967,
+          "n": 273
+        }
+      ],
+      "data_label": "Synthetic-data",
+      "where": "kaggle-gpu",
+      "dir": "C:\\Users\\user\\OneDrive\\Desktop\\TGBV\\Pashe_Thakbo\\results\\kaggle\\M4\\results\\M4_text_raw",
+      "partial": false,
+      "p95_ms": 44.0,
+      "p50_ms": 36.6,
+      "size_mb": 1129.3,
+      "lang_gap": 0.0428
     },
     {
       "id": "M5_gpt-5.5",

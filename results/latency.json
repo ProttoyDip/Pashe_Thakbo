@@ -1,21 +1,35 @@
 {
   "csebuetnlp/banglabert|text_bn": {
-    "p50_ms": 568.1,
-    "p95_ms": 1504.1,
+    "p50_ms": 358.8,
+    "p95_ms": 980.7,
     "n": 200,
     "threads": 4,
     "size_mb": 443.6
   },
   "csebuetnlp/banglishbert|text_raw": {
-    "p50_ms": 58.4,
-    "p95_ms": 70.8,
+    "p50_ms": 37.6,
+    "p95_ms": 48.0,
     "n": 200,
     "threads": 4,
     "size_mb": 443.4
   },
   "FacebookAI/xlm-roberta-base|text_raw": {
-    "p50_ms": 55.2,
-    "p95_ms": 64.4,
+    "p50_ms": 36.6,
+    "p95_ms": 44.0,
+    "n": 200,
+    "threads": 4,
+    "size_mb": 1129.3
+  },
+  "csebuetnlp/banglishbert|text_bn": {
+    "p50_ms": 347.3,
+    "p95_ms": 906.1,
+    "n": 200,
+    "threads": 4,
+    "size_mb": 443.4
+  },
+  "FacebookAI/xlm-roberta-base|text_bn": {
+    "p50_ms": 374.8,
+    "p95_ms": 1046.8,
     "n": 200,
     "threads": 4,
     "size_mb": 1129.3

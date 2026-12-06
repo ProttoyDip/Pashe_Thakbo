@@ -42,6 +42,13 @@ def pick_threshold(conf, correct, target=0.90):
     return {"threshold": 0.99, "precision": None, "coverage": round(float((conf >= 0.99).mean()), 4), "note": "target precision not reached"}
 
 
+def at_threshold(conf, correct, t):
+    """Precision and coverage of predictions with conf >= t (a threshold chosen elsewhere, e.g. on val)."""
+    conf, correct = np.asarray(conf), np.asarray(correct, float)
+    m = conf >= t
+    return {"threshold": t, "precision": round(float(correct[m].mean()), 4) if m.any() else None, "coverage": round(float(m.mean()), 4)}
+
+
 def metrics(y_true, proba, labels, lang=None, source=None):
     proba = np.asarray(proba)
     pred_idx = proba.argmax(1)

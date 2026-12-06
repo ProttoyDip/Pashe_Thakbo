@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import f1_score
 
-from .evaluate import RESULTS, cpu_latency, dir_size_mb, metrics, save_json
+from .evaluate import RESULTS, at_threshold, cpu_latency, dir_size_mb, metrics, save_json
 from .generate import LABELS
 from .preprocess import Transliterator, normalize, scrub, script
 
@@ -170,6 +170,10 @@ def fmt(v):
     return "" if v is None else (f"{v:.3f}" if isinstance(v, float) else str(v))
 
 
+def num(v, d=1):  # ms and MB: thousands separator, fixed decimals
+    return "" if v is None else f"{v:,.{d}f}"
+
+
 COLS = ["id", "model", "where", "source", "partial", "input", "stage1", "seeds", "macro_f1", "ci_lo", "ci_hi", "lowest_class_f1", "lowest_class",
         "f1_bn", "f1_banglish", "f1_en", "f1_opus", "f1_nv", "f1_gx", "f1_team", "ece", "p50_ms", "p95_ms", "size_mb", "data_label"]
 
@@ -189,17 +193,28 @@ def write_leaderboard(rows, winner, disq):
     flat = [flat_row(r) for r in sorted(rows, key=lambda r: -r["macro_f1"])]
     pd.DataFrame(flat)[COLS].to_csv(RESULTS / "leaderboard.csv", index=False)
     md = ["# Leaderboard (validation)", "",
-          "| Model | Trained on | Input | Stage 1? | Seeds | Val macro-F1 (95% CI) | Lowest class F1 | bn / banglish / en | opus / nv / gx / team | p95 ms | Size MB | Data |",
+          "| Model | Trained on | Input | Stage 1? | Seeds | Val macro-F1 (95% CI) | Lowest class F1 | bn / banglish / en | opus / nv / gx / team | p50 / p95 ms | Size MB | Data |",
           "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for f in flat:
         star = (" (partial)" if f["partial"] else "") + (" **(winner)**" if f["id"] == winner["id"] else (" (disqualified: p95)" if f["id"] in disq else ""))
         md.append(f'| {f["id"]}{star} | {f["source"]} | {f["input"]} | {"yes" if f["stage1"] else "no"} | {f["seeds"]} | '
                   f'{fmt(f["macro_f1"])} ({fmt(f["ci_lo"])}–{fmt(f["ci_hi"])}) | {fmt(f["lowest_class_f1"])} ({f["lowest_class"]}) | '
                   f'{fmt(f["f1_bn"])} / {fmt(f["f1_banglish"])} / {fmt(f["f1_en"])} | {fmt(f["f1_opus"])} / {fmt(f["f1_nv"])} / {fmt(f["f1_gx"])} / {fmt(f["f1_team"]) or "–"} | '
-                  f'{fmt(f["p95_ms"])} | {fmt(f["size_mb"])} | {f["data_label"]} |')
+                  f'{num(f["p50_ms"])} / {num(f["p95_ms"])} | {num(f["size_mb"], 0)} | {f["data_label"]} |')
     md += ["", f"Validation n = {len(pd.read_csv(PROC / 'stage2_val.csv'))}. M5 is an API LLM reference and is not eligible.",
            "Transformer rows: macro-F1 is the mean over seeds; the CI is a 1,000-resample bootstrap of that mean.",
-           "p95 latency: 200 single requests on the laptop CPU (4 threads), including PII scrub and, for text_bn, transliteration."]
+           "(partial) = imported from the auto-saved partial zip (res_M3_partial.zip); all 6 planned M3 runs are in it.",
+           "p50/p95 latency: 200 single requests (batch 1) on the laptop CPU (4 threads), including PII scrub and, for text_bn, transliteration."]
+    tests = [json.loads(p.read_text(encoding="utf-8")) for p in [RESULTS / "test_winner.json", *sorted((RESULTS / "runs").glob("M5_test_*.json"))] if p.exists()]
+    if tests:  # saved results only; the test split is never predicted here
+        md += ["", "## Test (evaluated once, winner + M5 reference)", "",
+               "| Model | Test macro-F1 (95% CI) | n | Lowest class F1 | bn / banglish / en | nv / gx |", "|---|---|---|---|---|---|"]
+        for t in tests:
+            name = t.get("winner") or f'M5_{t["llm"].split("/")[-1]} (reference)'
+            md.append(f'| {name} | {fmt(t["macro_f1"])} ({fmt(t["macro_f1_ci95"][0])}–{fmt(t["macro_f1_ci95"][1])}) | {t["n"]} | '
+                      f'{fmt(t["lowest_class_f1"])} ({t["lowest_class"]}) | '
+                      f'{" / ".join(fmt(t["by_lang"][g]["macro_f1"]) for g in ("bn", "banglish", "en"))} | '
+                      f'{" / ".join(fmt(t["by_source"][g]["macro_f1"]) for g in ("nv", "gx"))} |')
     (RESULTS / "leaderboard.md").write_text("\n".join(md), encoding="utf-8")
 
 
@@ -294,7 +309,11 @@ def test_once(rows, winner):
         sys.exit("test already evaluated once; refusing to evaluate again")
     te = pd.read_csv(PROC / "stage2_test.csv")
     f, _ = winner_predictor(winner)
-    res = metrics(list(te.label), f(list(te.text_raw)), LABELS, lang=te.lang, source=te.source)
+    proba = f(list(te.text_raw))
+    np.save(ROOT / "build" / "test_proba_winner.npy", proba)  # git-ignored; avoids ever predicting test again
+    res = metrics(list(te.label), proba, LABELS, lang=te.lang, source=te.source)
+    res["at_val_threshold"] = at_threshold(proba.max(1), proba.argmax(1) == np.array([LABELS.index(l) for l in te.label]),
+                                           winner["threshold"]["threshold"])  # the served threshold, set on val
     res.update({"winner": winner["id"], "split": "test", "data_label": "Synthetic-data"})
     save_json(res, out)
     from sklearn.metrics import confusion_matrix
@@ -316,6 +335,38 @@ def test_once(rows, winner):
     plt.savefig(RESULTS / "figures" / "confusion_winner_test.png", dpi=130)
     plt.close()
     print("TEST", winner["id"], res["macro_f1"], res["macro_f1_ci95"], "n", res["n"], res.get("by_source"))
+
+
+def test_figure():
+    """Per-class F1 and slice macro-F1 on test: winner vs the M5 LLM references. Reads saved results only (no predictions)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    res = [json.loads((RESULTS / "test_winner.json").read_text(encoding="utf-8"))]
+    res += [json.loads(p.read_text(encoding="utf-8")) for p in sorted((RESULTS / "runs").glob("M5_test_*.json"))]
+    names = [res[0]["winner"]] + [f'M5 {r["llm"].split("/")[-1]} (reference)' for r in res[1:]]
+    colors = ["#257de0", "#f47230", "#00b894"]  # categorical slots 1-3, validated (dataviz validate_palette.js)
+    slices = [("bn", "by_lang"), ("banglish", "by_lang"), ("en", "by_lang"), ("nv", "by_source"), ("gx", "by_source")]
+    fig, (a, b) = plt.subplots(1, 2, figsize=(13, 4.6), gridspec_kw={"width_ratios": [9, 5]}, sharey=True)
+    w = 0.8 / len(res)
+    for i, (r, n, c) in enumerate(zip(res, names, colors)):
+        a.bar(np.arange(len(LABELS)) + i * w, [r["per_class"][l]["f1"] for l in LABELS], w, color=c, label=n, edgecolor="white", linewidth=1)
+        b.bar(np.arange(len(slices)) + i * w, [r[k][s]["macro_f1"] for s, k in slices], w, color=c, edgecolor="white", linewidth=1)
+    a.set_xticks(np.arange(len(LABELS)) + 0.4 - w / 2, LABELS, rotation=30, ha="right")
+    b.set_xticks(np.arange(len(slices)) + 0.4 - w / 2, [f'{s}\n(n={res[0][k][s]["n"]})' for s, k in slices])
+    a.set_ylabel("F1 on test")
+    a.set_ylim(0, 1)
+    a.set_title(f'Per-class F1, test (n={res[0]["n"]}, synthetic)', loc="left", fontsize=10)
+    b.set_title("Macro-F1 by language and by generator", loc="left", fontsize=10)
+    for ax in (a, b):
+        ax.grid(axis="y", color="#e6e6e6", linewidth=0.8)
+        ax.set_axisbelow(True)
+        for s in ("top", "right"):
+            ax.spines[s].set_visible(False)
+    a.legend(fontsize=8, frameon=False, loc="lower left")
+    fig.tight_layout()
+    fig.savefig(RESULTS / "figures" / "test_per_class_and_slices.png", dpi=130)
+    plt.close(fig)
 
 
 def export(winner):
@@ -346,6 +397,8 @@ def main():
     print("WINNER", winner["id"], winner["macro_f1"], winner["macro_f1_ci95"], "p95", winner["p95_ms"])
     if "--test" in sys.argv:
         test_once(rows, winner)
+    if (RESULTS / "test_winner.json").exists():
+        test_figure()
     if "--export" in sys.argv:
         export(winner)
 
