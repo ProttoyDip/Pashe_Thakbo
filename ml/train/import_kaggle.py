@@ -22,7 +22,7 @@ import pandas as pd
 from . import select_winner as sw
 from .evaluate import cpu_latency, dir_size_mb, metrics, save_json
 from .generate import LABELS
-from .kaggle_runner import MODELS, planned_runs
+from .kaggle_runner import MODELS, config, planned_runs
 from .preprocess import Transliterator, normalize, scrub, script
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -60,6 +60,8 @@ def unpack(mid, zp):
         vd.mkdir(exist_ok=True)
         shutil.copy(rd / "metrics.json", vd / f"metrics_s{seed}.json")
         shutil.copy(rd / "val_proba.npy", vd / f"val_proba_s{seed}.npy")
+        if (rd / "train_proba.npy").exists():  # v2 teacher soft labels
+            shutil.copy(rd / "train_proba.npy", vd / f"train_proba_s{seed}.npy")
         if (rd / "val_preds.csv").exists():
             shutil.copy(rd / "val_preds.csv", vd / f"val_preds_s{seed}.csv")
         if (rd / "best").is_dir():
@@ -121,7 +123,7 @@ def main():
     if extra:
         problems.append(f"unexpected run folders: {extra}")
 
-    va = pd.read_csv(sw.PROC / "stage2_val.csv")
+    va = pd.read_csv((ROOT / "data" / "processed_v2" if config(mid)["data_sub"] else sw.PROC) / "stage2_val.csv")
     checks, best_ck = [], {}
     for ck in sorted(dest.glob("*/best_s*")):
         v, seed = ck.parent.name, int(ck.name.split("_s")[-1])

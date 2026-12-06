@@ -58,8 +58,9 @@ import numpy as np, pandas as pd
 ap = argparse.ArgumentParser()
 for x in ("--model", "--stage", "--seed", "--input", "--out_dir", "--data_dir", "--init_from"):
     ap.add_argument(x)
-a = ap.parse_args()
+a, extra = ap.parse_known_args()
 here = os.path.dirname(os.path.abspath(__file__))
+open(os.path.join(here, "args.log"), "a").write(f"stage{a.stage} {os.path.basename(a.data_dir)} {' '.join(extra)}\\n")
 log = os.path.join(here, "calls.log")
 n_calls = sum(1 for _ in open(log)) if os.path.exists(log) else 0
 open(log, "a").write(f"stage{a.stage} {a.input} s{a.seed}\\n")
@@ -74,6 +75,8 @@ shutil.copytree(os.path.join(here, "tiny"), os.path.join(a.out_dir, "best"), dir
 labels = json.load(open(os.path.join(here, "tiny", "labels.json")))
 n = len(pd.read_csv(os.path.join(a.data_dir, "stage2_val.csv")).dropna(subset=[a.input]))
 np.save(os.path.join(a.out_dir, "val_proba.npy"), np.random.RandomState(int(a.seed)).dirichlet(np.ones(len(labels)), n))
+if "--save_train_proba" in extra:
+    np.save(os.path.join(a.out_dir, "train_proba.npy"), np.full((3, len(labels)), 1 / len(labels)))
 json.dump({"best_val_macro_f1": 0.5 + int(a.seed) / 1e5}, open(os.path.join(a.out_dir, "metrics.json"), "w"))
 """
 
@@ -98,6 +101,8 @@ def fake_dataset(root):
     data.mkdir()
     (data / "stage2_val.csv").write_text("label,text_raw,text_bn,lang,source\n" +
                                          "".join(f"{l},a b,a,bn,nv\n" for l in LABELS))
+    (data / "v2").mkdir()
+    (data / "v2" / "stage2_val.csv").write_text("label,text_raw,text_bn,lang,source\n" + "".join(f"{l},a b,,bn,mm\n" for l in LABELS * 2))
 
 
 def run_cells(cells, upto):
@@ -221,3 +226,47 @@ def test_run_all_reaches_final_cell_after_errors(tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().out.rstrip().splitlines()[-1].startswith("DONE M3 ")
     summary = json.loads((tmp_path / "work" / "results" / "M3" / "summary.json").read_text())
     assert summary["errors"] == ["training cell did not finish"]
+
+
+def test_v2_large_recipe_reaches_trainer_and_saves_teacher_proba(tmp_path, monkeypatch, capsys):
+    fake_dataset(tmp_path)
+    for k, v in {"PT_WORK": tmp_path / "work", "PT_INPUT": tmp_path / "input", "PT_RUNS": tmp_path / "runs",
+                 "PT_ALLOW_CPU": "1", "PT_SKIP_DOWNLOAD": "1"}.items():
+        monkeypatch.setenv(k, str(v))
+    (tmp_path / "work").mkdir()
+    monkeypatch.setattr(kr, "BUILD", tmp_path / "build")
+    ns = run_cells(code_cells(kr.build("V2B", "someuser", seeds=[42])), 3)
+    assert ns["BUDGET_H"] == 5.0 and ns["SIZE_LIMIT"] == 1.35e9
+    s1, s2 = (tmp_path / "work" / "ml" / "train" / "args.log").read_text().splitlines()
+    assert s1.startswith("stage1 data ") and "--llrd 0.9" in s1 and "--grad_accum 2" in s1  # Stage 1: public data, B recipe
+    assert s2.startswith("stage2 v2 ") and "--label_smoothing 0.1" in s2 and "--save_train_proba" in s2  # Stage 2: v2 splits
+    run = tmp_path / "work" / "results" / "V2B" / "V2B_text_raw_s42"
+    assert (run / "train_proba.npy").exists() and len(open(run / "val_preds.csv").readlines()) == 1 + 18  # v2 val rows
+    assert "DONE V2B" in capsys.readouterr().out
+
+
+def test_student_soft_labels_point_into_v2_data(tmp_path, monkeypatch):
+    monkeypatch.setattr(kr, "BUILD", tmp_path)
+    cell = code_cells(kr.build("V2D", "someuser"))[1]
+    assert 'a.replace("__DATA__", DATA2)' in cell
+    assert kr.config("V2D")["s2_args"] == ["--soft_labels", "__DATA__/teacher_train_proba.npy"]
+
+
+def test_dataset_never_packs_sealed_test_v2(tmp_path, monkeypatch):
+    root = tmp_path / "repo"
+    (root / "ml" / "train").mkdir(parents=True)
+    (root / "ml" / "__init__.py").write_text("")
+    (root / "ml" / "train" / "x.py").write_text("")
+    (root / "data" / "processed").mkdir(parents=True)
+    (root / "data" / "processed_v2").mkdir(parents=True)
+    for f in ("stage2_train.csv", "stage2_test.csv", "stage2_test_v2.csv"):
+        (root / "data" / "processed" / f).write_text("x")
+    (root / "data" / "processed_v2" / "stage2_train.csv").write_text("x")
+    monkeypatch.setattr(kr, "ROOT", root)
+    monkeypatch.setattr(kr, "BUILD", tmp_path / "build")
+    monkeypatch.setattr(kr, "username", lambda: "u")
+    monkeypatch.setattr(kr, "k", lambda *a, **kw: "")
+    monkeypatch.setattr(kr.subprocess, "run", lambda *a, **kw: type("R", (), {"returncode": 1})())
+    kr.dataset()
+    out = tmp_path / "build" / "kaggle_data"
+    assert {p.relative_to(out).as_posix() for p in out.rglob("*.csv")} == {"data/stage2_train.csv", "data/stage2_test.csv", "data/v2/stage2_train.csv"}

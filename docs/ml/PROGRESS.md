@@ -17,3 +17,30 @@
 | Sun 6 Dec 2026 05:16 | 11. M4 imported, Run All fix | M4 complete (4/4, 36.1 min on T4): text_raw val 0.8765 [0.849, 0.901], text_bn s2only 0.618; checks match. Training cell now never stops Run All; 27 tests pass. Next: idle-CPU latency for every candidate |
 | Sun 6 Dec 2026 10:21 | 12. Selection, test, export | Clean idle latency (all text_raw pass, all text_bn fail). Winner M4_text_raw val 0.8765, test 0.826 [0.781, 0.871] n=254; M5 Nemotron test 0.969; gpt-5.5 test skipped (HTTP 429). Exported float32 to ml/model; Docker /health + 3 /classify OK; container p95 83.3 ms (2 threads). 29 tests pass. Next: MODEL_CARD, REPORT |
 | Sun 6 Dec 2026 10:25 | 13. Docs | MODEL_CARD.md rewritten, docs/ml/REPORT.md written (measured numbers only), leaderboard.md final with the test section. Next: review |
+| Sun 6 Dec 2026 10:40 | v2-0. Pre-registration | PREREG_v2.md committed (518a3cd): targets T1–T7, data protocol, selection rule |
+| Sun 6 Dec 2026 14:30 | v2-1. Data generation | Writers fixed: test_v2 = Mistral Large 4; train = Opus (150 new rows) + MiniMax (2,090 raw) + Inkling-2-small (GLM cut: 8 failed jobs, 0 rows). Judges Nemotron + MiniMax (PREREG §8 A1–A4). test_v2 building, not sealed yet. Trainer (LLRD, label smoothing, grad accumulation, distillation), V2A/V2B/V2D notebooks, int8/ensemble/temperature serving written and tested. No training row used yet |
+
+## v2 GPU-hour estimate (Kaggle Tesla T4, one GPU per session)
+
+**An estimate, not a measurement.** It scales the v1 T4 timings:
+- XLM-R base Stage 1 (91,665 rows, 2 epochs, batch 32): 23.9 min.
+- Stage 2: 1.4 min per seed on 1,249 rows.
+- Whole M4 session: 36.1 min.
+
+Assumptions:
+- train_v2 is about 4,000 rows, so Stage 2 takes about 3.2× longer than v1.
+- XLM-R large costs about 3.5× base per token.
+- B's batch 8 runs about 1.3× slower than batch 32 on the same data.
+- Each session adds about 10–15 min for model download, fp16 saving and zipping.
+
+| Notebook | Runs | Stage 1 | Stage 2 (3 seeds) | Overhead | Estimate | Range |
+|---|---|---|---|---|---|---|
+| V2A: XLM-R base, v1 recipe | Stage 1 + 3 seeds | ~24 min | ~3 × 4.5 min | ~10 min | **~0.8 h** | 0.6–1.0 h |
+| V2B: XLM-R large, B recipe | Stage 1 + 3 seeds | ~110 min | ~3 × 20 min | ~15 min | **~3.1 h** | 2.5–4.0 h |
+| V2D: base student (KD from the B or C teacher) | Stage 1 + 3 seeds | ~24 min | ~3 × 5 min | ~10 min | **~0.8 h** | 0.6–1.0 h |
+| **Total** | | | | | **~4.7 h** | 3.7–6.0 h |
+
+- Quota: about 25 h of the 30 h/week were left when v2 started.
+- V2B has a 5 h budget: no new run starts after 5 h, and each finished run is zipped immediately.
+- V2D runs last, because it needs the teacher's train probabilities in the dataset.
+- Measured GPU minutes are recorded here after each import.

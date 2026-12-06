@@ -24,19 +24,30 @@ MODELS = {
     "M2": ("csebuetnlp/banglabert", ["text_bn"], True),
     "M3": ("csebuetnlp/banglishbert", ["text_bn", "text_raw"], False),
     "M4": ("FacebookAI/xlm-roberta-base", ["text_raw", "text_bn"], False),
+    # v2 candidates (docs/ml/PREREG_v2.md §3): Stage 1 + Stage 2 on data/v2, text_raw only
+    "V2A": ("FacebookAI/xlm-roberta-base", ["text_raw"], False),
+    "V2B": ("FacebookAI/xlm-roberta-large", ["text_raw"], False),
+    "V2D": ("FacebookAI/xlm-roberta-base", ["text_raw"], False),
 }
 SEEDS = [13, 42, 2026]
 # Trimmed plans (DECISIONS 33): text_bn cannot win (translit CER 0.759, every text_bn variant p95 > 400 ms),
 # so each model keeps one text_bn run as evidence. M2 (Bangla-script only) keeps its Stage-1 ablation pair.
+B_ARGS = ["--batch", "8", "--grad_accum", "2", "--lr", "1e-5", "--llrd", "0.9", "--warmup", "0.1", "--label_smoothing", "0.1"]
 PLAN = {"M2": {"seeds_by_input": {"text_bn": [42]}},
-        "M4": {"seeds_by_input": {"text_bn": [42]}, "s2only_inputs": ["text_bn"]}}
+        "M4": {"seeds_by_input": {"text_bn": [42]}, "s2only_inputs": ["text_bn"]},
+        "V2A": {"data_sub": "v2", "s2_args": ["--save_train_proba"]},
+        "V2B": {"data_sub": "v2", "s1_args": B_ARGS, "s2_args": B_ARGS + ["--save_train_proba"], "budget_h": 5.0, "size_limit": 1.35e9},
+        # __DATA__ is replaced in the notebook by the v2 data folder; the teacher file is added to the dataset after A/B/C exist
+        "V2D": {"data_sub": "v2", "s2_args": ["--soft_labels", "__DATA__/teacher_train_proba.npy"]}}
 
 
 def config(mid, seeds=None):
     hf, inputs, ablation = MODELS[mid]
     p = PLAN.get(mid, {})
     return {"id": mid, "hf": hf, "inputs": inputs, "ablation": ablation, "seeds": seeds or SEEDS,
-            "seeds_by_input": p.get("seeds_by_input", {}), "s2only_inputs": p.get("s2only_inputs", [])}
+            "seeds_by_input": p.get("seeds_by_input", {}), "s2only_inputs": p.get("s2only_inputs", []),
+            "data_sub": p.get("data_sub", ""), "s1_args": p.get("s1_args", []), "s2_args": p.get("s2_args", []),
+            "budget_h": p.get("budget_h", 2.5), "size_limit": p.get("size_limit", 0.95e9)}
 
 
 def planned_runs(mid, seeds=None):
@@ -74,7 +85,13 @@ def dataset():
         shutil.copy(f, d / "ml" / "train" / f.name)
     (d / "data").mkdir()
     for f in (ROOT / "data" / "processed").glob("stage*.csv"):
-        shutil.copy(f, d / "data" / f.name)
+        if "test_v2" not in f.name:  # test_v2 is sealed (PREREG_v2 §2): it never leaves this machine before the final test
+            shutil.copy(f, d / "data" / f.name)
+    v2 = ROOT / "data" / "processed_v2"
+    if v2.exists():
+        (d / "data" / "v2").mkdir()
+        for f in [*v2.glob("stage2_*.csv"), *v2.glob("teacher_train_proba.npy")]:
+            shutil.copy(f, d / "data" / "v2" / f.name)
     user = username()
     (d / "dataset-metadata.json").write_text(json.dumps(
         {"title": "pashe-thakbo-processed", "id": f"{user}/{DS_SLUG}", "licenses": [{"name": "other"}]}))
@@ -112,12 +129,13 @@ assert hits, "dataset pashe-thakbo-processed is not attached (Add Input)"
 SRC = os.path.dirname(os.path.dirname(os.path.dirname(hits[0])))
 shutil.copytree(os.path.join(SRC, "ml"), os.path.join(WORK, "ml"), dirs_exist_ok=True)
 DATA = os.path.join(SRC, "data")
+DATA2 = os.path.join(DATA, CFG["data_sub"]) if CFG.get("data_sub") else DATA  # Stage-2 data (v2 splits), Stage 1 stays in DATA
 RES = os.path.join(WORK, "results", MID)  # everything in here is zipped
 S1 = os.path.join(WORK, "stage1")  # Stage-1 checkpoints, kept (not zipped) so a resumed session skips Stage 1
 os.makedirs(RES, exist_ok=True)
 T0 = time.time()
-BUDGET_H = 2.5  # no new run starts after 2.5 h, so a session stays under 3 h
-SIZE_LIMIT = 0.95e9  # keep each zip under 1 GB
+BUDGET_H = CFG.get("budget_h", 2.5)  # no new run starts after this, so a session ends in time
+SIZE_LIMIT = CFG.get("size_limit", 0.95e9)  # zip size cap (one XLM-R large fp16 checkpoint is ~1.1 GB)
 STALL_S = float(os.environ.get("PT_STALL_S", "900"))  # watchdog: kill a run silent for 15 min
 
 HF_TOKEN = None
@@ -202,10 +220,10 @@ TRAIN = r'''from transformers import AutoModelForSequenceClassification, AutoTok
 stalled = []
 
 
-def run(args, label):
+def run(args, label, data=DATA):
     """Run one training subprocess under a watchdog: no output for STALL_S seconds -> kill, log STALLED."""
     t = time.time()
-    p = subprocess.Popen([sys.executable, "-u", "-m", "ml.train.train_transformer", *args, "--data_dir", DATA],
+    p = subprocess.Popen([sys.executable, "-u", "-m", "ml.train.train_transformer", *args, "--data_dir", data],
                          cwd=WORK, env=CHILD_ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          text=True, encoding="utf-8", errors="replace", bufsize=1)
     q = queue.Queue()
@@ -270,13 +288,15 @@ def save_run(vtag, seed, inp, od, init):
     m.update({"variant": vtag, "seed": seed, "input": inp, "stage1": bool(init), "hf": CFG["hf"]})
     labels = json.load(open(os.path.join(od, "best", "labels.json")))
     proba = np.load(os.path.join(od, "val_proba.npy"))
-    va = pd.read_csv(os.path.join(DATA, "stage2_val.csv")).dropna(subset=[inp])
+    va = pd.read_csv(os.path.join(DATA2, "stage2_val.csv")).dropna(subset=[inp])
     preds = pd.DataFrame(proba, columns=[f"p_{l}" for l in labels])
     preds.insert(0, "pred", [labels[i] for i in proba.argmax(1)])
     preds.insert(0, "label", va.label.values)
     preds.insert(0, "row", va.index.values)
     preds.to_csv(os.path.join(tmp, "val_preds.csv"), index=False)
     np.save(os.path.join(tmp, "val_proba.npy"), proba)
+    if os.path.exists(os.path.join(od, "train_proba.npy")):  # teacher soft labels for distillation (candidate D)
+        shutil.copy(os.path.join(od, "train_proba.npy"), os.path.join(tmp, "train_proba.npy"))
     ck = os.path.join(tmp, "best")  # only what is needed to reload and evaluate: fp16 weights, config, tokenizer, labels
     AutoModelForSequenceClassification.from_pretrained(os.path.join(od, "best")).half().save_pretrained(ck, safe_serialization=True)
     AutoTokenizer.from_pretrained(os.path.join(od, "best")).save_pretrained(ck)
@@ -313,7 +333,8 @@ for inp in CFG["inputs"]:
         try:
             ok1 = os.path.exists(os.path.join(s1, "best", "config.json"))
             if need_s1 and not ok1:
-                ok1 = run(["--model", CFG["hf"], "--stage", "1", "--seed", "42", "--input", inp, "--out_dir", s1], f"{tag}_stage1 s42")
+                ok1 = run(["--model", CFG["hf"], "--stage", "1", "--seed", "42", "--input", inp, "--out_dir", s1, *CFG.get("s1_args", [])],
+                          f"{tag}_stage1 s42")
             if ok1:
                 shutil.copy(os.path.join(s1, "metrics.json"), os.path.join(RES, f"{tag}_stage1_metrics.json"))
         except Exception as e:
@@ -334,11 +355,12 @@ for inp in CFG["inputs"]:
                 skipped.append(name)
                 continue
             od = os.path.join(RUNS, name)
-            args = ["--model", CFG["hf"], "--stage", "2", "--seed", str(seed), "--input", inp, "--out_dir", od]
+            args = ["--model", CFG["hf"], "--stage", "2", "--seed", str(seed), "--input", inp, "--out_dir", od,
+                    *[a.replace("__DATA__", DATA2) for a in CFG.get("s2_args", [])]]
             if init:
                 args += ["--init_from", init]
             try:
-                if run(args, f"{vtag} s{seed}"):
+                if run(args, f"{vtag} s{seed}", DATA2):
                     save_run(vtag, seed, inp, od, init)
                 else:
                     skipped.append(name)
@@ -365,7 +387,7 @@ print(f"DONE {MID} {mb:.0f}")
 '''
 
 CELLS = (SETUP, TRAIN, FINAL)
-EST_MIN = {"M2": 20, "M3": 40, "M4": 35}  # estimates on one T4 (M3 Stage 1 measured ~15 min/input), not measurements
+EST_MIN = {"M2": 20, "M3": 40, "M4": 35, "V2A": 60, "V2B": 200, "V2D": 60}  # estimates on one T4 (M3 Stage 1 measured ~15 min/input), not measurements
 
 
 def url(mid, user="prottoysahadip08"):

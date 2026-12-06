@@ -1,7 +1,9 @@
 """Pashe Thakbo ML service. GET /health, POST /classify {text} -> {label, confidence, action, scores}.
 
 Loads the exported winner from ml/model/: either a Hugging Face checkpoint (config.json + model.safetensors)
-or a scikit-learn pipeline (model.pkl). serving.json says which input it expects (text_raw or text_bn).
+or a scikit-learn pipeline (model.pkl). serving.json says which input it expects (text_raw or text_bn) and, optionally,
+"members" (sub-folders whose probabilities are averaged: a soft-vote ensemble), "quantize": "int8" (dynamic int8
+Linear layers, applied at load) and "temperature" (logits are divided by it before softmax; fitted on validation).
 Request bodies are never logged.
 """
 import json
@@ -31,7 +33,7 @@ THRESHOLD = _read("threshold.json", {"threshold": 0.60})["threshold"]
 SERVING = _read("serving.json", {"input": "text_bn"})
 TORCH_THREADS = int(os.environ.get("TORCH_THREADS", "2"))
 
-_state = {"model": None, "tok": None, "sk": None}
+_state = {"models": [], "sk": None}
 _translit = Transliterator(cache_path=Path(os.environ.get("TRANSLIT_CACHE", "/tmp/translit_cache.jsonl")))
 
 
@@ -42,8 +44,12 @@ def load():
         import torch
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
         torch.set_num_threads(TORCH_THREADS)
-        _state["tok"] = AutoTokenizer.from_pretrained(MODEL_DIR)
-        _state["model"] = AutoModelForSequenceClassification.from_pretrained(MODEL_DIR).eval()
+        for sub in SERVING.get("members") or ["."]:
+            d = MODEL_DIR / sub
+            m = AutoModelForSequenceClassification.from_pretrained(d, dtype=torch.float32).eval()
+            if SERVING.get("quantize") == "int8":
+                m = torch.quantization.quantize_dynamic(m, {torch.nn.Linear}, dtype=torch.qint8)
+            _state["models"].append((AutoTokenizer.from_pretrained(d), m))
     if SERVING.get("input") == "text_bn":
         _translit([scrub("ami bhalo achi")])  # warm the transliterator so the first request is not slow
 
@@ -60,14 +66,18 @@ def scores_for(x: str):
         sk = _state["sk"]
         return {c: float(v) for c, v in zip(sk.classes_, sk.predict_proba([x])[0])}
     import torch
-    enc = _state["tok"](x, truncation=True, max_length=int(SERVING.get("max_len", 128)), return_tensors="pt")
+    t = float(SERVING.get("temperature", 1.0))
+    ps = []
     with torch.no_grad():
-        p = torch.softmax(_state["model"](**enc).logits, -1)[0].tolist()
+        for tok, m in _state["models"]:
+            enc = tok(x, truncation=True, max_length=int(SERVING.get("max_len", 128)), return_tensors="pt")
+            ps.append(torch.softmax(m(**enc).logits / t, -1)[0])
+    p = torch.stack(ps).mean(0).tolist()
     return {LABELS[i]: float(v) for i, v in enumerate(p)}
 
 
 def loaded():
-    return _state["sk"] is not None or _state["model"] is not None
+    return _state["sk"] is not None or bool(_state["models"])
 
 
 @asynccontextmanager

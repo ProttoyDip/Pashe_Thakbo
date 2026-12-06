@@ -28,7 +28,9 @@ DEFINITIONS = {
     "stalking": "repeated unwanted following, monitoring, contact or location tracking, online or offline",
     "threats": "threats of physical violence: kill, beat, acid, kidnap, sexual violence (no image-leak demand)",
     "doxxing": "the person's private details (home address, phone number, workplace, school, ID card) were published to expose them",
-    "unclear": "vague distress, a general question, everyday conflict that is not online abuse, or a message mixing several abuse types with no clear main one",
+    "unclear": ("vague distress with no identifiable abuse type (e.g. 'something bad is happening, please help'); a general question "
+                "(how to report, is this legal, account settings); everyday conflict or worry that is not online abuse (an argument, a "
+                "worried parent, a breakup, an ex who calls once); or a mixed case where no single abuse type is clearly the main one"),
 }
 
 

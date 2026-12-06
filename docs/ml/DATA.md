@@ -127,3 +127,14 @@ All Stage 2 text is fictional, with no real names, numbers or places and nothing
 - Stage 2 has no real victim reports. Every Stage 2 number is **Synthetic-data**: it measures how well a model separates generated scenarios, not how it handles real messages.
 - English is a minority in Stage 2 (about 17% of rows).
 - The val and test sets are small (474 and 254 rows), so per-class F1 on test rests on 26–30 rows per class. Read the bootstrap CIs.
+
+## `unclear` definition (v2, used for all v2 data)
+
+`unclear` covers four kinds of message:
+
+1. **Vague distress with no identifiable abuse type** ("something bad is happening, please help").
+2. **A general question:** how to report, whether something is legal, account settings.
+3. **Everyday conflict or worry that is not online abuse:** an argument, a worried parent, a breakup, an ex who calls once.
+4. **A mixed case** where no single abuse type is clearly the main one.
+
+Hard negatives belong here: messages that sound like stalking or threats but describe normal worry or a normal argument. The same text is in `ml/train/generate.py` (`DEFINITIONS["unclear"]`). See [PREREG_v2.md](PREREG_v2.md).

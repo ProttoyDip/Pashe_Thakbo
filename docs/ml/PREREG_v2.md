@@ -92,4 +92,28 @@ Export the winner (int8 if that is what was selected), update `ml/app.py` and `t
 
 ## 8. Amendments (append-only, facts only)
 
-*(none yet)*
+Recorded 6 Dec 2026, before test_v2 was sealed and before any training row was audited or used. Targets, the selection rule and the test protocol are unchanged.
+
+- **A1. Third training writer: GLM-5.3 replaced by Inkling-2-small.**
+  - GLM-5.3 Flash was cut under the cut rule (8 failed jobs or 20 minutes with no rows, whichever comes first): 8 failed jobs and 0 rows between 14:10 and 14:17. Its earlier probes also timed out.
+  - The replacement must be a family with no other role in v2 (not a writer of test_v2, val or test_v1, not a judge, not the M5 baseline), so Nemotron is excluded.
+  - Qwen, Llama, DeepSeek and Gemma were checked first:
+    - The NVIDIA catalog lists no general Qwen, Llama or DeepSeek chat models.
+    - Both Gemma 3 models (4B, 12B) are listed but return 404.
+    - The Experiential Labs gateway returns 429 for every DeepSeek and Llama model.
+  - Other unused families:
+    - Kimi K3.1 returns 503.
+    - Step-5 returned no parseable array (2 of 2).
+    - **Inkling-2-small** (`thinkingmachines/inkling-2-small`, NVIDIA API) returned 8/8 and 15/15 rows, all in the requested script. It is the third training writer.
+  - Training writers are now Claude Opus, MiniMax M3.1 and Inkling-2-small.
+- **A2. Judge independence.**
+  - Every training row is audited by Nemotron Ultra and MiniMax M3.1, and kept only if both return the intended label.
+  - Nemotron wrote none of the training data. Its v1 rows are only in val and test_v1. So every training row has at least one judge from a family that wrote none of it. Rows written by MiniMax are judged by MiniMax and by Nemotron.
+  - Agreement rates and drop counts are reported per writer.
+  - Mistral (the test_v2 writer) never labels or judges anything. Every test_v2 row needs 2 non-Mistral annotators (Nemotron, MiniMax) to agree with its intended label.
+  - The code asserts these roles.
+- **A3. Consequence for the M5 reference.** test_v2 keeps only rows that Nemotron labels as intended, and M5 is Nemotron few-shot. Its test_v2 score is therefore biased upward and is reported as a reference only.
+- **A4. Generation mechanics** (no effect on targets, rule or test definition):
+  - Calls are streamed, with reasoning turned off where the model accepts it.
+  - test_v2 uses 10-row jobs and training 15-row jobs. A cut-off reply keeps its complete strings.
+  - See DECISIONS 47–48.
