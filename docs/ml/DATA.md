@@ -58,8 +58,6 @@ Text is PII-scrubbed (phone numbers including Bangla digits, emails, URLs, @hand
 | threat     |       2927 |  8593 |   11520 |
 | total      |      39989 | 56501 |   96490 |
 
-### train
-| label        |   opus/banglish |   opus/bn |   opus/en |   total |
 
 Banglish `sexual` is nearly absent (33 rows). Stage 1 teaches almost nothing about Banglish sexual content, which is the main gap in public data for this project.
 
@@ -81,6 +79,9 @@ All Stage 2 text is fictional, with no real names, numbers or places and nothing
 
 ### Stage 2 counts per split (label × generator/language)
 
+### train
+| label        |   opus/banglish |   opus/bn |   opus/en |   total |
+|:-------------|----------------:|----------:|----------:|--------:|
 | deepfake     |              55 |        58 |        24 |     137 |
 | doxxing      |              54 |        54 |        24 |     132 |
 | fake_profile |              55 |        59 |        24 |     138 |
