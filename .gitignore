@@ -13,3 +13,4 @@ __pycache__/
 .pytest_cache/
 *.pyc
 results/cpu/
+results/v2/int8/

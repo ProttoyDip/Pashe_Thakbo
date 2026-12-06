@@ -61,3 +61,21 @@ def test_transformer_runs_only_scores_the_requested_models(fake):
     rows = sw.transformer_runs(va, only=("V2A",))  # without the filter the 474-row M4 proba would raise
     assert {r["model"] for r in rows} == {"V2A"}
     assert rows[0]["hf"] == "FacebookAI/xlm-roberta-base" and rows[0]["seeds"] == [13, 2026, 42]
+
+
+def test_near_pairs_counts_only_close_copies():
+    from ml.train.v2_report import near_pairs
+    a = ["amar account hack hoye geche please help", "keu amar chobi edit kore post korche"]
+    b = ["amar account hack hoye geche please help!!", "a completely different message about the weather"]
+    assert near_pairs(a, b) == (1, 1)
+    assert near_pairs(b, b, same=True) == (0, 0)  # no self-pairs
+
+
+def test_temperature_fit_cools_overconfident_probs():
+    from ml.train.v2_report import fit_t, logit_mean
+    rng = np.random.default_rng(1)
+    y = LABELS * 30
+    p = onehot_noisy(y, 0.7, rng)  # 0.84 confidence on every row, right on only ~70%
+    t, pc = fit_t(p, y)
+    assert t > 1 and pc.max(1).mean() < p.max(1).mean()
+    assert np.allclose(pc.sum(1), 1) and np.allclose(logit_mean([p, p]), p, atol=1e-6)

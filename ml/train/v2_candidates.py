@@ -3,7 +3,9 @@
 python -m ml.train.v2_candidates int8 V2A          # int8 val macro-F1 per seed and mean -> results/v2/int8_V2A.json
 python -m ml.train.v2_candidates ensemble          # C = soft vote of the best 2-3 runs among A and B; teacher B or C
                                                    # -> data/processed_v2/teacher_train_proba.npy, results/v2/ensemble_C.json
+python -m ml.train.v2_candidates ensemble --no-teacher   # C only (no teacher file: that is V2D prep)
 python -m ml.train.v2_candidates latency V2A [--int8] [--host]   # p95, §4 method -> results/v2/latency.json
+                                                   # entries: V2A, V2B, V2D (best val seed), C, V2B-ens3 (all 3 seeds)
 
 Latency (§4): inside the `ml` Docker image with TORCH_THREADS=2, 200 single requests over val_v2 texts after 5
 warm-ups, through ml.app (PII scrub + model; an ensemble runs its members in sequence). The current ml/app.py and
@@ -11,6 +13,7 @@ preprocess.py are mounted over the image's copies. It refuses to run while anoth
 runs. --host measures the same code in .venv instead, labelled "host" (not the §4 method).
 """
 import argparse
+import io
 import json
 import os
 import shutil
@@ -76,6 +79,10 @@ def int8(mid):
             continue
         model, tok = load(ck)
         q = torch.quantization.quantize_dynamic(model, {torch.nn.Linear}, dtype=torch.qint8)
+        buf = io.BytesIO()
+        torch.save(q.state_dict(), buf)  # int8 weights + the tokenizer files the checkpoint carries
+        tok_mb = sum(f.stat().st_size for f in ck.iterdir() if f.is_file() and f.suffix not in (".safetensors", ".bin")) / 1e6
+        size_mb = round(len(buf.getvalue()) / 1e6 + tok_mb, 1)
         p = predict(q, tok, list(va.text_raw.astype(str)))
         (OUT / "int8").mkdir(parents=True, exist_ok=True)
         np.save(OUT / "int8" / f"{rid}_val_proba.npy", p)
@@ -83,7 +90,7 @@ def int8(mid):
         fp32 = macro(va, np.load(vd / f"val_proba_s{seed}.npy"))["macro_f1"]
         per[rid] = {"macro_f1": m["macro_f1"], "fp32_macro_f1": fp32, "unclear_f1": m["per_class"]["unclear"]["f1"],
                     "lowest_class": m["lowest_class"], "lowest_class_f1": m["lowest_class_f1"],
-                    "by_lang": {g: v["macro_f1"] for g, v in m["by_lang"].items()}, "ece": m["ece"]}
+                    "by_lang": {g: v["macro_f1"] for g, v in m["by_lang"].items()}, "ece": m["ece"], "size_mb": size_mb}
         print(f"{rid} int8 val macro-F1 {m['macro_f1']} (fp32 {fp32})")
     if not per:
         raise SystemExit(f"{mid}: no checkpoint to quantize")
@@ -95,7 +102,7 @@ def int8(mid):
     return res
 
 
-def ensemble():
+def ensemble(teacher=True):
     va = val()
     allr = []
     for mid in TEACHERS:
@@ -117,6 +124,9 @@ def ensemble():
     i8 = [OUT / "int8" / f"{r}_val_proba.npy" for r in C["members"]]
     if all(f.exists() for f in i8):
         C["int8_macro_f1"] = macro(va, np.mean([np.load(f) for f in i8], 0))["macro_f1"]
+    if not teacher:  # C only; the teacher file is V2D work (needs the user's go)
+        save_json(C, OUT / "ensemble_C.json")
+        return C
 
     # teacher for D (§3): B or C, whichever has the higher val macro-F1 (B = mean over its seeds, the §4 score)
     b = [(f, r, s, vd) for f, r, s, vd in allr if r.startswith("V2B_")]
@@ -145,6 +155,8 @@ def stage(entry, int8_):
     if entry == "C":
         members = json.loads((OUT / "ensemble_C.json").read_text())["members"]
         cks = [sw.KAG / r.split("_s")[0] / "results" / f"{r.split('_s')[0]}_text_raw" / f"best_s{r.split('_s')[1]}" for r in members]
+    elif entry.endswith("-ens3"):  # all seeds of one model, run in sequence (§4 ensemble latency)
+        cks = [vd / f"best_s{seed}" for _, seed, vd in runs(entry[:-5])]
     else:
         rs = [r for r in runs(entry) if (r[2] / f"best_s{r[1]}").is_dir()]  # latency is the same for any seed
         if not rs:
@@ -208,12 +220,13 @@ def main():
     ap.add_argument("entry", nargs="?", help="V2A, V2B, V2D or C (latency)")
     ap.add_argument("--int8", action="store_true")
     ap.add_argument("--host", action="store_true")
+    ap.add_argument("--no-teacher", action="store_true", help="ensemble: build C only, no teacher file (V2D prep)")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     if a.cmd == "int8":
         int8(a.entry)
     elif a.cmd == "ensemble":
-        ensemble()
+        ensemble(teacher=not a.no_teacher)
     else:
         latency(a.entry, a.int8, a.host)
 

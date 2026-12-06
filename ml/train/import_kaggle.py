@@ -137,7 +137,9 @@ def main():
         if labels != LABELS:
             problems.append(f"{v}/{ck.name} label order differs")
         vv = va.dropna(subset=[inp])  # the rows the trainer evaluated
-        m = metrics(list(vv.label), predict(model, tok, list(vv[inp].astype(str))), LABELS, lang=vv.lang, source=vv.source)
+        p = predict(model, tok, list(vv[inp].astype(str)))
+        np.save(dest / v / f"val_proba_local_s{seed}.npy", p)  # v2_report scores these, not Kaggle's copy
+        m = metrics(list(vv.label), p, LABELS, lang=vv.lang, source=vv.source)
         mf = dest / v / f"metrics_s{seed}.json"
         kag = json.loads(mf.read_text())["best_val_macro_f1"] if mf.exists() else None
         diff = None if kag is None else round(m["macro_f1"] - kag, 4)
