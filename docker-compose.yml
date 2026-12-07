@@ -3,8 +3,11 @@ services:
     build:
       context: .
       dockerfile: ml/Dockerfile
-    ports:
-      - "8000:8000"
+    # internal only: no host port, so only the gateway (same compose network) can reach the classifier.
+    # For local ml benchmarks, publish it on loopback just for that run:
+    #   docker compose run --rm -p 127.0.0.1:8000:8000 ml
+    expose:
+      - "8000"
     environment:
       TORCH_THREADS: "2"
       HF_HUB_OFFLINE: "1"
@@ -36,6 +39,13 @@ services:
       XPL_API_KEY: ${XPL_API_KEY:-}
       XPL_MODEL: ${XPL_MODEL:-}
       COUNTS: ${COUNTS:-0}
+      # requests per minute (per IP; chat also per session). Danger replies are never limited.
+      RL_CHAT: ${RL_CHAT:-20}
+      RL_CLASSIFY: ${RL_CLASSIFY:-30}
+      RL_COMPLAINT: ${RL_COMPLAINT:-5}
+      RL_SESSION: ${RL_SESSION:-10}
+      # 1 behind a proxy you control (HF Space, Cloudflare tunnel): client IP from CF-Connecting-IP / X-Forwarded-For
+      TRUST_PROXY: ${TRUST_PROXY:-0}
     depends_on:
       - ml
     restart: unless-stopped
