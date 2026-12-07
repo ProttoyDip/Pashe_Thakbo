@@ -1,4 +1,4 @@
-# Security Policy
+# 🔐 Security Policy
 
 Pashe Thakbo is built for people facing online abuse. A security flaw here can put a survivor in danger, so we treat every report seriously.
 

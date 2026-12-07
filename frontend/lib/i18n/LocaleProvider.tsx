@@ -1,0 +1,57 @@
+"use client";
+
+import { NextIntlClientProvider } from "next-intl";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { defaultLocale, locales, messages, type Locale } from "./config";
+
+const STORAGE_KEY = "pt-locale";
+
+type LocaleContextValue = { locale: Locale; setLocale: (next: Locale) => void };
+const LocaleContext = createContext<LocaleContextValue | null>(null);
+
+/**
+ * Bangla is rendered on the server by default. A saved English preference is applied
+ * after hydration. Only this preference is stored on the device (see docs/PRIVACY.md).
+ */
+export function LocaleProvider({ children }: { children: ReactNode }) {
+  const [locale, setLocaleState] = useState<Locale>(defaultLocale);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved && (locales as readonly string[]).includes(saved) && saved !== defaultLocale) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- reading a browser-only preference after hydration
+        setLocaleState(saved as Locale);
+      }
+    } catch {
+      /* storage blocked: stay on the default */
+    }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+
+  const setLocale = useCallback((next: Locale) => {
+    setLocaleState(next);
+    try {
+      localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  return (
+    <LocaleContext.Provider value={{ locale, setLocale }}>
+      <NextIntlClientProvider locale={locale} messages={messages[locale]} timeZone="Asia/Dhaka">
+        {children}
+      </NextIntlClientProvider>
+    </LocaleContext.Provider>
+  );
+}
+
+export function useLocaleSwitch() {
+  const ctx = useContext(LocaleContext);
+  if (!ctx) throw new Error("useLocaleSwitch must be used inside <LocaleProvider>");
+  return ctx;
+}
