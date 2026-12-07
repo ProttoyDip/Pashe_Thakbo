@@ -73,7 +73,7 @@ sequenceDiagram
     A->>M: POST /classify {text}
     M->>M: Scrub phones, emails, URLs and handles
     M-->>A: {label, confidence, action}
-    alt label unclear or confidence < 0.39
+    alt label unclear (v2 threshold is 0.0)
         A-->>W: "Is it one of these?" (show the 8 sign cards)
     else confident
         A-->>W: "It sounds like sextortion. Is that right?"
@@ -115,8 +115,8 @@ The LLM chooses which tools to use and writes in plain Bangla. **Facts come only
 | Step | Detail |
 |---|---|
 | PII scrub | Regexes remove Bangladeshi phone numbers and emails before any processing or logging |
-| Classifier | `FacebookAI/xlm-roberta-base`, Stage-1 abuse pre-training + 9-label fine-tune (8 types + `unclear`), softmax; chosen by a pre-registered rule ([MODEL_CARD](docs/MODEL_CARD.md)) |
-| Decision | label `unclear` or confidence < 0.39 (val threshold for precision ≥ 0.90, `ml/model/threshold.json`) → `ask_or_show_cards`; otherwise → `confirm_with_user` |
+| Classifier | v2 `V2B_text_raw_s42`: `FacebookAI/xlm-roberta-large`, Stage-1 abuse pre-training + 9-label fine-tune (8 types + `unclear`), softmax with temperature T = 0.7329; chosen by the pre-registered rule, test_v2 macro-F1 0.985 ([MODEL_CARD](docs/MODEL_CARD.md)). Fallback: v1 XLM-R base in the image |
+| Decision | label `unclear` or confidence < 0.0 (the §4.5 val threshold for precision ≥ 0.90 came out 0.0, so only `unclear` → cards; `threshold.json` in the export) → `ask_or_show_cards`; otherwise → `confirm_with_user` |
 | API | `GET /health`; `POST /classify` → `{label, confidence, action, model, scores}` |
 | Runtime | `python:3.14-slim`, CPU-only torch, 2 threads; measured p95 83.3 ms in the container (limit 400 ms) |
 

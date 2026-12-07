@@ -21,6 +21,8 @@
 | Developers | Team Last_Call (AUST & AIUB), 2026 |
 | Code license | MIT. The base model and datasets keep their own licenses (see [DATA.md](ml/DATA.md)). |
 
+\*\*Model\ is\ for\ non\-commercial\ use\ until\ licence\ review\:\ Stage\ 1\ includes\ TB\-OLID\ \(AGPL\-3\.0\)\ and\ one\ CC\ BY\-NC\-SA\ row\.\*\*
+
 ## Intended use
 
 - **Use it for:** suggesting which kind of online abuse a message describes, so the app can offer the right steps. **The user always confirms**, and `unclear` messages get the choice cards instead of a suggestion.
