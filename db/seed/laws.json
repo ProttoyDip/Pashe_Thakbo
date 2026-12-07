@@ -1,0 +1,90 @@
+[
+  {
+    "id": "f899081d-b8b6-475e-80a0-3b99848efe28",
+    "abuse_code": "deepfake",
+    "law_name": "Cyber Security Act 2026",
+    "section": "s25",
+    "summary_en": "Content created or edited by AI is covered.",
+    "summary_bn": "এআই দিয়ে তৈরি বা এডিট করা কনটেন্টও এর আওতায়।",
+    "max_penalty": "Up to 2 years or Tk 10 lakh; up to 5 years or Tk 20 lakh if the victim is a woman or under 18",
+    "source_id": "2fc41a77-5296-47b3-8afe-8429a8337f53",
+    "is_active": true
+  },
+  {
+    "id": "71fb28b9-e782-41d5-b855-fab460e8dbf9",
+    "abuse_code": "doxxing",
+    "law_name": "No specific offence identified",
+    "section": null,
+    "summary_en": "Not an offence under the 2026 Act; the Personal Data Protection Act 2026 covers data handlers. Get legal aid.",
+    "summary_bn": "২০২৬ আইনে অপরাধ নয়; ব্যক্তিগত উপাত্ত সুরক্ষা আইন ২০২৬ তথ্য সংরক্ষণকারীদের জন্য।",
+    "max_penalty": null,
+    "source_id": "2fc41a77-5296-47b3-8afe-8429a8337f53",
+    "is_active": true
+  },
+  {
+    "id": "c4cf13c0-c150-42a6-a6fd-a6d13b7fe31a",
+    "abuse_code": "fake_profile",
+    "law_name": "Cyber Security Act 2026",
+    "section": "s21 or s22",
+    "summary_en": "No dedicated impersonation offence; forgery or fraud may apply after legal assessment.",
+    "summary_bn": "আলাদা অপরাধ নেই; জালিয়াতি বা প্রতারণা প্রযোজ্য কিনা আইনজীবী দেখবেন।",
+    "max_penalty": "Depends on the section",
+    "source_id": "2fc41a77-5296-47b3-8afe-8429a8337f53",
+    "is_active": true
+  },
+  {
+    "id": "9177862a-a20f-4455-bc37-89d404d10ce6",
+    "abuse_code": "hacked",
+    "law_name": "Cyber Security Act 2026",
+    "section": "s18(1)(c)",
+    "summary_en": "Hacking that steals, destroys or alters data.",
+    "summary_bn": "তথ্য চুরি, নষ্ট বা পরিবর্তন করে এমন হ্যাকিং।",
+    "max_penalty": "Up to 5 years or Tk 50 lakh",
+    "source_id": "2fc41a77-5296-47b3-8afe-8429a8337f53",
+    "is_active": true
+  },
+  {
+    "id": "3eae064d-bab1-4a81-a765-43e7345d7823",
+    "abuse_code": "leaked_image",
+    "law_name": "Cyber Security Act 2026",
+    "section": "s25",
+    "summary_en": "Revenge porn is an offence. The Pornography Control Act 2012 s8 may also apply; get legal aid before filing.",
+    "summary_bn": "রিভেঞ্জ পর্ন অপরাধ। পর্নোগ্রাফি নিয়ন্ত্রণ আইন ২০১২-ও প্রযোজ্য হতে পারে; মামলার আগে আইনি সহায়তা নিন।",
+    "max_penalty": "Up to 2 years or Tk 10 lakh; up to 5 years or Tk 20 lakh if the victim is a woman or under 18",
+    "source_id": "2fc41a77-5296-47b3-8afe-8429a8337f53",
+    "is_active": true
+  },
+  {
+    "id": "5ca109c1-fb9a-481e-a198-3f322fea844d",
+    "abuse_code": "sextortion",
+    "law_name": "Cyber Security Act 2026",
+    "section": "s25",
+    "summary_en": "Sending, spreading or threatening to spread intimate content for blackmail or sextortion is an offence.",
+    "summary_bn": "ব্ল্যাকমেইল বা সেক্সটরশনের জন্য ছবি পাঠানো, ছড়ানো বা ছড়ানোর হুমকি অপরাধ।",
+    "max_penalty": "Up to 2 years or Tk 10 lakh; up to 5 years or Tk 20 lakh if the victim is a woman or under 18",
+    "source_id": "2fc41a77-5296-47b3-8afe-8429a8337f53",
+    "is_active": true
+  },
+  {
+    "id": "eaa902ee-9096-4bc7-95be-78e5cec4335f",
+    "abuse_code": "stalking",
+    "law_name": "No specific offence identified",
+    "section": null,
+    "summary_en": "No specific stalking offence in the 2026 Act; Penal Code s506 may apply to threats. Get legal aid.",
+    "summary_bn": "২০২৬ আইনে নির্দিষ্ট অপরাধ নেই; হুমকি থাকলে দণ্ডবিধি ৫০৬। আইনি সহায়তা নিন।",
+    "max_penalty": null,
+    "source_id": "2fc41a77-5296-47b3-8afe-8429a8337f53",
+    "is_active": true
+  },
+  {
+    "id": "5d86e5fa-c5c0-4772-8aed-4167852f6f8d",
+    "abuse_code": "threats",
+    "law_name": "Cyber Security Act 2026",
+    "section": "s25",
+    "summary_en": "Applies where it is sexual harassment or blackmail; Penal Code s506 and s509 may also apply.",
+    "summary_bn": "যৌন হয়রানি বা ব্ল্যাকমেইল হলে প্রযোজ্য; দণ্ডবিধি ধারা ৫০৬ ও ৫০৯-ও প্রযোজ্য হতে পারে।",
+    "max_penalty": "Depends on the section",
+    "source_id": "2fc41a77-5296-47b3-8afe-8429a8337f53",
+    "is_active": true
+  }
+]
