@@ -21,7 +21,7 @@
 | Developers | Team Last_Call (AUST & AIUB), 2026 |
 | Code license | MIT. The base model and datasets keep their own licenses (see [DATA.md](ml/DATA.md)). |
 
-\*\*Model\ is\ for\ non\-commercial\ use\ until\ licence\ review\:\ Stage\ 1\ includes\ TB\-OLID\ \(AGPL\-3\.0\)\ and\ one\ CC\ BY\-NC\-SA\ row\.\*\*
+**Model is for non-commercial use until licence review: Stage 1 includes TB-OLID (AGPL-3.0) and one CC BY-NC-SA row.**
 
 ## Intended use
 

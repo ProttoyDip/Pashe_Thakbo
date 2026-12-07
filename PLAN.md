@@ -100,3 +100,7 @@ gantt
 3. A supervised pilot with a partner organisation and trained counsellors on call.
 4. An Android app (PWA first) and an offline content pack.
 5. A content governance board that re-checks every library row every quarter.
+
+## 8. Open tasks (8 Dec)
+
+- **Phase 3, task 1: danger check before classification.** No code in this repo shows 999 / 109 / 1098 before `/classify`. `ml/app.py` only classifies, and the web app and agent (`apps/web`) are not in this repo yet. ARCHITECTURE.md §4 describes the step, but nothing implements it. When the safety check says "in immediate danger", the web flow must show the emergency contacts at once, before any text reaches the agent or the classifier.

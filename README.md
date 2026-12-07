@@ -242,6 +242,7 @@ We welcome help with Bangla content, legal verification, accessibility and code.
 - **Code** is under the [MIT License](LICENSE).
 - **Written content** in `db/init/02_seed.sql` and `docs/` is under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), unless a source says otherwise.
 - Third-party models and datasets keep their own licenses. See the [model card](docs/MODEL_CARD.md).
+- **Model is for non-commercial use until licence review: Stage 1 includes TB-OLID (AGPL-3.0) and one CC BY-NC-SA row.**
 
 ## Citation
 
