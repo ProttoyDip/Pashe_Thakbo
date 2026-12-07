@@ -9,7 +9,7 @@ These are the frontend changes needed to use the backend. They are listed in pri
 
 The full contract will be in `openapi.yaml`, with types in `shared/api-types.ts`. Base URL: `NEXT_PUBLIC_API_URL`, for example `http://localhost:8080`.
 
-## 1. Classifier: use the gateway and handle `unclear` (needed for the pilot)
+## 1. PRIORITY 1: `unclear` must go to the cards, using the server's `action`
 
 Set `NEXT_PUBLIC_CLASSIFIER_URL=${NEXT_PUBLIC_API_URL}/api/classify`.
 
@@ -20,16 +20,75 @@ Request: `POST {text}`, sent **after** `detectCrisis` and `scrubPII`, as today. 
  "top3": [{"label": "leaked_image", "p": 0.97}, {"label": "sextortion", "p": 0.02}, {"label": "deepfake", "p": 0.01}]}
 ```
 
-- `label` uses the model codes. Your `remoteLabel` map in `lib/chat/classify.ts` already converts them (`leaked_image` → `leaked`, `fake_profile` → `fake`).
-- **Gap:** `label` can be **`unclear`**. Today `classifyRemote` treats it as a bad payload and falls back to keywords. Instead, when `action === "ask_or_show_cards"` (always true for `unclear`), show the sign cards with no pre-selection.
-- **Use `action`, not `CONFIDENT = 0.6`.** The server's calibrated rule already decides. Its threshold is 0.0, so only `unclear` goes to the cards.
-- Optional: show `top3` (minus `unclear`) as the ranked suggestions, instead of the single label.
+**The bug today:** `label` can be `"unclear"` (with `action: "ask_or_show_cards"`). `remoteLabel["unclear"]` is `undefined`, so `classifyRemote` throws "bad payload" and `ChatExperience` falls back to keyword guessing. A message the model says it can't place gets a keyword guess instead of the cards.
 
-## 2. Library: the Supabase views you read don't exist
+**The fix** is in `frontend/lib/chat/classify.ts`, inside `classifyRemote`, lines 69 to 73:
 
-`lib/legal/library.ts` reads `legal_entries`, `legal_documents`, `legal_services` and `legal_faq`. The live Supabase project has `abuse_types`, `steps`, `laws`, `services` and `sources` instead. So the app always uses the seed today.
+```diff
+-    const d = data as { label?: unknown; confidence?: unknown; scores?: unknown };
++    const d = data as { label?: unknown; confidence?: unknown; action?: unknown };
++    // "unclear" is a valid answer, not a bad payload: [] -> classifyDone -> "not sure" + the sign cards, nothing pre-selected.
++    if (d.action === "ask_or_show_cards" || d.label === "unclear") return [];
+     const label = typeof d.label === "string" ? remoteLabel[d.label] : undefined;
+     const conf = typeof d.confidence === "number" ? d.confidence : NaN;
+     if (!label || !Number.isFinite(conf)) throw new Error("bad payload");
+-    return [{ type: label, score: Math.max(0, Math.min(1, conf)) }];
++    // The server's calibrated rule already decided "confirm_with_user"; score only drives pre-selection (Panels.tsx:69, >= 0.6).
++    return [{ type: label, score: Math.max(CONFIDENT, Math.min(1, conf)) }];
+```
 
-Until this is decided (Dip's call: create views or use the gateway), keep the seed. Note that the seed's phone numbers and legal text don't come from the verified library. The gateway will serve library rows in your types:
+Nothing else changes. `machine.ts:131` already treats an empty result as "not sure" and shows the cards. A genuinely broken payload still throws and falls back as before.
+
+Add this test to `lib/chat/__tests__/classify.test.ts`:
+
+```ts
+test("unclear goes to the cards, not to the keyword fallback", async () => {
+  const fake = async () => new Response(JSON.stringify({ label: "unclear", confidence: 0.71, action: "ask_or_show_cards", top3: [] }), { status: 200 });
+  assert.deepEqual(await classifyRemote("http://x", "t", 1000, fake as typeof fetch), []);
+});
+```
+
+Notes:
+- `label` uses the model codes. Your `remoteLabel` map already converts them (`leaked_image` → `leaked`, `fake_profile` → `fake`).
+- Optional: show `top3` (minus `unclear`) as ranked suggestions, instead of the single label.
+
+## 2. Library: read it through the gateway, not Supabase
+
+`lib/legal/library.ts` reads the Supabase views `legal_entries`, `legal_documents`, `legal_services` and `legal_faq`. None of them exist, so the app always shows the seed. **Decision (Dip): the library goes through the gateway. No new Supabase views, and no Supabase key in the frontend.** The gateway serves the same four lists in your exact `lib/legal/types.ts` shapes:
+
+| Endpoint | Returns | Today |
+|---|---|---|
+| `GET /api/legal/entries` | `LegalEntry[]` | built from library steps and laws |
+| `GET /api/legal/services` | `LegalService[]` | from library services |
+| `GET /api/legal/documents` | `LegalDocument[]` | **`[]`**: the library has no documents table yet |
+| `GET /api/legal/faq` | `FaqAnswer[]` | **`[]`**: the library has no FAQ table yet |
+
+**The change** is in `frontend/lib/legal/library.ts`. Point the fetch at the gateway, drop the key, and keep the seed as the fallback, including for empty lists:
+
+```diff
+-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+-  if (!url || !key) return seedLibrary;
++  const api = process.env.NEXT_PUBLIC_API_URL;
++  if (!api) return seedLibrary;
+   const read = async <T,>(view: string): Promise<T[]> => {
+-    const res = await fetch(`${url}/rest/v1/${view}?select=*`, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
++    const res = await fetch(`${api}/api/legal/${view}`);
+     ...
+-      read<LegalEntry>("legal_entries"), read<LegalDocument>("legal_documents"), read<LegalService>("legal_services"), read<FaqAnswer>("legal_faq"),
++      read<LegalEntry>("entries"), read<LegalDocument>("documents"), read<LegalService>("services"), read<FaqAnswer>("faq"),
+     ]);
+-    return { entries, documents, services, faq, origin: "supabase" };
++    const or = <T,>(xs: T[], seed: T[]) => (xs.length ? xs : seed); // library gap -> keep the seed for that list
++    return { entries: or(entries, seedLibrary.entries), documents: or(documents, seedLibrary.documents),
++             services: or(services, seedLibrary.services), faq: or(faq, seedLibrary.faq), origin: "supabase" };
+```
+
+The core of it is one line: ``fetch(`${url}/rest/v1/${view}?select=*`, …)`` becomes ``fetch(`${api}/api/legal/${view}`)``. Library rows without a source come back as `status: "missing_source"`, and your `isPublishable` already hides them.
+
+**Seed vs library:** [SEED_RECONCILE.md](SEED_RECONCILE.md) checks every law, claim, phone number and URL in your seed against the live library. Two laws conflict: CSO 2025 vs CSA 2026, and PDPO 2025 vs PDP Act 2026. Several numbers are not in the library yet: 16699, BLAST, ASK, 333, CIRT and Kaan Pete Roi's phone.
+
+The gateway will also serve library rows for the chat flow:
 
 - `GET /api/cards` → `[{code, name: Bi, order}]`. That's the 8 types in card order; `code` uses the model codes.
 - `POST /api/plan` with `{abuseCode, who: "self"|"other", age: "adult"|"under18"}` returns:
@@ -92,6 +151,7 @@ She copies and sends the draft herself; nothing is sent or stored.
 |---|---|
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8080` (local), or the deployed gateway URL |
 | `NEXT_PUBLIC_CLASSIFIER_URL` | `${NEXT_PUBLIC_API_URL}/api/classify` |
+| `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | No longer needed for the library (item 2). Never put a service-role key in the frontend. |
 
 The gateway allows CORS from `http://localhost:3000` and from its `FRONTEND_ORIGINS` (add the Vercel domain there).
 
