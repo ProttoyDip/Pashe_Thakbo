@@ -274,6 +274,7 @@ pashe-thakbo/
 - [ ] Fictional-case pilot (8–12 Dec 2026)
 - [ ] Final presentation, **14 Dec 2026**
 - [ ] After the hackathon: partner review (PCSW, legal aid, counsellors) before any public launch
+- [ ] After the hackathon: voice chat in Bangla and English (speech-to-text and text-to-speech). Not in the pilot or the final: audio would go to a third-party service, which needs its own consent text and privacy review first
 
 Details in [PLAN.md](PLAN.md).
 
