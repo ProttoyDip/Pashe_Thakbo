@@ -21,6 +21,8 @@ GAPS = ["legal_documents: no documents table in the library, /api/legal/document
         "legal_faq: no FAQ table in the library, /api/legal/faq returns []"]
 COUNT_EVENTS = {"chat_turn", "danger_shown", "plan_shown", "complaint_drafted"}
 _cache: dict = {}
+# one pooled client for every outbound call (Supabase, ml, LLM); thread-safe, keeps TLS connections alive
+HTTP = httpx.Client(limits=httpx.Limits(max_connections=50, max_keepalive_connections=20))
 _lock = threading.Lock()
 TOPIC = {"leaked_image": "ncii", "fake_profile": "fake"}  # other library codes equal the frontend topic ids
 
@@ -36,7 +38,7 @@ def _live() -> dict | None:
     h = {"apikey": key, "Authorization": f"Bearer {key}"}
     out = {}
     for t, order in TABLES.items():
-        r = httpx.get(f"{url}/rest/v1/{t}", params={"select": "*", "order": order}, headers=h, timeout=8)
+        r = HTTP.get(f"{url}/rest/v1/{t}", params={"select": "*", "order": order}, headers=h, timeout=8)
         r.raise_for_status()
         out[t] = r.json()
     return out
@@ -192,7 +194,7 @@ def bump(event: str) -> None:
     def go():
         key = env("SUPABASE_ANON_KEY")
         try:
-            httpx.post(f"{env('SUPABASE_URL')}/rest/v1/rpc/bump", json={"ev": event}, timeout=3,
+            HTTP.post(f"{env('SUPABASE_URL')}/rest/v1/rpc/bump", json={"ev": event}, timeout=3,
                        headers={"apikey": key, "Authorization": f"Bearer {key}"})
         except httpx.HTTPError:
             pass  # counts are best effort; never block or fail a user request

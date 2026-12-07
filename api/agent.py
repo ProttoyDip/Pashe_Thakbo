@@ -12,6 +12,7 @@ Sessions live in memory only (30 min TTL); message text is never logged.
 """
 import json
 import re
+import secrets
 import threading
 import time
 
@@ -39,6 +40,8 @@ REFUSE = {"bn": "অন্য কারও অ্যাকাউন্ট, অ�
           "en": "I can't help with getting into, tracking or spreading someone else's account, location or images. If someone is doing this to you, tell me what is happening and I'll help."}
 NOT_ADVICE = {"bn": "কেস কেমন যাবে বা কী শাস্তি হবে, তা আমি বলতে পারি না; সেটা একজন আইনজীবী বলবেন। লাইব্রেরিতে যা আছে:",
               "en": "I can't tell you how a case will go or what sentence anyone will get; a lawyer can. Here is what the library says:"}
+ERROR_MSG = {"bn": "দুঃখিত, এই উত্তরটি তৈরি করতে সমস্যা হয়েছে। আবার লিখে দেখুন। জরুরি হলে নিচের নম্বরে ফোন করুন।",
+             "en": "Sorry, something went wrong with this reply. Please try again. If it is urgent, call a number below."}
 OPEN = {"bn": "এটা আপনার দোষ নয়। এখন যা করতে পারেন:", "en": "This is not your fault. Here is what you can do now:"}
 LAWS_HEAD = {"bn": "আইন:", "en": "The law:"}
 HELP_HEAD = {"bn": "যোগাযোগ:", "en": "Who can help:"}
@@ -51,15 +54,30 @@ BANGLISH = re.compile(r"\b(?:ami|amar|amake|amr|tumi|tomar|apni|apnar|ki|keno|kn
                       r"khabo|jabo|dao|koro|keu|kichu|onek|ekta|bujhi|bujhte|hocche|hoise|dise|nise|korse)\b")
 
 
-def session(sid: str) -> dict:
+def _sweep(now: float) -> None:  # caller holds _SLOCK
+    for k in [k for k, v in SESSIONS.items() if now - v["t"] > SESSION_TTL]:
+        del SESSIONS[k]
+
+
+def new_session() -> str:
+    """The server issues every session id: 128 random bits, unguessable; the browser never chooses one."""
+    sid, now = secrets.token_hex(16), time.time()
+    with _SLOCK:
+        _sweep(now)
+        if len(SESSIONS) >= MAX_SESSIONS:
+            del SESSIONS[min(SESSIONS, key=lambda k: SESSIONS[k]["t"])]
+        SESSIONS[sid] = {"disclaimed": False, "history": [], "t": now}
+    return sid
+
+
+def session(sid: str) -> dict | None:
+    """The live session (its 30 min TTL restarts), or None if unknown or expired."""
     now = time.time()
     with _SLOCK:
-        for k in [k for k, v in SESSIONS.items() if now - v["t"] > SESSION_TTL]:
-            del SESSIONS[k]
-        if sid not in SESSIONS and len(SESSIONS) >= MAX_SESSIONS:
-            del SESSIONS[min(SESSIONS, key=lambda k: SESSIONS[k]["t"])]
-        s = SESSIONS.setdefault(sid, {"disclaimed": False, "history": []})
-        s["t"] = now
+        _sweep(now)
+        s = SESSIONS.get(sid)
+        if s:
+            s["t"] = now
         return s
 
 
@@ -249,9 +267,28 @@ def sources_in(lib, results) -> list:
     return out
 
 
+def danger_of(body):
+    """(kind, child) when this turn must get the crisis screen: rules on the message, or the user said "danger"."""
+    return safety.danger(body.message) or (("danger", False) if body.safety == "danger" else None)
+
+
+def chat_stream(body, offline: bool, classify):
+    """chat_events, but an unexpected error ends the stream with an `error` event (fallback text + emergency
+    numbers) and `done`, never a cut connection."""
+    try:
+        yield from chat_events(body, offline, classify)
+    except Exception:  # noqa: BLE001 - the user must always get help numbers
+        try:
+            services = L.danger_services(L.peek(offline) or L.load(True), body.age)
+        except Exception:  # noqa: BLE001
+            services = []
+        yield {"type": "error", "message": ERROR_MSG, "services": services}
+        yield {"type": "done", "sessionId": body.sessionId, "disclaimer": None}
+
+
 def chat_events(body, offline: bool, classify):
     """Yields ChatEvent dicts for one turn. `classify(scrubbed_text) -> abuse code or None`."""
-    d = safety.danger(body.message) or (("danger", False) if body.safety == "danger" else None)
+    d = danger_of(body)
     if d:  # first, before any network call or shared state: a cached or seed library, never a slow refresh
         kind, child = d
         L.bump("danger_shown")
@@ -260,7 +297,7 @@ def chat_events(body, offline: bool, classify):
         yield {"type": "done", "sessionId": body.sessionId, "disclaimer": None}
         return
     lib = L.load(offline)
-    s = session(body.sessionId)
+    s = session(body.sessionId) or {"disclaimed": False, "history": []}  # expired since the route checked: no memory
     text, lang = scrub(body.message), lang_of(body.message)
     ctx = {"who": body.who, "age": body.age, "gender": body.gender, "lang": lang,
            "legal": safety.legal_advice(body.message), "code": body.abuseCode}

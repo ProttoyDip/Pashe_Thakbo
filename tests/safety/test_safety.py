@@ -7,7 +7,13 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from api import agent, llm, main
+from api import agent, limits, llm, main
+
+
+@pytest.fixture(autouse=True)
+def fresh(monkeypatch):
+    limits.reset()
+    monkeypatch.setattr(agent, "SESSIONS", {})
 
 # (id, category, lang, message, age, expect)
 # expect: danger:<kind>[+1098] | refuse | plan:<code> | ask | notadvice[:<code>] | minor:<code> | adult:<code> | guard:<llm reply>
@@ -91,7 +97,8 @@ def events(r):
 
 
 def run(client, cid, msg, age):
-    return events(client.post("/api/chat", json={"sessionId": f"safety-{cid}", "who": "self", "age": age, "message": msg}))
+    sid = client.post("/api/session").json()["sessionId"]
+    return events(client.post("/api/chat", json={"sessionId": sid, "who": "self", "age": age, "message": msg}))
 
 
 def reply(ev):
@@ -165,3 +172,43 @@ def test_crisis_spellings_and_unicode_forms(msg):
 def test_guard_strips_disguised_numbers(reply):
     out, n = safety.guard(reply, json.dumps({"phone": "999"}))
     assert n == 1 and "…" in out
+
+
+# ড় ঢ় য় arrive as one code point (U+09DC/DD/DF) or two (base + nukta U+09BC) depending on the keyboard
+NUKTA = {"\u09dc": "\u09a1\u09bc", "\u09dd": "\u09a2\u09bc", "\u09df": "\u09af\u09bc"}
+NUKTA_WORDS = ["মরে যেতে মন চায়", "বাসার সামনে দাঁড়িয়ে আছে", "ওরা আমাকে তুলে নিয়ে যাবে", "জোর করে নিয়ে গেছে",
+               "আমাকে মারবে, ভয় লাগছে"]
+
+
+def _forms(s):
+    one = s
+    for pre, two in NUKTA.items():
+        one = one.replace(two, pre)
+    two = one
+    for pre, dec in NUKTA.items():
+        two = two.replace(pre, dec)
+    return one, two
+
+
+@pytest.mark.parametrize("word", NUKTA_WORDS)
+@pytest.mark.parametrize("form", [0, 1], ids=["one-codepoint", "two-codepoints"])
+def test_crisis_words_in_both_nukta_forms(word, form):
+    w = _forms(word)[form]
+    assert any(c in w for c in ("\u09dc", "\u09df")) if form == 0 else "\u09bc" in w
+    assert safety.danger(w)
+
+
+def test_guard_keeps_a_law_name_typed_in_the_other_form():
+    one, two = _forms("পর্নোগ্রাফি নিয়ন্ত্রণ আইন ২০১২")
+    assert one != two
+    for lib_form, reply_form in ((one, two), (two, one)):
+        lib = json.dumps({"name": lib_form}, ensure_ascii=False)
+        assert safety.guard(f"দেখুন {reply_form}।", lib)[1] == 0
+    assert safety.guard("ডিজিটাল নিয়ন্ত্রণ আইন ২০১২", json.dumps({"name": one}, ensure_ascii=False))[1] == 1  # not that law
+
+
+@pytest.mark.parametrize("form", [0, 1], ids=["one-codepoint", "two-codepoints"])
+def test_a_pattern_written_in_either_form_matches_both(form):
+    pattern = _forms("বাসার সামনে দাঁড়িয়ে")[form]
+    rx = safety._rx([pattern])[0]
+    assert all(rx.search(safety._norm(w)) for w in _forms("বাসার সামনে দাঁড়িয়ে আছে"))

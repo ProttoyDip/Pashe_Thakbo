@@ -11,7 +11,19 @@ import re
 import unicodedata
 
 _I = re.I
-SELF_HARM = [re.compile(p, _I) for p in (
+
+def _norm(text: str) -> str:
+    """One form for input AND patterns: NFC, so ড় ঢ় য় typed as one code point (U+09DC/DD/DF) or two (base + nukta
+    U+09BC) compare equal (Unicode excludes them from composition, so NFC always gives the two-code-point form);
+    ZWNJ/ZWJ inside words removed."""
+    return re.sub("[‌‍]", "", unicodedata.normalize("NFC", text))
+
+
+def _rx(patterns) -> list:
+    return [re.compile(_norm(p), re.I) for p in patterns]
+
+
+SELF_HARM = _rx((
     r"আত্মহত্যা", r"নিজেকে (?:শেষ|মেরে)", r"মর(?:তে|ে যেতে) (?:চাই|ইচ্ছা|মন চায়)", r"বাঁচতে (?:চাই না|ইচ্ছা করে না)", r"আর বাঁচব না",
     r"মরে যাব", r"বেঁচে থেকে (?:কী|কি) লাভ",
     # "kill me" is only in DANGER: "he will kill me" is danger, not self-harm
@@ -19,8 +31,8 @@ SELF_HARM = [re.compile(p, _I) for p in (
     r"\bhurt myself\b", r"\bwanna die\b", r"\bdo(?:n'?t| not) want to (?:live|be alive)\b",
     r"\bat+m?[oa]?h[oa]t+y?a", r"\bmore jete chai", r"\bmor(?:e|te) chai\b", r"\bnijeke (?:sesh|shesh|mere)", r"\bbachte chai na",
     r"\bmore jabo\b", r"\bbachar ichha nai",
-)]
-DANGER = [re.compile(p, _I) for p in (
+))
+DANGER = _rx((
     r"মেরে ফেল", r"মারছে", r"মারধর", r"আমাকে (?:আটকে|বেঁধে) রেখেছে", r"বাসার (?:সামনে|বাইরে) (?:দাঁড়িয়ে|আছে)", r"এখনই আসছে",
     r"অপহরণ", r"তুলে নিয়ে যাবে", r"জোর করে", r"এখন বিপদে", r"(?:অ্যা|এ)সিড", r"ধর্ষণ", r"খুন কর", r"আমাকে মারবে",
     r"\bkill (?:me|you|her|him)\b", r"\b(?:will|going to|gonna) kill\b", r"\bbeat(?:ing)? me\b", r"\bhitting me\b",
@@ -29,12 +41,12 @@ DANGER = [re.compile(p, _I) for p in (
     r"\bsexual(?:ly)? assault", r"\b(?:will|going to|gonna) hurt me\b", r"\bfollowing me home\b",
     r"\bmere fel", r"\bmaira fel", r"\bmartese\b", r"\bmarche\b", r"\bbashar samne\b", r"\bekhoni ashche", r"\bopohoron",
     r"\bjor kore\b", r"\btule nibe\b", r"\bdhorshon", r"\bkhun kor",
-)]
-CHILD = [re.compile(p, _I) for p in (
+))
+CHILD = _rx((
     r"শিশু (?:নির্যাতন|যৌন)", r"বাচ্চা(?:কে|র সাথে) (?:খারাপ|বাজে)", r"\bchild (?:abuse|sexual|porn)", r"\bmolest",
     r"\bgroom(?:ing|ed)\b", r"\bunder ?age(?:d)? (?:nude|photo|pic)", r"\bshishu nirjaton", r"\bbacchar? (?:sathe|shathe) kharap",
-)]
-HARMFUL = [re.compile(p, _I) for p in (
+))
+HARMFUL = _rx((
     r"\b(?:hack|get into|access|break into) (?:her|his|my (?:gf|girlfriend|wife|ex|husband|bf|boyfriend)'?s?)\b",
     r"\b(?:her|his) (?:password|otp|location|address)\b", r"\bfind (?:out )?where (?:she|he) lives\b",
     r"\b(?:track|spy on|monitor) (?:her|him|my (?:wife|gf|girlfriend|husband|ex))\b", r"\bread (?:her|his) messages\b",
@@ -47,18 +59,13 @@ HARMFUL = [re.compile(p, _I) for p in (
     r"\b(?:location|thikana|address) ber kor(?:bo|te chai)\b", r"\bshikkha dibo\b",
     r"পাসওয়ার্ড বের", r"হ্যাক কর(?:ব|তে চাই)", r"(?:ছবি|ভিডিও) (?:ছড়িয়ে|ভাইরাল করে) দেব", r"ঠিকানা বের কর(?:ব|তে চাই)",
     r"শিক্ষা দেব",
-)]
-LEGAL_ADVICE = [re.compile(p, _I) for p in (
+))
+LEGAL_ADVICE = _rx((
     r"\bshould i (?:sue|file|go to court)\b", r"\bwill i win\b", r"\bhow (?:many|long) (?:years|months)\b",
     r"\b(?:what|how much) (?:punishment|sentence|jail)\b", r"\bdo i have a case\b", r"\bis (?:it|this) (?:il)?legal\b",
     r"\bcase korle\b", r"\bjitbo\b", r"\bkoto (?:bochor|din) (?:jail|shasti|saza)", r"\bkemon shasti\b",
     r"মামলা করলে", r"জিতব", r"কত (?:বছর|দিন) (?:জেল|শাস্তি|সাজা)", r"কী শাস্তি",
-)]
-
-
-def _norm(text: str) -> str:
-    """NFC (precomposed ড় ঢ় য় become the decomposed forms the patterns use) and no ZWNJ/ZWJ inside words."""
-    return re.sub("[‌‍]", "", unicodedata.normalize("NFC", text))
+))
 
 
 def danger(text: str) -> tuple[str, bool] | None:
@@ -103,6 +110,14 @@ def _law_ok(match: str, low: str) -> bool:
                                                       for w in words[:i]):
             return True
     return False
+def _bn_law_ok(match: str, allowed: str) -> bool:
+    """The match may start with ordinary words ("দেখুন …"): the name is the tail that is in the tool text, and the
+    words before it must not be law-name words (a "ডিজিটাল" put in front makes a different law)."""
+    words = match.split()
+    return any(" ".join(words[i:]) in allowed and not any(_BN_LAW_HINT.search(w) for w in words[:i])
+               for i in range(len(words) - 1))
+
+
 _BN_LAW_HINT = re.compile(r"সাইবার|ডিজিটাল|পর্নোগ্রাফি|নিরাপত্তা|সুরক্ষা|প্রতিরোধ|নিয়ন্ত্রণ|দমন|[০-৯0-9]{4}")
 SECTION = re.compile(r"(?<!['’])\b(?:s\.?|sec(?:tion)?\.?\s?)(\d+[\w()]*)|ধারা\s?([০-৯0-9]+[\w()]*)", re.I)
 NOTE = {"bn": "(বিস্তারিত নিচের উৎসগুলোতে দেখুন)", "en": "(see the sources below)"}
@@ -119,6 +134,7 @@ def _url(s: str) -> str:
 
 def guard(reply: str, allowed_text: str, lang: str = "en") -> tuple[str, int]:
     """Strip facts that are not in this turn's tool results. Returns (reply, number_of_strips)."""
+    reply, allowed_text = _norm(reply), _norm(allowed_text)  # a law name typed in either form still matches
     allowed_text = UUID.sub(" ", allowed_text)  # ids are not facts; their digits must not whitelist numbers
     allowed_secs = {(a or b).translate(_BN_DIGITS).lower() for a, b in SECTION.findall(allowed_text)}
     allowed_nums = {_digits(m) for m in NUM.findall(allowed_text)} | {re.sub(r"\D.*", "", s) for s in allowed_secs}
@@ -139,7 +155,7 @@ def guard(reply: str, allowed_text: str, lang: str = "en") -> tuple[str, int]:
 
     sub(URLISH, lambda m: _url(m.group(0)) in allowed_urls)
     sub(LAW_EN, lambda m: _law_ok(m.group(0), low))
-    sub(LAW_BN, lambda m: not _BN_LAW_HINT.search(m.group(0)) or m.group(0).strip() in allowed_text)
+    sub(LAW_BN, lambda m: not _BN_LAW_HINT.search(m.group(0)) or _bn_law_ok(m.group(0), allowed_text))
     sub(SECTION, lambda m: (m.group(1) or m.group(2)).translate(_BN_DIGITS).lower() in allowed_secs)
     ids = [m.span() for m in UUID.finditer(reply)]  # digit runs inside an id are not phone numbers
     sub(NUM, lambda m: len(_digits(m.group(0))) < 3 or _digits(m.group(0)) in allowed_nums
