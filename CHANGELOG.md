@@ -1,4 +1,4 @@
-# Changelog
+# 📝 Changelog
 
 All notable changes to this project are recorded here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
@@ -13,9 +13,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - int8 is not shipped: it costs 0.10–0.21 macro-F1.
 
 ### Added
-- Next.js web app with the two paths, the safety check and the plan view
-- Agent with 6 tools and an output guard
-- Fine-tuned XLM-R classifier (8 types + `unclear`), chosen on validation by a pre-registered rule; test macro-F1 0.826 on synthetic data
+- Fine-tuned XLM-R classifier v1 (8 types + `unclear`), chosen on validation by a pre-registered rule; test macro-F1 0.826 on synthetic data
+
+### Planned
+- Awareness, Privacy and Safety pages
+- API gateway and LLM agent with an output guard
+- Lawyer and safety-lead review of all content; phone confirmation of every helpline
+
+## [0.3.0] - 2026-12-08
+
+### Added
+- 🌐 **Next.js 16 frontend** (`frontend/`) with Bangla as the default language and an English switch
+- 🏠 Home page with watercolour illustrations, feature cards and flip-to-learn sign cards
+- 🌊 **How to get help** — the River Route with five illustrated steps, a path switch and a still safety check (`/start`)
+- 💬 **Bondhu chat** (`/assistant`) — safety check, PII scrubbing, crisis detection, on-device sign suggestions (always confirmed) and sourced plans
+- 👀 **Bondhu floating face** — draggable, eyes follow the pointer, tap to chat, hold for emergency help
+- 🗂️ **Evidence Kit** — checklist, on-device SHA-256 fingerprints in a Web Worker, evidence log, ZIP/CSV export
+- 🧹 **Takedown guide** — 3-question plan with age-safe routing, auto-playing explainer, platform guides, harm-type tabs with templates, memory-only report tracker, myth/fact flip cards, FAQ
+- ⚖️ **Law & rights**, 📚 **Resources**, 👨‍👩‍👧 **Family practice coach**, 🚨 **Emergency** page and 👋 **About** page with team polaroids
+- 🧪 Unit tests for PII scrubbing, crisis detection, classification, chat state, plan building, evidence, family coach and takedown rules (40 tests)
+- 📚 Team-checked seed library with source and *checked on* for every item
+
+### Changed
+- 🎨 New brand system: cream / teal / mint / peach / coral / sun, red only for emergencies; Hind Siliguri, Inter and Galada fonts; polaroid and washi-tape style
+- 📱 Compact, phone-first layouts with no horizontal scrolling from 320 px
+- 🧭 Native scrolling replaced the Lenis smooth-scroll library
+- 📄 All documentation rewritten to match the built product
 
 ## [0.2.0] - 2026-12-05
 
@@ -28,7 +51,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Repository documentation: README, ARCHITECTURE, DESIGN, PLAN, SECURITY, CONTRIBUTING, CODE_OF_CONDUCT, SUPPORT, SAFETY, PRIVACY and MODEL_CARD
 
 ### Changed
-- Redesigned after mentor feedback: no login, a family path, minimal optional data, routing to StopNCII and Take It Down instead of storing hashes on the server
+- Redesigned after mentor feedback: no login, a family path, minimal optional data, routing to StopNCII and Take It Down instead of storing hashes on a server
 - Legal content updated from the old ICT law to the Cyber Security Act 2026
 
 ## [0.1.0] - 2026-11-30

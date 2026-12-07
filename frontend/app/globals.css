@@ -1,0 +1,368 @@
+@import "tailwindcss";
+
+/*
+ * Pashe Thakbo design tokens.
+ * Per DESIGN.md: if a token here conflicts with DESIGN.md, this file wins.
+ */
+/*
+ * Pashe Thakbo brand tokens — the ONLY colours the app may use.
+ * Source: original homepage screenshot + README design correction. Do not add another palette.
+ */
+:root {
+  --background: #f8f7ef;
+  --background-secondary: #f2f5ef;
+  --primary: #176f65;
+  --primary-hover: #145c55;
+  --primary-dark: #164b49;
+  --text-primary: #244b49;
+  --text-secondary: #64736e;
+  --surface: #ffffff;
+  --surface-sage: #e8f1ec;
+  --surface-mint: #dcece5;
+  --surface-peach: #fcede5;
+  --accent-coral: #f28e76;
+  --accent-yellow: #f7e5ae;
+  --border: #dce6df;
+  --danger: #c62828; /* emergency warnings and urgent actions only */
+}
+
+@theme {
+  /* Tailwind colour utilities, all mapped onto the brand tokens above */
+  --color-cream: var(--background);
+  --color-cream-2: var(--background-secondary);
+  --color-paper: var(--surface);
+  --color-surface: var(--surface);
+  --color-teal: var(--primary);
+  --color-teal-600: var(--primary-hover);
+  --color-teal-dark: var(--primary-dark);
+  --color-sage: var(--surface-sage);
+  --color-mint: var(--surface-mint);
+  --color-peach: var(--surface-peach);
+  --color-coral: var(--accent-coral);
+  --color-sun: var(--accent-yellow);
+  --color-ink: var(--text-primary);
+  --color-heading: var(--primary-dark);
+  --color-muted: var(--text-secondary);
+  --color-line: var(--border);
+  --color-danger: var(--danger);
+
+  --font-sans: var(--font-inter), var(--font-hind), ui-sans-serif, system-ui, sans-serif;
+  --font-bangla: var(--font-hind), var(--font-inter), ui-sans-serif, sans-serif;
+  --font-hand: var(--font-galada), var(--font-hind), cursive;
+
+  --shadow-soft: 0 1px 2px rgb(23 63 60 / 0.04), 0 8px 24px -12px rgb(23 63 60 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(23 63 60 / 0.05), 0 22px 40px -18px rgb(23 63 60 / 0.28);
+
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-float-slow: float 11s ease-in-out infinite;
+  --animate-sway: sway 9s ease-in-out infinite;
+  --animate-drift: drift 14s linear infinite;
+  --animate-wave: wave 22s linear infinite;
+  --animate-wave-slow: wave 34s linear infinite;
+  --animate-heartbeat: heartbeat 2.6s ease-in-out infinite;
+  --animate-wiggle: wiggle 0.6s ease-in-out;
+  --animate-marquee: marquee 48s linear infinite;
+  --animate-dash-flow: dash-flow 1.6s linear infinite;
+
+  @keyframes dash-flow {
+    to {
+      stroke-dashoffset: -16;
+    }
+  }
+
+  @keyframes marquee {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+
+  @keyframes wave {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+  @keyframes heartbeat {
+    0%,
+    60%,
+    100% {
+      transform: scale(1);
+    }
+    15% {
+      transform: scale(1.22);
+    }
+    30% {
+      transform: scale(0.96);
+    }
+    45% {
+      transform: scale(1.12);
+    }
+  }
+  @keyframes wiggle {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    25% {
+      transform: rotate(-14deg);
+    }
+    50% {
+      transform: rotate(12deg);
+    }
+    75% {
+      transform: rotate(-6deg);
+    }
+  }
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0);
+    }
+    50% {
+      transform: translate3d(0, -10px, 0);
+    }
+  }
+  @keyframes shine {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: 0% 0;
+    }
+  }
+  @keyframes sway {
+    0%,
+    100% {
+      transform: rotate(-6deg) translate3d(0, 0, 0);
+    }
+    50% {
+      transform: rotate(6deg) translate3d(0, -6px, 0);
+    }
+  }
+  @keyframes drift {
+    0% {
+      transform: translate3d(0, 12px, 0);
+      opacity: 0;
+    }
+    20% {
+      opacity: 0.9;
+    }
+    80% {
+      opacity: 0.9;
+    }
+    100% {
+      transform: translate3d(8px, -60px, 0);
+      opacity: 0;
+    }
+  }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 7rem;
+}
+
+body {
+  background: var(--background);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  line-height: 1.7;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+:lang(bn) {
+  line-height: 1.75;
+}
+
+::selection {
+  background: var(--color-mint);
+  color: var(--color-teal-dark);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-teal);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+html:not(.lenis) {
+  scroll-behavior: smooth;
+}
+
+/* Fade an illustration's edges into the page background. */
+.mask-fade-left {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14%, #000 100%),
+    linear-gradient(to top, transparent 0, #000 8%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent 0, #000 14%, #000 100%),
+    linear-gradient(to top, transparent 0, #000 8%);
+  mask-composite: intersect;
+}
+.mask-fade-soft {
+  -webkit-mask-image: radial-gradient(closest-side at 55% 55%, #000 72%, transparent 100%);
+  mask-image: radial-gradient(closest-side at 55% 55%, #000 72%, transparent 100%);
+}
+
+/* Underline that grows from the left on hover/focus. */
+.link-grow {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat;
+  padding-bottom: 1px;
+  transition: background-size 0.3s ease, color 0.2s ease;
+}
+.link-grow:hover,
+.link-grow:focus-visible {
+  background-size: 100% 1.5px;
+}
+
+/* Motion safety: everything decorative stops for reduced motion and on crisis screens. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+[data-still="true"],
+[data-still="true"] *,
+[data-still="true"] *::before,
+[data-still="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* paper boat sailing along the River Route */
+@keyframes sail {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+
+/* Law & Rights hero: slowly turning 3D coin */
+@keyframes coin {
+  0%,
+  35% {
+    transform: rotateY(0deg);
+  }
+  50%,
+  85% {
+    transform: rotateY(180deg);
+  }
+  100% {
+    transform: rotateY(360deg);
+  }
+}
+
+/* Print only the preparation checklist when asked to */
+@media print {
+  html.print-checklist body * {
+    visibility: hidden !important;
+  }
+  html.print-checklist [data-print-area],
+  html.print-checklist [data-print-area] * {
+    visibility: visible !important;
+  }
+  html.print-checklist [data-print-area] {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    box-shadow: none;
+  }
+}
+
+/* ---------------------------------------------------------------- Bondhu chat face
+   Calm, minimal motion. Crisis state and reduced-motion users get none of it. */
+@keyframes bondhu-blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
+}
+@keyframes bondhu-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.025); }
+}
+@keyframes bondhu-nod {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(3px); }
+}
+@keyframes bondhu-dot {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2px); }
+}
+.bondhu-eye { transform-box: fill-box; transform-origin: center; transition: transform 0.4s ease; }
+.bondhu-anim .bondhu-lids { transform-box: fill-box; transform-origin: center; animation: bondhu-blink 6.5s ease-in-out infinite; }
+.bondhu-anim .bondhu-body { transform-box: fill-box; transform-origin: 50% 100%; animation: bondhu-breathe 5s ease-in-out infinite; }
+.bondhu-anim.bondhu-nod .bondhu-head { animation: bondhu-nod 0.9s ease-in-out 1; }
+.bondhu-dots span { display: inline-block; animation: bondhu-dot 1.2s ease-in-out infinite; }
+.bondhu-dots span:nth-child(2) { animation-delay: 0.15s; }
+.bondhu-dots span:nth-child(3) { animation-delay: 0.3s; }
+@media (prefers-reduced-motion: reduce) {
+  .bondhu-anim .bondhu-lids, .bondhu-anim .bondhu-body, .bondhu-anim.bondhu-nod .bondhu-head, .bondhu-dots span { animation: none; }
+}
+
+/* ---------------------------------------------------------------- emergency page (below the numbers only)
+   Gentle entrances and a calm illustration. The call area itself is [data-still] and never moves. */
+@keyframes em-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes em-wave {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+@keyframes em-heart {
+  0%, 100% { transform: scale(1); }
+  15% { transform: scale(1.12); }
+  30% { transform: scale(1); }
+}
+.em-rise { animation: em-rise 0.5s ease-out both; }
+.em-wave { animation: em-wave 2.4s ease-in-out infinite; }
+.em-heart { transform-box: fill-box; transform-origin: center; animation: em-heart 2.6s ease-in-out infinite; }
+@keyframes em-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.em-float { animation: em-float 7s ease-in-out infinite; }
+.em-float-r { animation: em-float 8s ease-in-out -3s infinite; }
+.em-polaroid { transform: rotate(var(--tilt, 0deg)); transition: transform 0.35s ease, box-shadow 0.35s ease; }
+.em-polaroid:hover { transform: rotate(0deg) translateY(-6px) scale(1.03); box-shadow: 0 26px 44px -20px rgb(23 63 60 / 0.6); }
+@media (prefers-reduced-motion: reduce) {
+  .em-rise, .em-wave, .em-heart, .em-float, .em-float-r { animation: none; }
+  .em-polaroid, .em-polaroid:hover { transition: none; transform: rotate(var(--tilt, 0deg)); }
+}
+
+/* family page: a soft breathing halo behind the practice chat */
+@keyframes fam-glow {
+  0%, 100% { opacity: 0.35; transform: scale(0.98); }
+  50% { opacity: 0.65; transform: scale(1.01); }
+}
+.fam-glow { animation: fam-glow 6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .fam-glow { animation: none; opacity: 0.5; }
+}
+
+/* Sideways-scrolling strips (category tabs, bookshelves, card rows) scroll by swipe, trackpad,
+   shift+wheel or keyboard — their scrollbar is hidden so no grey/teal bar appears under them.
+   The page's own vertical scrollbar is not affected. */
+.overflow-x-auto,
+.overflow-x-scroll {
+  scrollbar-width: none;
+}
+.overflow-x-auto::-webkit-scrollbar,
+.overflow-x-scroll::-webkit-scrollbar {
+  display: none;
+}

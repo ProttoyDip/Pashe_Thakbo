@@ -127,3 +127,16 @@ v2 method and decisions: [PREREG_v2](ml/PREREG_v2.md), [DECISIONS](ml/DECISIONS.
 ## Contact
 
 prottoysahadip2@gmail.com
+
+## On-device fallback in the frontend (`classifyLocal`)
+
+| Field | Value |
+|---|---|
+| Location | `frontend/lib/chat/classify.ts` (runs in the browser) |
+| Method | Bangla, Banglish and English keyword patterns per sign type, scored by hits |
+| Labels | `sextortion`, `leaked`, `deepfake`, `fake`, `hacked`, `stalking`, `threats`, `doxxing` (UI names; `leaked` = `leaked_image`, `fake` = `fake_profile`) |
+| Input | Text **after** PII scrubbing (`lib/chat/pii.ts`) and the crisis check (`lib/chat/crisis.ts`) |
+| Output | Ranked suggestions, **never a final answer**; the visitor confirms or picks another type |
+| When | Used when `NEXT_PUBLIC_CLASSIFIER_URL` is not set, the service fails, or the phone is offline |
+| Evaluation | Not measured on test_v2 |
+| Tests | `classify.test.ts`, `pii.test.ts`, `crisis.test.ts` |

@@ -1,0 +1,1040 @@
+{
+  "brand": {
+    "name": "Pashe Thakbo",
+    "nameBn": "পাশে থাকবো",
+    "subtitle": "By your side, always",
+    "homeLabel": "Pashe Thakbo — home"
+  },
+  "nav": {
+    "home": "Home",
+    "help": "How to get help",
+    "legal": "Law & rights",
+    "resources": "Resources",
+    "about": "About us",
+    "main": "Main navigation",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "language": "Language",
+    "skip": "Skip to main content"
+  },
+  "quickExit": {
+    "label": "Quick exit",
+    "short": "Exit",
+    "hint": "Instantly replaces this page with an ordinary website. Pressing Esc works too."
+  },
+  "helpBar": {
+    "lead": "In danger? Call now",
+    "leadShort": "In danger?",
+    "cta": "Emergency help",
+    "call": "Call {number}"
+  },
+  "hero": {
+    "title": "You are not alone",
+    "body": "Being harassed online is frightening, but you can get help. We're here with you — from saving evidence to legal help and emotional support.",
+    "primary": "I need help now",
+    "secondary": "I want to understand what to do first",
+    "note1": "You matter",
+    "note2": "You are brave",
+    "note3": "You can do this",
+    "illustrationAlt": "A young woman sitting calmly by a window among plants and books",
+    "rotateLead": "We're here to",
+    "rotate": [
+      "save evidence",
+      "remove content",
+      "find legal routes",
+      "ease your mind",
+      "talk to family"
+    ]
+  },
+  "features": {
+    "heading": "How we help",
+    "evidence": {
+      "title": "Save the evidence",
+      "body": "Safely keep screenshots, links, messages and more."
+    },
+    "takedown": {
+      "title": "Remove harmful content",
+      "body": "Learn how to report and take down abusive images, videos or posts."
+    },
+    "legal": {
+      "title": "Get legal help",
+      "body": "Understand cyber law, filing a complaint and routes to legal aid."
+    },
+    "support": {
+      "title": "Talk and get support",
+      "body": "Talk to counsellors, trained helpers and allies."
+    },
+    "open": "Open: {title}"
+  },
+  "steps": {
+    "title": "Steps to getting help",
+    "subtitle": "We're with you step by step. Wherever you are right now, you can start from there.",
+    "start": "Start the first step",
+    "s1": {
+      "n": "1",
+      "title": "Get yourself safe",
+      "body": "Take a breath and stay somewhere safe."
+    },
+    "s2": {
+      "n": "2",
+      "title": "Save evidence",
+      "body": "Collect screenshots and proof."
+    },
+    "s3": {
+      "n": "3",
+      "title": "Remove content",
+      "body": "Report it and request a takedown."
+    },
+    "s4": {
+      "n": "4",
+      "title": "Legal & emotional support",
+      "body": "Reach out to specialists when you need them."
+    },
+    "stepLabel": "Step {n}"
+  },
+  "family": {
+    "title": "Support for families",
+    "body": "If someone you love is being harassed online, learn how you can help. We help families be compassionate, safe and supportive.",
+    "cta": "See the family guide",
+    "illustrationAlt": "A family — a father and mother standing beside their daughter with hands on her shoulders"
+  },
+  "footer": {
+    "mission": "A Bangla-first companion that guides people facing technology-facilitated gender-based violence, and their families, from the first message to real help.",
+    "tagline": "We're here. You're not alone.",
+    "getHelp": "Get help",
+    "learn": "Learn",
+    "emergency": "Emergency numbers",
+    "evidence": "Save evidence",
+    "takedown": "Remove content",
+    "assistant": "Talk to Bondhu",
+    "awareness": "Awareness centre",
+    "family": "For families",
+    "privacy": "Privacy policy",
+    "safety": "Safety guidelines",
+    "disclaimer": "Pashe Thakbo is not an emergency service or a law firm and does not give legal advice. In danger, call 999.",
+    "humanFirst": "AI assists. Human support matters.",
+    "team": "Built by Team Last_Call (AUST & AIUB)",
+    "strip1": "Stay safe",
+    "strip2": "Get support",
+    "strip3": "We're here",
+    "backToTop": "Back to top"
+  },
+  "emergencyNumbers": {
+    "999": "National emergency",
+    "109": "Violence against women and children",
+    "1098": "Child Helpline",
+    "pcsw": "Police Cyber Support for Women (PCSW)"
+  },
+  "emergency": {
+    "title": "If you're in danger right now, call now",
+    "body": "Tapping a number opens your phone's dialler. You decide whom to call — we never call or message anyone on your behalf.",
+    "callNow": "Call",
+    "notFault": "This is not your fault.",
+    "exitTitle": "About quick exit",
+    "exitBody": "The “Quick exit” button instantly replaces this page with an ordinary website. It cannot erase your browser history and cannot guarantee complete privacy. If you can, use a private/incognito window.",
+    "notService": "Pashe Thakbo is a guide, not an emergency service.",
+    "back": "Back to home",
+    "talk": "Talk to Bondhu"
+  },
+  "bondhu": {
+    "label": "Talk to Bondhu",
+    "hint": "Tap to open the chat. Hold for 1 second to open emergency help. You can also drag it elsewhere.",
+    "holding": "Opening emergency help…",
+    "emergency": "Emergency help"
+  },
+  "pending": {
+    "badge": "In progress",
+    "body": "This section is still being built. We don't want to show you incomplete information, so it will appear here when it's ready.",
+    "meanwhile": "If you need help in the meantime:",
+    "home": "Back to home",
+    "pages": {
+      "help": "How to get help",
+      "assistant": "Bondhu — your companion",
+      "evidence": "Evidence kit",
+      "takedown": "Content takedown guide",
+      "legal": "Law & rights",
+      "resources": "Find help",
+      "family": "How to stand by your loved one",
+      "awareness": "Awareness centre",
+      "about": "About us",
+      "privacy": "Privacy policy",
+      "safety": "Safety guidelines"
+    }
+  },
+  "notFound": {
+    "title": "We couldn't find this page",
+    "body": "The link may be wrong or the page may have moved."
+  },
+  "belief": {
+    "eyebrow": "First, know this",
+    "title": "This is not your fault",
+    "quote": "If someone uses your photos, information or trust to frighten you, the responsibility is entirely <mark>theirs — not yours</mark>.",
+    "quoteNote": "We will never ask what you posted, whom you trusted or why you replied.",
+    "feelings": [
+      "Fear",
+      "Shame",
+      "Anger",
+      "Feeling numb"
+    ],
+    "feelingsNote": "— these are all normal reactions.",
+    "p2rest": "You don't have to sit with these feelings alone; we'll guide you step by step, and <b>every decision stays in your hands</b>.",
+    "promises": [
+      {
+        "title": "No blame",
+        "body": "You will never be blamed"
+      },
+      {
+        "title": "No identity needed",
+        "body": "No name, number or login needed"
+      },
+      {
+        "title": "At your pace",
+        "body": "Stop or go back at any time"
+      }
+    ],
+    "titlePre": "This is",
+    "titleMark": "not",
+    "titlePost": "your fault",
+    "salutation": "Dear you,",
+    "signature": "— Pashe Thakbo",
+    "feelingsTitle": "Whatever you feel is normal",
+    "promisesTitle": "Our promise"
+  },
+  "abuse": {
+    "eyebrow": "Recognise it",
+    "title": "Online abuse takes many forms",
+    "subtitle": "Knowing what it's called makes it easier to find the right help. Does any of these match what you're going through?",
+    "cta": "Is one of these happening? Let's look together",
+    "items": {
+      "sextortion": {
+        "title": "Sextortion",
+        "body": "Threatening to share private photos or videos to demand money, more images or something else."
+      },
+      "leaked": {
+        "title": "Leaked private images",
+        "body": "Sharing or posting intimate photos or videos without your consent."
+      },
+      "deepfake": {
+        "title": "Deepfakes",
+        "body": "Using AI with your face or voice to make fake images, videos or audio."
+      },
+      "fake": {
+        "title": "Fake profiles",
+        "body": "Opening an account with your name or photos and speaking as you."
+      },
+      "hacked": {
+        "title": "Hacked accounts",
+        "body": "Someone else taking control of your Facebook, email or other accounts."
+      },
+      "stalking": {
+        "title": "Online stalking",
+        "body": "Repeated messages, monitoring, or tracking where you are."
+      },
+      "threats": {
+        "title": "Threats & harassment",
+        "body": "Intimidating messages, abuse or threats to hurt you."
+      },
+      "doxxing": {
+        "title": "Doxxing",
+        "body": "Publicly spreading your address, phone number or private details."
+      }
+    },
+    "titlePre": "Online abuse takes",
+    "titleHand": "many forms",
+    "flipHint": "Flip to read",
+    "flipBack": "Flip back"
+  },
+  "bondhuIntro": {
+    "eyebrow": "Bondhu — your companion",
+    "p1": "Bangla, Banglish or English — write in whatever feels comfortable. Bondhu tries to understand what's happening, checks with you, then shows a step-by-step plan.",
+    "p2": "Bondhu is an AI guide — not a lawyer or counsellor. That's why every plan ends with a real person or service to contact.",
+    "cta": "Talk to Bondhu",
+    "example": "Example · fictional conversation",
+    "online": "Here with you",
+    "bot1": "You've come to the right place. This is not your fault.",
+    "bot2": "It sounds like sextortion. Did I get that right? If you like, let's first keep the evidence safe.",
+    "chip1": "Yes, that's right",
+    "chip2": "Something else",
+    "titleA": "Write it however",
+    "titleB": "it comes to you",
+    "langs": [
+      "বাংলা",
+      "Banglish",
+      "English"
+    ],
+    "userMsgs": [
+      "ও আমার ছবি দিয়ে টাকা চাইছে, না দিলে সবাইকে পাঠাবে",
+      "o amar chobi diye taka chaitese, na dile sobaike pathabe",
+      "He's demanding money with my photos and says he'll send them to everyone"
+    ],
+    "features": [
+      {
+        "title": "Any language",
+        "body": "Bangla, Banglish or English — Bondhu tries to understand all three."
+      },
+      {
+        "title": "A step-by-step plan",
+        "body": "It checks what's happening with you, then shows what to do next."
+      },
+      {
+        "title": "A real person at the end",
+        "body": "Every plan ends with a person or service you can contact."
+      }
+    ],
+    "badgeSaved": "Chats aren't saved",
+    "badgeLogin": "No login needed",
+    "typing": "Bondhu is typing…",
+    "inputHint": "Type here…",
+    "nowShowing": "Now showing"
+  },
+  "privacy": {
+    "eyebrow": "Your safety, your control",
+    "p1": "Pashe Thakbo is being built so your identity isn't stored anywhere. Evidence photos never leave your phone — a digital fingerprint (SHA-256) is made on the phone itself, which can later show the file hasn't been changed.",
+    "p2": "Remember: a fingerprint only shows the file is unchanged — not whether the event happened.",
+    "cta": "Evidence kit",
+    "titleA": "What you share",
+    "titleB": "stays yours",
+    "settingsTitle": "Pashe Thakbo privacy settings",
+    "on": "On",
+    "off": "Off",
+    "settings": [
+      "Login or registration",
+      "Saving your chats",
+      "Uploading evidence images",
+      "One-tap quick exit"
+    ],
+    "labTitle": "See a fingerprint yourself",
+    "labHint": "Type something below — change a single letter and the whole fingerprint changes.",
+    "labDefault": "My screenshot — 12 December",
+    "labInputLabel": "Sample text",
+    "hashLabel": "SHA-256 fingerprint",
+    "labLocal": "Calculated right here in your browser — nothing is sent anywhere.",
+    "badge": "Only on your phone"
+  },
+  "human": {
+    "eyebrow": "AI assists, people matter",
+    "p1": "Legal aid, counselling, police cyber support or a trusted loved one — we help you reach the right people.",
+    "p2": "We never contact anyone on your behalf.",
+    "cta": "Find help",
+    "titlePre": "In the end,",
+    "titleMark": "people",
+    "titlePost": "stand beside you",
+    "center": "You",
+    "nodes": [
+      {
+        "title": "Legal aid",
+        "sub": "Understand complaints and legal routes"
+      },
+      {
+        "title": "Counselling",
+        "sub": "A safe place to ease your mind"
+      },
+      {
+        "title": "Police cyber support",
+        "sub": "PCSW · 01320-000888"
+      },
+      {
+        "title": "A trusted loved one",
+        "sub": "Someone you rely on"
+      }
+    ],
+    "choiceLead": "You decide —",
+    "choices": [
+      "whom to tell",
+      "when to tell",
+      "how much to share"
+    ]
+  },
+  "closing": {
+    "title": "Wherever you start, you're not alone",
+    "body": "One small step today is enough. Whenever you're ready, we're right here.",
+    "secondary": "See emergency numbers"
+  },
+  "scenes": {
+    "teaStall": {
+      "caption": "Chats at the tea stall",
+      "alt": "A student taking a cup of tea from the vendor at a campus tea stall, with a friend beside her"
+    },
+    "campusWalk": {
+      "caption": "Walking together",
+      "alt": "Two friends holding books, smiling as they walk along a tree-lined brick path on campus"
+    },
+    "library": {
+      "caption": "Learning together",
+      "alt": "Three friends sitting on the library floor studying together with papers and a laptop"
+    },
+    "campusSteps": {
+      "caption": "Friends who listen",
+      "alt": "Four friends sitting on the steps of an old campus building, chatting over snacks"
+    },
+    "banyanBench": {
+      "caption": "A quiet moment for yourself",
+      "alt": "A young woman sitting on a bench under a banyan tree, calmly writing in a notebook"
+    },
+    "noticeBoard": {
+      "caption": "Finding the right information",
+      "alt": "Two students in an arched corridor pointing at a notice on the board and talking"
+    },
+    "campusGate": {
+      "caption": "Moving forward together",
+      "alt": "Four friends laughing as they walk out through the campus gate in the evening light"
+    },
+    "family": {
+      "caption": "When family stands by you",
+      "alt": "A family — a father and mother standing beside their daughter with hands on her shoulders"
+    }
+  },
+  "gallery": {
+    "eyebrow": "We're in this together",
+    "p1": "A tea-stall chat, a corner of the library, a walk across campus — these everyday places are where friends become each other's support.",
+    "p2": "Whatever happened online, you have every right to your life, your friendships and your future. Pashe Thakbo wants to make that path a little easier.",
+    "swipe": "Swipe to see more",
+    "titleA": "Fear gets smaller",
+    "titleB": "when someone stands beside you",
+    "album": "Small everyday moments"
+  },
+  "marquee": {
+    "one": [
+      "This is not your fault",
+      "You are not alone",
+      "Asking for help takes courage",
+      "The choice is yours",
+      "Save evidence, stay safe",
+      "We're always here"
+    ],
+    "two": [
+      "Trust yourself",
+      "One step at a time",
+      "Your voice matters",
+      "The shame isn't yours",
+      "One small step today is enough"
+    ]
+  },
+  "howTo": {
+    "eyebrow": "The River Route",
+    "title": "How to get help",
+    "desc": "No login, nothing saved. Five steps from your first message to real help.",
+    "switchLabel": "Who are you looking for help for?",
+    "paths": {
+      "survivor": "It's happening to me",
+      "family": "It's happening to someone I care about"
+    },
+    "stepWord": "Step {n}",
+    "journeys": {
+      "survivor": {
+        "reassure": "This is not your fault.",
+        "steps": [
+          {
+            "title": "Your safety first",
+            "body": "We ask if you're safe now. If not, emergency numbers come first."
+          },
+          {
+            "title": "Tell Bondhu in your words",
+            "body": "Bangla, Banglish or English. No names or numbers needed."
+          },
+          {
+            "title": "We check we understood",
+            "body": "Bondhu never guesses. It asks if it understood you right."
+          },
+          {
+            "title": "Your step-by-step plan",
+            "body": "Every step comes with a verified source and the date it was checked."
+          },
+          {
+            "title": "Reach real help",
+            "body": "Save evidence, get images removed, draft a complaint, find helplines and counselling."
+          }
+        ]
+      },
+      "family": {
+        "reassure": "This is not her fault.",
+        "steps": [
+          {
+            "title": "Her safety first",
+            "body": "Is she safe right now? If not, emergency numbers come first."
+          },
+          {
+            "title": "Tell us what you know",
+            "body": "In your own words, as much as you know."
+          },
+          {
+            "title": "We check we understood",
+            "body": "Bondhu never guesses — it asks."
+          },
+          {
+            "title": "How to stand by her",
+            "body": "What to say, what not to say; practise first if you like."
+          },
+          {
+            "title": "Get help together",
+            "body": "With her consent, the same evidence, complaint and helpline tools."
+          }
+        ]
+      }
+    },
+    "preview": {
+      "fictional": "Fictional example",
+      "safetyQ": {
+        "survivor": "Are you safe right now?",
+        "family": "Is she safe right now?"
+      },
+      "yes": "Yes",
+      "no": "No",
+      "notSure": "Not sure",
+      "safetyNo": "Emergency numbers come first: 999 · 109 · 1098",
+      "safetyNotSure": "Even when unsure, we show the numbers first.",
+      "safetyYes": "Okay, let's go to the next step.",
+      "chat": {
+        "survivor": "o amar chobi diye taka chaitese",
+        "family": "amar meye ke keu chobi niye bhoy dekhacche"
+      },
+      "chatTap": "Just an example — nothing was sent or saved.",
+      "confirm": {
+        "survivor": "It sounds like someone is demanding money by threatening to share photos. Right?",
+        "family": "It sounds like someone is frightening your loved one with photos. Right?"
+      },
+      "confirmYes": "Yes",
+      "confirmNo": "Not quite",
+      "confirmedYes": "Okay, we'll go with that.",
+      "confirmedNo": "Tell us a bit more — we'll check again.",
+      "planLabel": "Sample plan",
+      "planNext": {
+        "survivor": "Next: keep screenshots and links safe",
+        "family": "Next: listen calmly, don't blame"
+      },
+      "sourceChip": "Verified source",
+      "dateChip": "Last checked",
+      "sourceReveal": "In a real plan, the source's name and last-checked date appear here.",
+      "services": [
+        "PCSW",
+        "Legal aid",
+        "Counselling"
+      ],
+      "servicesNote": "Opening hours are shown only when verified data exists."
+    },
+    "ghat": "Loved ones beside you",
+    "promisesTitle": "Our promise",
+    "promises": [
+      "No login",
+      "Chats aren't saved",
+      "Photos stay on your phone",
+      "Quick exit"
+    ],
+    "ctaStart": "Start getting help",
+    "ctaExample": "See an example",
+    "closing": "You are not alone. We'll walk beside you, one step at a time.",
+    "emergencyTitle": "In danger right now?",
+    "emergencyNote": "Pashe Thakbo is a guide, not an emergency service, a lawyer or a counsellor.",
+    "call": "Call",
+    "dialog": {
+      "title": "Fictional example",
+      "intro": "See how Rina (a fictional name and case) reaches help in five steps.",
+      "prev": "Previous",
+      "next": "Next",
+      "close": "Close",
+      "done": "Done",
+      "stepOf": "Step {n} of {total}",
+      "steps": [
+        {
+          "title": "Safety check",
+          "body": "Rina is first asked whether she is safe right now. She says “yes”, so we move on. If she had said “no”, 999, 109 and 1098 would have come first."
+        },
+        {
+          "title": "Her message",
+          "body": "She writes in Banglish: “o amar chobi diye taka chaitese, na dile sobaike pathabe.” No name or number is needed."
+        },
+        {
+          "title": "Checking we understood",
+          "body": "Bondhu asks: “It sounds like someone is demanding money by threatening to share photos — right?” Rina says “yes”. Bondhu never assumes on its own."
+        },
+        {
+          "title": "Sample plan",
+          "body": "1. Don't send money. 2. Keep screenshots, links and profile addresses safe. 3. Learn the routes to get images removed. In a real plan every step carries a verified source and date."
+        },
+        {
+          "title": "Human help",
+          "body": "If she wants, Rina can contact PCSW (01320-000888), legal aid or counselling. Whom to tell, and when, is her decision. We never contact anyone on her behalf."
+        }
+      ]
+    }
+  },
+  "start": {
+    "eyebrow": "Start getting help",
+    "pathLabel": "Your path",
+    "change": "Change path",
+    "yesTitle": "Good — we're relieved you're safe.",
+    "yesBody": "The next steps (telling us in your words, checking we understood, your plan) are still being built. Meanwhile you can look at:",
+    "notSureTitle": "If you're not sure, keep these numbers close first.",
+    "toBondhu": "Talk to Bondhu",
+    "toEvidence": "Evidence kit",
+    "back": "Go back"
+  },
+  "legalPage": {
+    "eyebrow": "Law & rights",
+    "title": "Your rights, in plain words",
+    "intro": "What help exists for online abuse — with reliable sources. Every fact carries its source and last-checked date.",
+    "disclaimer": "This is general information, not legal advice. For your situation, talk to a lawyer or a legal aid organisation.",
+    "heroChips": [
+      "Reliable sources",
+      "Last-checked dates",
+      "No login"
+    ],
+    "band": [
+      "This is not your fault.",
+      "Seeking help is your decision.",
+      "You can decide with full information.",
+      "At your pace, your way."
+    ],
+    "bandNote": "These are our commitments — not legal statements.",
+    "status": {
+      "verified": "Verified",
+      "under_review": "Under review",
+      "outdated": "Outdated",
+      "missing_source": "Missing source",
+      "general": "General info"
+    },
+    "reviewNotice": "Legal information for this topic is being reviewed.",
+    "outdatedNotice": "This information may be out of date, so it isn't shown as current law.",
+    "source": "Source",
+    "checked": "Last checked",
+    "reviewedBy": "Reviewed by",
+    "libraryOffline": "The verified legal library isn't connected yet — so no legal claims are shown.",
+    "topics": {
+      "title": "What would you like to know about?",
+      "subtitle": "Pick a topic — we'll show related information, steps and tools.",
+      "audience": "For whom?",
+      "adult": "Adult (18+)",
+      "under18": "Under 18",
+      "under18Note": "If under 18, you can also contact the Child Helpline:",
+      "tools": "Tools that may help",
+      "related": "Information and what to do",
+      "items": {
+        "sextortion": {
+          "label": "Sextortion",
+          "desc": "Threatening to share private images to demand money or something else."
+        },
+        "ncii": {
+          "label": "Non-consensual image sharing",
+          "desc": "Sharing intimate images or videos without consent."
+        },
+        "deepfake": {
+          "label": "Deepfake abuse",
+          "desc": "Fake content made with someone's face or voice using AI or editing."
+        },
+        "fake": {
+          "label": "Fake profile",
+          "desc": "An account opened with someone's name or photos."
+        },
+        "hacked": {
+          "label": "Account hacking",
+          "desc": "Someone else taking control of an account."
+        },
+        "stalking": {
+          "label": "Cyberstalking",
+          "desc": "Repeated monitoring, messages or location tracking."
+        },
+        "threats": {
+          "label": "Online threats",
+          "desc": "Messages that frighten or threaten harm."
+        },
+        "doxxing": {
+          "label": "Doxxing",
+          "desc": "Publicly spreading an address, number or private details."
+        },
+        "harassment": {
+          "label": "Cyber harassment",
+          "desc": "Abuse, humiliation or pile-on harassment."
+        },
+        "identity": {
+          "label": "Identity misuse",
+          "desc": "Using someone's identity or photos without permission."
+        },
+        "unwanted": {
+          "label": "Unwanted sexual content",
+          "desc": "Sending sexual messages, images or links without consent."
+        },
+        "coercion": {
+          "label": "Digital coercion and fraud",
+          "desc": "Using deception or pressure to force someone into something."
+        }
+      }
+    },
+    "tools": {
+      "evidence": "Evidence kit",
+      "takedown": "Takedown guide",
+      "help": "Start getting help",
+      "emergency": "Emergency numbers",
+      "family": "Family guide"
+    },
+    "categories": {
+      "title": "Browse by category",
+      "subtitle": "These are categories to find information — not legal statements on their own.",
+      "count": "{n} verified items",
+      "items": {
+        "privacy": {
+          "letter": "A",
+          "title": "Digital privacy rights",
+          "subs": [
+            "Personal information protection",
+            "Privacy and confidentiality",
+            "Unauthorized access",
+            "Sharing private information",
+            "Personal identity misuse"
+          ]
+        },
+        "image": {
+          "letter": "B",
+          "title": "Image and content rights",
+          "subs": [
+            "Consent and image sharing",
+            "Non-consensual intimate imagery",
+            "Deepfake images and videos",
+            "Content removal options",
+            "Platform reporting"
+          ]
+        },
+        "safety": {
+          "letter": "C",
+          "title": "Online safety and harassment",
+          "subs": [
+            "Cyberstalking",
+            "Threatening messages",
+            "Repeated unwanted contact",
+            "Online humiliation",
+            "Digital intimidation"
+          ]
+        },
+        "child": {
+          "letter": "D",
+          "title": "Child protection",
+          "subs": [
+            "Under-18 online exploitation",
+            "Child sexual abuse material",
+            "Online grooming and coercion",
+            "Child privacy",
+            "Reporting and child protection assistance"
+          ]
+        },
+        "reporting": {
+          "letter": "E",
+          "title": "Reporting and legal support",
+          "subs": [
+            "Preparing a complaint",
+            "Evidence preservation",
+            "Legal aid",
+            "Police Cyber Support for Women",
+            "Complaint follow-up",
+            "Understanding GD and case procedures"
+          ]
+        },
+        "survivor": {
+          "letter": "F",
+          "title": "Survivor protection",
+          "subs": [
+            "Confidentiality",
+            "Identity protection",
+            "Non-blaming support",
+            "Access to legal assistance",
+            "Informed decision-making"
+          ]
+        }
+      },
+      "subtopics": "Topics in this category"
+    },
+    "rights": {
+      "title": "Know your rights",
+      "subtitle": "Each card shows information from verified sources only.",
+      "more": "Learn more",
+      "panel": {
+        "what": "What this means",
+        "who": "Who it applies to",
+        "steps": "Steps that may be available",
+        "close": "Close",
+        "notEstablished": "Without a verified source, this isn't shown as an established right."
+      },
+      "items": {
+        "privacy": {
+          "title": "Privacy and confidentiality",
+          "desc": "Verified information on how your information and identity can be protected."
+        },
+        "assistance": {
+          "title": "Right to seek assistance",
+          "desc": "Verified information on where and how to seek help."
+        },
+        "evidence": {
+          "title": "Evidence and documentation",
+          "desc": "Verified information on keeping and using evidence."
+        },
+        "legalaid": {
+          "title": "Access to free legal aid",
+          "desc": "Verified information on where free legal aid is available."
+        },
+        "child": {
+          "title": "Child protection",
+          "desc": "Verified information on protecting under-18s."
+        },
+        "complaint": {
+          "title": "Complaint and reporting information",
+          "desc": "Verified information on how to complain or report."
+        }
+      },
+      "hint": "Hover or tap — details open"
+    },
+    "docs": {
+      "title": "Laws and important documents",
+      "subtitle": "Important laws and documents related to online abuse — each with its official source. No sections or penalties are interpreted here.",
+      "search": "Search documents",
+      "all": "All",
+      "type": "Type",
+      "act": "Act",
+      "authority": "Source authority",
+      "open": "Open official source",
+      "none": "No documents found",
+      "cats": {
+        "cyber": "Cyber",
+        "content": "Content",
+        "general": "General criminal",
+        "women": "Women and children",
+        "child": "Child protection",
+        "legalaid": "Legal aid",
+        "procedure": "Evidence & procedure",
+        "privacy": "Privacy & data",
+        "constitution": "Constitution"
+      },
+      "candidates": {
+        "cso2025": {
+          "name": "Cyber Security Ordinance 2025",
+          "cat": "cyber"
+        },
+        "pornography2012": {
+          "name": "Pornography Control Act 2012",
+          "cat": "content"
+        },
+        "penal1860": {
+          "name": "Penal Code 1860",
+          "cat": "general"
+        },
+        "women2000": {
+          "name": "Prevention of Oppression Against Women and Children Act 2000",
+          "cat": "women"
+        },
+        "children2013": {
+          "name": "Children Act 2013",
+          "cat": "child"
+        },
+        "legalaid2000": {
+          "name": "Legal Aid Services Act 2000",
+          "cat": "legalaid"
+        },
+        "evidence2022": {
+          "name": "Evidence (Amendment) Act 2022",
+          "cat": "procedure"
+        },
+        "pdpo2025": {
+          "name": "Personal Data Protection Ordinance 2025",
+          "cat": "privacy"
+        },
+        "domestic2010": {
+          "name": "Domestic Violence (Prevention and Protection) Act 2010",
+          "cat": "women"
+        },
+        "ict2006": {
+          "name": "Information and Communication Technology Act 2006",
+          "cat": "cyber"
+        },
+        "telecom2001": {
+          "name": "Bangladesh Telecommunication Act 2001",
+          "cat": "cyber"
+        },
+        "crpc1898": {
+          "name": "Code of Criminal Procedure 1898",
+          "cat": "procedure"
+        },
+        "trafficking2012": {
+          "name": "Prevention and Suppression of Human Trafficking Act 2012",
+          "cat": "women"
+        },
+        "constitution": {
+          "name": "Constitution of the People's Republic of Bangladesh",
+          "cat": "constitution"
+        }
+      },
+      "pick": "Pick a book",
+      "shelfHint": "Tap a book on the shelf to see its details"
+    },
+    "checklist": {
+      "title": "Prepare for legal assistance",
+      "optional": "You do not have to complete every step.",
+      "progress": "{done} of {total} done",
+      "reset": "Reset",
+      "print": "Print",
+      "privacy": "This list stays on this page only — nothing is sent or saved.",
+      "printWarn": "Before printing: is this device or printer shared? Others may see the printed page.",
+      "printGo": "Print anyway",
+      "cancel": "Cancel",
+      "items": [
+        "I have saved relevant messages",
+        "I have recorded relevant URLs",
+        "I have noted important dates",
+        "I have identified the platform involved",
+        "I have written down what happened",
+        "I know which support service I want to contact",
+        "I have considered my immediate safety"
+      ],
+      "complete": "Well done — you've thought about every item. Move on only when you're ready."
+    },
+    "draft": {
+      "title": "What to prepare before a complaint?",
+      "label": "Preliminary complaint draft — not an official complaint.",
+      "guide": [
+        "What happened",
+        "When it happened",
+        "Which platform was involved",
+        "What evidence is available",
+        "Whether there is an immediate safety concern",
+        "Which support service you want to contact"
+      ],
+      "summary": "What happened (briefly)",
+      "summaryHint": "Write in your own words. Names or numbers are not needed.",
+      "platform": "Platform",
+      "choose": "Choose (optional)",
+      "from": "Since when (approx.)",
+      "to": "Until when (approx.)",
+      "evidence": "What evidence is available",
+      "safety": "Is there a safety risk right now?",
+      "safetyOpts": [
+        "No",
+        "Yes",
+        "Not sure"
+      ],
+      "safetyYes": "If you're at risk, contact the emergency numbers first.",
+      "service": "Which service you want to contact",
+      "serviceOpts": [
+        "Police Cyber Support (PCSW)",
+        "Legal aid organisation",
+        "Local police station",
+        "Not decided yet"
+      ],
+      "review": "Review draft",
+      "edit": "Edit again",
+      "copy": "Copy",
+      "copied": "Copied",
+      "clear": "Clear all",
+      "privacy": "This draft is never sent, saved or shown to any AI. Copying puts it only on your clipboard.",
+      "notFiled": "Remember: this is only for your preparation — it does not file any complaint.",
+      "empty": "(empty)",
+      "platforms": [
+        "Facebook",
+        "Messenger",
+        "Instagram",
+        "WhatsApp",
+        "Imo",
+        "TikTok",
+        "YouTube",
+        "Telegram",
+        "X (Twitter)",
+        "Email",
+        "Other"
+      ]
+    },
+    "aid": {
+      "title": "Free legal aid",
+      "more": "More sources of help",
+      "less": "Show less",
+      "pending": "Contact details under review",
+      "phone": "Phone",
+      "website": "Website",
+      "hours": "Hours",
+      "services": {
+        "nlaso": "National Legal Aid Services Organization (NLASO)",
+        "blast": "BLAST",
+        "ask": "Ain o Salish Kendra (ASK)",
+        "pcsw": "Police Cyber Support for Women (PCSW)",
+        "childprot": "Child protection services",
+        "helpline109": "National Helpline 109"
+      },
+      "primary": [
+        "nlaso",
+        "blast"
+      ],
+      "secondary": [
+        "pcsw",
+        "helpline109",
+        "ask",
+        "childprot"
+      ],
+      "ticket": "Help ticket",
+      "email": "Email"
+    },
+    "faq": {
+      "title": "Frequently asked questions",
+      "pending": "The answer to this question is being reviewed.",
+      "items": [
+        {
+          "q": "Can I get free legal aid?"
+        },
+        {
+          "q": "Can I get advice even without evidence?"
+        },
+        {
+          "q": "Can I talk to a lawyer before filing a complaint?"
+        },
+        {
+          "q": "What is the process for an online complaint?"
+        },
+        {
+          "q": "What do I do if someone publishes my private information?"
+        },
+        {
+          "q": "What do I do if my account is hacked?"
+        },
+        {
+          "q": "What can happen after a complaint?"
+        },
+        {
+          "q": "What if I don't want to complain right now?"
+        },
+        {
+          "q": "What if I'm outside the country?"
+        },
+        {
+          "q": "How can my identity be protected?"
+        }
+      ],
+      "you": "You",
+      "bondhu": "Bondhu",
+      "pick": "Pick a question",
+      "typing": "Bondhu is typing…",
+      "next": "Next question"
+    },
+    "emergencyTitle": "If you're in danger now",
+    "seedNote": "This information was gathered by the Pashe Thakbo team from official and reliable sources (last checked 6 December 2026). It is general information, not legal advice — lawyer review is in progress.",
+    "trust": {
+      "title": "About the information on this page",
+      "items": [
+        {
+          "k": "sources",
+          "t": "Official and reliable sources",
+          "d": "Every fact links to its source."
+        },
+        {
+          "k": "checked",
+          "t": "Last checked: 6 December 2026",
+          "d": "Updated regularly."
+        },
+        {
+          "k": "review",
+          "t": "Lawyer review in progress",
+          "d": "Badges change once reviewed."
+        },
+        {
+          "k": "advice",
+          "t": "General information, not legal advice",
+          "d": "Your situation may be different."
+        }
+      ],
+      "cta": "Want to talk about your own situation? Free legal advice:",
+      "call": "Call"
+    }
+  }
+}

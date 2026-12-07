@@ -1,0 +1,103 @@
+"use client";
+
+import { Check, ChevronDown, Globe } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { useTranslations } from "next-intl";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { locales, localeNames } from "@/lib/i18n/config";
+import { useLocaleSwitch } from "@/lib/i18n/LocaleProvider";
+
+export function LanguageSwitcher({ className = "" }: { className?: string }) {
+  const t = useTranslations("nav");
+  const { locale, setLocale } = useLocaleSwitch();
+  const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    const current = locales.indexOf(locale);
+    requestAnimationFrame(() => itemRefs.current[current]?.focus());
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open, locale]);
+
+  const onMenuKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const idx = itemRefs.current.findIndex((el) => el === document.activeElement);
+    if (e.key === "Escape") {
+      e.preventDefault(); // keep Esc from triggering quick exit while the menu is open
+      setOpen(false);
+      buttonRef.current?.focus();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const dir = e.key === "ArrowDown" ? 1 : -1;
+      itemRefs.current[(idx + dir + locales.length) % locales.length]?.focus();
+    } else if (e.key === "Tab") {
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div ref={rootRef} className={`relative ${className}`} onKeyDown={open ? onMenuKey : undefined}>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={menuId}
+        aria-label={`${t("language")}: ${localeNames[locale]}`}
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-white/70 px-4 text-[15px] font-medium text-ink shadow-[0_1px_0_rgb(255_255_255/0.8)_inset] transition hover:border-teal/30 hover:bg-white"
+      >
+        <Globe className="size-[18px] text-teal" aria-hidden="true" />
+        <span lang={locale}>{localeNames[locale]}</span>
+        <ChevronDown
+          className={`size-4 text-muted transition-transform ${open ? "rotate-180" : ""}`}
+          aria-hidden="true"
+        />
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            id={menuId}
+            role="menu"
+            aria-label={t("language")}
+            initial={{ opacity: 0, y: -6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.98 }}
+            transition={{ duration: 0.16 }}
+            className="absolute right-0 z-50 mt-2 w-44 origin-top-right rounded-2xl border border-line bg-white p-1.5 shadow-lift"
+          >
+            {locales.map((l, i) => (
+              <button
+                key={l}
+                ref={(el) => {
+                  itemRefs.current[i] = el;
+                }}
+                type="button"
+                role="menuitemradio"
+                aria-checked={l === locale}
+                lang={l}
+                onClick={() => {
+                  setLocale(l);
+                  setOpen(false);
+                  buttonRef.current?.focus();
+                }}
+                className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-[15px] text-ink hover:bg-sage focus-visible:bg-sage"
+              >
+                {localeNames[l]}
+                {l === locale && <Check className="size-4 text-teal" aria-hidden="true" />}
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
