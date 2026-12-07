@@ -1,0 +1,10 @@
+,sextortion,leaked_image,deepfake,fake_profile,hacked,stalking,threats,doxxing,unclear
+sextortion,89,5,1,0,0,0,1,0,28
+leaked_image,0,88,2,0,0,0,0,0,32
+deepfake,0,0,99,1,0,0,0,0,7
+fake_profile,1,0,3,106,1,0,0,0,11
+hacked,0,0,1,1,60,1,0,0,57
+stalking,0,0,0,1,0,56,0,0,62
+threats,1,0,0,0,0,1,83,0,21
+doxxing,0,1,0,1,0,4,0,70,34
+unclear,0,0,0,1,0,0,0,0,154

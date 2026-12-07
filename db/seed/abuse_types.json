@@ -1,0 +1,50 @@
+[
+  {
+    "code": "sextortion",
+    "name_en": "Sextortion",
+    "name_bn": "ছবি দিয়ে ব্ল্যাকমেইল",
+    "card_order": 1
+  },
+  {
+    "code": "leaked_image",
+    "name_en": "Leaked intimate image",
+    "name_bn": "ব্যক্তিগত ছবি ছড়িয়ে দেওয়া",
+    "card_order": 2
+  },
+  {
+    "code": "deepfake",
+    "name_en": "Deepfake or AI-made image",
+    "name_bn": "এআই দিয়ে বানানো ভুয়া ছবি",
+    "card_order": 3
+  },
+  {
+    "code": "fake_profile",
+    "name_en": "Fake profile or impersonation",
+    "name_bn": "আমার নামে ভুয়া আইডি",
+    "card_order": 4
+  },
+  {
+    "code": "hacked",
+    "name_en": "Account hacked",
+    "name_bn": "অ্যাকাউন্ট হ্যাক",
+    "card_order": 5
+  },
+  {
+    "code": "stalking",
+    "name_en": "Stalking or tracking",
+    "name_bn": "লোকেশন দিয়ে নজরদারি",
+    "card_order": 6
+  },
+  {
+    "code": "threats",
+    "name_en": "Harassing messages or threats",
+    "name_bn": "হুমকি ও হয়রানিমূলক মেসেজ",
+    "card_order": 7
+  },
+  {
+    "code": "doxxing",
+    "name_en": "Personal details exposed",
+    "name_bn": "ব্যক্তিগত তথ্য ফাঁস",
+    "card_order": 8
+  }
+]

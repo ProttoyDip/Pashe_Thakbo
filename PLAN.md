@@ -118,3 +118,7 @@ gantt
 3. Supervised pilot with a partner organisation and trained counsellors on call.
 4. PWA / Android app and an offline content pack.
 5. A content board that re-checks every library row every quarter.
+
+## 8. Open tasks (8 Dec)
+
+- **Danger check before classification.** In the frontend this is done: `detectCrisis` runs before PII scrubbing and classification (`frontend/components/chat/ChatExperience.tsx:182-185`), and the safety check's "danger" answer opens the crisis screen. The backend still needs the same check in `/api/chat` before the classifier and the LLM (backend Phase 3, task 1).

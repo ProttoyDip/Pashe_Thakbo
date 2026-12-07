@@ -1,0 +1,16 @@
+# data, weights, keys: never commit
+data/
+build/
+results/kaggle/
+ml/model/
+*.safetensors
+*.bin
+*.pt
+.venv
+.env
+kaggle.json
+__pycache__/
+.pytest_cache/
+*.pyc
+results/cpu/
+results/v2/int8/

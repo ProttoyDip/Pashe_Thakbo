@@ -57,6 +57,20 @@ Online abuse — sextortion, leaked images, deepfakes, fake profiles, hacked acc
 
 ## 🧭 What's inside
 
+- 🛡️ **No login, nothing to sign up for.** It starts with a safety check, then two optional questions (age band and gender).
+- 🧭 **Two paths:** *"It's happening to me"* and *"It's happening to someone I care about."*
+- 🧠 **Understands Bangla, Banglish and English.** An XLM-R classifier sorts the message into 8 abuse types: sextortion, leaked image, deepfake, fake profile, hacked account, stalking, threats and doxxing. If the message is unclear or it isn't confident, it asks instead of guessing. Test macro-F1 0.985 (95% CI 0.974–0.995, n = 540) on synthetic data from an unseen writer ([model card](docs/MODEL_CARD.md), [results](#results)).
+- 🤖 **An agent with 6 tools:**
+  1. **Verified library:** laws, steps and services, each with a source and the date it was last checked
+  2. **Evidence kit:** a screenshot checklist with SHA-256 fingerprints, computed on the device
+  3. **Takedown guide:** StopNCII.org for adults, *Take It Down* for under-18s
+  4. **Complaint draft:** a ready-to-edit complaint for PCSW or the police
+  5. **Help finder:** helplines, legal aid and counselling, with opening hours
+  6. **Family coach:** what to say and what not to say, based on WHO LIVES, with optional role-play practice
+- 👀 **Bondhu, the helper face:** tap it to chat; hold it for 1 second to open the emergency screen. It never calls anyone automatically.
+- 🚪 **Quick exit** on every screen, a help bar that is always visible, and crisis screens with no motion at all.
+- 📣 **Awareness landing page:** facts, warning-sign cards, a 60-second quiz, myth-or-fact cards and a pledge with a profile-picture frame.
+
 Every page works on a cheap Android phone, in Bangla (default) or English, with **no login** and **nothing saved on a server**.
 
 | | Page | Route | What it does | Status |
@@ -131,7 +145,11 @@ flowchart LR
     W --> L[(Verified library<br/>seed · or Supabase with RLS)]
     W --> P[Pure rule modules<br/>chat · evidence · takedown · family<br/>unit-tested]
     W --> D[On-device tools<br/>SHA-256 · ZIP/CSV · tracker]
-    W -. optional, scrubbed text only .-> C[Classifier service<br/>NEXT_PUBLIC_CLASSIFIER_URL]
+    W -. scrubbed text .-> G[API gateway · FastAPI :8080]
+    G --> ML[ML service · FastAPI<br/>XLM-R large, 8 types + unclear]
+    G -. being built .-> AG[Agent · LLM<br/>6 tools + output guard]
+    AG --> L
+    W -.->|anonymous counts only| C[(daily_counts)]
 ```
 
 - **Server components** read the verified library; **client components** keep everything the visitor enters in memory.
@@ -140,9 +158,20 @@ flowchart LR
 
 ---
 
+| Layer | Choice | Why |
+|---|---|---|
+| Frontend | **Next.js (TypeScript)**, Tailwind, next-intl (bn/en), Motion, Lenis | Fast, accessible, good for low-end Android phones. See [DESIGN.md](DESIGN.md) |
+| Agent | Next.js route handlers + an API LLM with tool calling | Safer than small open models for a sensitive domain |
+| ML service | **Python 3.14, FastAPI**, Hugging Face Transformers | CPU inference on the text as typed (bn, Banglish, en) |
+| Model | [`FacebookAI/xlm-roberta-large`](https://huggingface.co/FacebookAI/xlm-roberta-large), fine-tuned + temperature-scaled | Won the pre-registered v2 comparison against XLM-R base, a distilled base student, an ensemble and int8 variants ([selection](results/v2/SELECTION.md)); v1 XLM-R base is the fallback |
+| Database | **Supabase (PostgreSQL 16)** with Row Level Security | Public read-only library, no personal data |
+| Local dev | Docker Compose (Postgres, ML, Adminer) | One command to start everything |
+
 ## 🚀 Getting started
 
-**Prerequisites:** Node.js 22.18+ (for the test runner) and npm.
+**Prerequisites:** Node.js 22.18+ and npm (frontend) · Docker and Docker Compose (ML service and API gateway) · Python 3.14 (training, or running the gateway without Docker). The fine-tuned model is not in git; see the [model card](docs/MODEL_CARD.md).
+
+### Frontend
 
 ```bash
 git clone https://github.com/ProttoyDip/pashe-thakbo.git
@@ -171,6 +200,38 @@ Create `frontend/.env.local` (never commit it):
 
 ---
 
+### Backend: ML service and API gateway
+
+```bash
+# v2 model: python -m ml.train.v2_final export   (writes C:/pt_models/V2B_s42, mounted by docker-compose.yml)
+# v1 fallback (baked into the image): ML_MODEL_DIR=/app/ml/model docker compose up -d ml
+docker compose up -d --build
+curl http://localhost:8000/health
+```
+
+### Try the classifier
+
+```bash
+curl -X POST http://localhost:8000/classify \
+  -H "Content-Type: application/json" \
+  -d '{"text": "o amar chobi diye taka chaitese, na dile sobaike pathabe"}'
+# → {"label": "sextortion", "confidence": 0.9, "action": "confirm_with_user", ...}
+```
+
+## Results
+
+Classifier v2. Selected on validation by a pre-registered rule; test_v2 was evaluated once, after the winner was locked.
+
+| | macro-F1 (95% CI) | Bangla / Banglish / English | `unclear` F1 | p95, 2 CPU threads |
+|---|---|---|---|---|
+| **V2B, XLM-R large + T (served)**, test_v2, n = 540 | **0.985 (0.974–0.995)** | 0.983 / 0.986 / 0.988 | 0.966 | 336.6 ms |
+| V2B, val_v2, n = 1,085 | 0.982 | 0.992 / 0.966 / 0.994 | 0.955 | |
+| V2A, XLM-R base (reference), test_v2 | 0.976 (0.962–0.988) | | 0.919 | 92.4 ms |
+| V2D, distilled base (reference), test_v2 | 0.974 (0.960–0.987) | | 0.942 | 94.1 ms |
+| v1 M4, XLM-R base (previous), test_v1, n = 254 | 0.826 (0.781–0.871) | | 0.526 | 83.3 ms |
+
+All data is synthetic, and test ≥ val here: the test set is probably easier than real messages. See the [model card](docs/MODEL_CARD.md) before quoting these numbers.
+
 ## 📁 Project structure
 
 ```text
@@ -182,7 +243,13 @@ pashe-thakbo/
 │   │   └── */__tests__/       # node --test unit tests for the safety rules
 │   ├── locales/               # bn.json + en.json (en is typed against bn)
 │   └── public/                # illustrations, polaroids, team photos
-├── docs/                      # SAFETY · PRIVACY · MODEL_CARD
+├── docs/                      # SAFETY · PRIVACY · MODEL_CARD · API · ML_DOSSIER · ml/
+├── api/                       # FastAPI gateway for the frontend (:8080); MOCK=1 mode
+├── ml/                        # FastAPI classification service + Dockerfile; ml/train/ = data, training, selection
+├── db/                        # schema.sql (+ seed/ exported from Supabase)
+├── shared/api-types.ts        # TypeScript types generated from openapi.yaml
+├── scripts/                   # export_library.py, gen_contract.py
+├── docker-compose.yml         # ml + api services
 ├── .github/                   # issue & PR templates
 ├── DESIGN.md · ARCHITECTURE.md · PLAN.md · CHANGELOG.md
 └── SECURITY.md · CONTRIBUTING.md · CODE_OF_CONDUCT.md · SUPPORT.md · LICENSE
@@ -199,9 +266,13 @@ pashe-thakbo/
 - [x] Evidence Kit, Takedown guide, Law & rights, Resources, Family coach, About
 - [x] Unit tests for age routing, crisis detection, PII scrubbing and plan building
 - [ ] Awareness, Privacy and Safety pages
-- [ ] BanglaBERT classifier service (macro-F1 ≥ 0.85) and LLM agent with output guard
+- [x] Landing page, database schema and verified library seed
+- [x] Fine-tuned classifier reaching macro-F1 ≥ 0.85 on the held-out test set (v2 measured: 0.985, 95% CI 0.974–0.995, n = 540, synthetic; v1 was 0.826)
+- [ ] Evaluation on real, consented messages
+- [ ] API gateway and LLM agent with 6 tools and an output guard, end to end
 - [ ] Lawyer and safety-lead review of all content · confirm every helpline by phone
-- [ ] Fictional-case pilot → final presentation, **14 Dec 2026**
+- [ ] Fictional-case pilot (8–12 Dec 2026)
+- [ ] Final presentation, **14 Dec 2026**
 - [ ] After the hackathon: partner review (PCSW, legal aid, counsellors) before any public launch
 
 Details in [PLAN.md](PLAN.md).
@@ -249,6 +320,8 @@ We welcome help with Bangla content, legal verification, accessibility and code.
 - **Code:** [MIT License](LICENSE)
 - **Written content** (library text and `docs/`): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), unless a source says otherwise
 - Illustrations and team photos belong to their owners and are used with permission
+- Third-party models and datasets keep their own licenses. See the [model card](docs/MODEL_CARD.md).
+- **Model is for non-commercial use until licence review: Stage 1 includes TB-OLID (AGPL-3.0) and one CC BY-NC-SA row.**
 
 <details>
 <summary><b>📝 Citation</b></summary>

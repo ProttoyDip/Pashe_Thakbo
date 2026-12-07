@@ -10,7 +10,7 @@
 | Goal | Decision |
 |---|---|
 | Reach a survivor on a cheap Android phone over mobile data | Next.js 16 App Router, server-rendered pages, small client islands, no login |
-| Understand Bangla, Banglish and English | On-device keyword classifier today; BanglaBERT service planned behind the same contract |
+| Understand Bangla, Banglish and English | XLM-R large classifier (v2, test macro-F1 0.985 on synthetic data) behind the API gateway; the on-device keyword classifier (`lib/chat/classify.ts`) is the offline fallback. Transliterating Banglish was measured and made every model worse ([REPORT](docs/ml/REPORT.md) §7) |
 | **Never invent laws, numbers or services** | Facts come only from the **verified library** and render only when *publishable* (verified/general + source URL + checked date) |
 | Hold as little personal data as possible | No accounts, no server-side storage of anything typed, PII scrubbed before any classifier, hashing on the device |
 | Safe under failure | Static emergency numbers (`lib/emergency.ts`), help bar and quick exit never depend on any service |
@@ -31,7 +31,11 @@ flowchart TB
         SEED[(Team-checked seed<br/>lib/resources/seed.ts · lib/legal/seed.ts)]
     end
     SUPA[(Supabase Postgres + RLS<br/>optional)]
-    CLS[Classifier service<br/>optional · POST /classify]
+    subgraph Backend["🐍 Backend (Docker · FastAPI)"]
+        CLS[API gateway :8080<br/>/api/classify · /api/plan · /api/chat]
+        ML[ML service · PII scrub<br/>XLM-R large + T · 9 labels]
+    end
+    LLM[(API LLM · tool calling<br/>being built)]
 
     LIB --> SEED
     LIB -. if configured .-> SUPA
@@ -39,6 +43,8 @@ flowchart TB
     PAGES --- MEM
     PAGES --- CRYPTO
     PAGES -. scrubbed text, if NEXT_PUBLIC_CLASSIFIER_URL .-> CLS
+    CLS --> ML
+    CLS -. being built .-> LLM
 ```
 
 ---
@@ -58,7 +64,10 @@ flowchart TB
 | Emergency | `/emergency` | `lib/emergency.ts` | `components/emergency/*` (still) | ✅ |
 | About | `/about` | `lib/team.ts` | `components/about/*` | ✅ |
 | Awareness · Privacy · Safety | `/awareness` `/privacy` `/safety` | — | `InProgressPage` | 🔨 |
-| Classifier service | — | contract in `lib/chat/classify.ts` | — | 📋 planned |
+| API gateway | `/api/*` on :8080 | `api/main.py` (contract + `MOCK=1`) | — | 🔨 Phase 1 |
+| Classifier (ML service) | `POST /classify` (internal) | `ml/app.py`: XLM-R large + T, v1 fallback in the image | — | ✅ built (Docker) |
+| Training pipeline | — | `ml/train/` (Kaggle notebooks from `kaggle_runner.py`) | — | ✅ trained, tested once |
+| Database | — | `db/schema.sql` · Supabase `pashe-thakbo` (RLS, public read) | — | ✅ live |
 | LLM agent + output guard | — | — | — | 📋 planned |
 
 Shared layout (`components/layout/*`): header, footer with disclaimer, **help bar**, **quick exit** (`lib/quickExit.ts`), language switch, Bondhu FAB.
@@ -91,6 +100,45 @@ sequenceDiagram
 ```
 
 Nothing in this flow is sent to a server unless `NEXT_PUBLIC_CLASSIFIER_URL` is set, and then only the **scrubbed** text.
+
+---
+
+### Target flow with the API gateway and agent (being built)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor S as Survivor / family member
+    participant W as Web app
+    participant A as Agent (/api/chat)
+    participant M as ML service
+    participant L as LLM
+    participant D as Supabase
+
+    S->>W: Choose a path, pass the safety check, answer optional questions
+    W->>W: If in immediate danger, show 999 / 109 / 1098 at once
+    S->>W: Describe what happened (Bangla, Banglish or English)
+    W->>A: POST {text, path, age_band?, gender?}
+    A->>M: POST /classify {text}
+    M->>M: Scrub phones, emails, URLs and handles
+    M-->>A: {label, confidence, action}
+    alt label unclear (v2 threshold is 0.0)
+        A-->>W: "Is it one of these?" (show the 8 sign cards)
+    else confident
+        A-->>W: "It sounds like sextortion. Is that right?"
+    end
+    S->>W: Confirm the type
+    W->>A: Confirmed type
+    A->>L: System prompt + type + path + tool schemas
+    L->>A: Tool calls (library, evidence, takedown, help, ...)
+    A->>D: select steps, laws, services (anon, RLS read)
+    D-->>A: Rows with source_id and checked_on
+    A->>L: Tool results
+    L-->>A: Plan text, which may only cite tool results
+    A->>A: Output guard: every law, number and URL must come from tool results
+    A-->>W: Plan with step cards and sources
+    W->>D: rpc bump('plan_shown')
+```
 
 ---
 
@@ -144,7 +192,7 @@ Sources: `getLegalLibrary()` (Supabase when configured, otherwise `lib/legal/see
 
 | Piece | Plan |
 |---|---|
-| **ML service** | FastAPI + fine-tuned `csebuetnlp/banglabert`, 8 labels, PII scrub → Banglish transliteration → normalise; `POST /classify → {label, confidence, action}`; confidence < 0.60 → ask with cards |
+| **ML service** | ✅ Built: see §10 |
 | **LLM agent** | Tool-calling agent over the verified library (library lookup, evidence, takedown, complaint draft, help finder, family coach) with an **output guard** that rejects any number, URL or section not present in tool results |
 | **Database** | Supabase project with RLS: `anon` may only read library tables; anonymous daily counts via `security definer` functions |
 | **Deploy** | Vercel (web) · Render/Railway (ML) · Supabase (DB) — with a card-only fallback if ML or LLM is down |
@@ -161,3 +209,17 @@ Sources: `getLegalLibrary()` (Supabase when configured, otherwise `lib/legal/see
 | ADR-4 | Hashing on the device, never uploading images | Intimate images must never leave the phone | No server-side verification |
 | ADR-5 | Native scrolling (Lenis removed) | Smooth-scroll libraries caused jumps and fought keyboard use | Less "glide" on some trackpads |
 | ADR-6 | Crisis areas marked `data-still` | Calm, predictable emergency UI | Less visual flair there |
+
+---
+
+## 10. 🤖 ML service (built)
+
+| Step | Detail |
+|---|---|
+| PII scrub | Regexes remove Bangladeshi phone numbers and emails before any processing or logging |
+| Classifier | v2 `V2B_text_raw_s42`: `FacebookAI/xlm-roberta-large`, Stage-1 abuse pre-training + 9-label fine-tune (8 types + `unclear`), softmax with temperature T = 0.7329; chosen by the pre-registered rule, test_v2 macro-F1 0.985 ([MODEL_CARD](docs/MODEL_CARD.md)). Fallback: v1 XLM-R base in the image |
+| Decision | label `unclear` or confidence < 0.0 (the §4.5 val threshold for precision ≥ 0.90 came out 0.0, so only `unclear` → cards; `threshold.json` in the export) → `ask_or_show_cards`; otherwise → `confirm_with_user` |
+| API | `GET /health`; `POST /classify` → `{label, confidence, action, model, scores}` |
+| Runtime | `python:3.14-slim`, CPU-only torch, 2 threads; measured p95 336.6 ms (A8 median of 10 runs) in the container (limit 400 ms) |
+
+The training recipe and evaluation are in [docs/MODEL_CARD.md](docs/MODEL_CARD.md).

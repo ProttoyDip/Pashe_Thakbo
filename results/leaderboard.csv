@@ -1,0 +1,14 @@
+id,model,where,source,partial,input,stage1,seeds,macro_f1,ci_lo,ci_hi,lowest_class_f1,lowest_class,f1_bn,f1_banglish,f1_en,f1_opus,f1_nv,f1_gx,f1_team,ece,p50_ms,p95_ms,size_mb,data_label
+M5_nemotron-3-ultra-550b-a55b,M5,api,api,False,text_raw,False,0,0.9914,0.9813,0.9979,0.9623,stalking,0.9902,0.9897,1.0,0.9907,0.9941,0.9889,,0.0645,4170.1,11226.7,,Synthetic-data
+M5_gpt-5.5,M5,api,api,False,text_raw,False,0,0.9852,0.9737,0.9956,0.932,unclear,0.9808,0.9897,0.9861,0.9783,0.987,1.0,,0.0905,2088.5,5206.9,,Synthetic-data
+M4_text_raw,M4,kaggle-gpu,kaggle,False,text_raw,True,13/2026/42,0.8765,0.849,0.9014,0.7878,unclear,0.896,0.8532,0.8837,0.9163,0.8287,0.8588,,0.0538,36.6,44.0,1129.3,Synthetic-data
+M3_text_raw_s2only_cpu,M3,laptop-cpu,CPU run,False,text_raw,False,13/2026/42,0.8652,0.8367,0.8893,0.7701,unclear,0.9143,0.8107,0.8663,0.896,0.8244,0.8566,,0.0537,37.6,48.0,443.4,Synthetic-data
+M4_text_raw_s2only_cpu,M4,laptop-cpu,CPU run,False,text_raw,False,13/2026/42,0.8518,0.8225,0.8777,0.7336,unclear,0.8862,0.8245,0.8288,0.9022,0.7857,0.8372,,0.0495,36.6,44.0,1129.3,Synthetic-data
+M1_text_raw,M1,laptop-cpu,CPU run,False,text_raw,False,0,0.8511,0.8151,0.8797,0.6596,unclear,0.862,0.8573,0.796,0.8928,0.7946,0.8466,,0.1593,1.4,1.7,2.4,Synthetic-data
+M3_text_raw,M3,kaggle-gpu,kaggle,True,text_raw,True,13/2026/42,0.8507,0.8208,0.876,0.7394,stalking,0.9164,0.7856,0.8333,0.9103,0.7813,0.8225,,0.0601,37.6,48.0,443.4,Synthetic-data
+M2_text_bn_s2only,M2,kaggle-gpu,kaggle,False,text_bn,False,42,0.6703,0.6233,0.7089,0.64,sextortion,0.9107,0.5539,0.2735,0.721,0.6006,0.6808,,0.2079,358.8,980.7,443.6,Synthetic-data
+M2_text_bn_s2only_cpu,M2,laptop-cpu,CPU run,False,text_bn,False,42,0.6624,0.6152,0.7027,0.6237,unclear,0.9162,0.5192,0.3038,0.707,0.602,0.6701,,0.231,358.8,980.7,443.6,Synthetic-data
+M1_text_bn,M1,laptop-cpu,CPU run,False,text_bn,False,0,0.657,0.612,0.7004,0.5614,stalking,0.88,0.5332,0.3039,0.7187,0.5889,0.6264,,0.2809,319.8,896.1,2.1,Synthetic-data
+M3_text_bn,M3,kaggle-gpu,kaggle,True,text_bn,True,13/2026/42,0.6485,0.6083,0.6849,0.5651,stalking,0.8866,0.4979,0.3435,0.7375,0.5599,0.5896,,0.0835,347.3,906.1,443.4,Synthetic-data
+M2_text_bn,M2,kaggle-gpu,kaggle,False,text_bn,True,42,0.6303,0.5879,0.672,0.5806,unclear,0.8909,0.4642,0.307,0.6806,0.5599,0.6305,,0.1123,358.8,980.7,443.6,Synthetic-data
+M4_text_bn_s2only,M4,kaggle-gpu,kaggle,False,text_bn,False,42,0.6177,0.5686,0.6572,0.5354,deepfake,0.844,0.4833,0.3203,0.6866,0.5521,0.5543,,0.0557,374.8,1046.8,1129.3,Synthetic-data

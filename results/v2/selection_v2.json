@@ -1,0 +1,29 @@
+{
+  "winner": "V2B_text_raw_s42",
+  "model": "V2B",
+  "seed": 42,
+  "variant": "fp32 + temperature (§4.4)",
+  "checkpoint": "results/kaggle/V2B/results/V2B_text_raw/best_s42/model.safetensors",
+  "checkpoint_sha256": "ffde70966c9b6688471b18f79e11a3637cdcd0deed297e379eda64e1089a2be8",
+  "checkpoint_dtype": "float16 on disk (loaded as float32)",
+  "checkpoint_bytes": 1119847434,
+  "temperature": 0.7329,
+  "val_ece": 0.0576,
+  "val_ece_after_t": 0.005,
+  "threshold": {
+    "threshold": 0.0,
+    "precision": 0.9806,
+    "coverage": 1.0
+  },
+  "val_macro_f1": 0.9817,
+  "a8_median_p95_ms": {
+    "V2A": 92.4,
+    "V2B": 336.6,
+    "V2D": 94.1
+  },
+  "per_seed_val_macro_f1": {
+    "13": 0.9799,
+    "42": 0.9817,
+    "2026": 0.978
+  }
+}

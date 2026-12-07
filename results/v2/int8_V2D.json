@@ -1,0 +1,60 @@
+{
+  "entry": "V2D-int8",
+  "seeds": [
+    "V2D_s13",
+    "V2D_s2026",
+    "V2D_s42"
+  ],
+  "macro_f1": 0.8588,
+  "macro_f1_ci95": [
+    0.8419,
+    0.8738
+  ],
+  "per_seed": {
+    "V2D_s13": {
+      "macro_f1": 0.8772,
+      "fp32_macro_f1": 0.9461,
+      "unclear_f1": 0.8192,
+      "lowest_class": "stalking",
+      "lowest_class_f1": 0.8139,
+      "by_lang": {
+        "banglish": 0.8585,
+        "bn": 0.889,
+        "en": 0.8877
+      },
+      "ece": 0.0509,
+      "size_mb": 872.8,
+      "engine": "x86"
+    },
+    "V2D_s2026": {
+      "macro_f1": 0.8505,
+      "fp32_macro_f1": 0.954,
+      "unclear_f1": 0.7696,
+      "lowest_class": "unclear",
+      "lowest_class_f1": 0.7696,
+      "by_lang": {
+        "banglish": 0.8228,
+        "bn": 0.8705,
+        "en": 0.8643
+      },
+      "ece": 0.0582,
+      "size_mb": 872.8,
+      "engine": "x86"
+    },
+    "V2D_s42": {
+      "macro_f1": 0.8488,
+      "fp32_macro_f1": 0.9546,
+      "unclear_f1": 0.734,
+      "lowest_class": "unclear",
+      "lowest_class_f1": 0.734,
+      "by_lang": {
+        "banglish": 0.8081,
+        "bn": 0.8821,
+        "en": 0.8521
+      },
+      "ece": 0.0697,
+      "size_mb": 872.8,
+      "engine": "x86"
+    }
+  }
+}

@@ -1,0 +1,79 @@
+[
+  {
+    "id": "19261b61-8e57-4d90-9a69-63f4b376e664",
+    "name_en": "National emergency service",
+    "name_bn": "জাতীয় জরুরি সেবা",
+    "contact": "999",
+    "best_for": "Immediate danger",
+    "age_band": "any",
+    "hours": "24 hours",
+    "source_id": "ec95cd2f-9fc5-42e7-99e8-3b34ee50e53b",
+    "is_active": true
+  },
+  {
+    "id": "52ead58b-b853-405d-8ef3-75d41ffe7fdb",
+    "name_en": "Child Helpline",
+    "name_bn": "শিশু হেল্পলাইন",
+    "contact": "1098",
+    "best_for": "Anyone under 18",
+    "age_band": "under18",
+    "hours": null,
+    "source_id": "ec95cd2f-9fc5-42e7-99e8-3b34ee50e53b",
+    "is_active": true
+  },
+  {
+    "id": "83d04dee-e27d-4115-94ed-e496b6f4d5c0",
+    "name_en": "StopNCII.org",
+    "name_bn": "StopNCII.org",
+    "contact": "https://stopncii.org/",
+    "best_for": "Intimate images, real or AI-made, of adults",
+    "age_band": "adult",
+    "hours": null,
+    "source_id": "54db9893-1cc9-4039-bace-9fde6754f337",
+    "is_active": true
+  },
+  {
+    "id": "8a787cdc-870a-4c83-8b98-6b86d82e1ba0",
+    "name_en": "Take It Down",
+    "name_bn": "Take It Down",
+    "contact": "https://takeitdown.ncmec.org/",
+    "best_for": "Intimate images taken under 18",
+    "age_band": "under18",
+    "hours": null,
+    "source_id": "d278d405-eff4-4f86-a1e4-f5b5fcedd8af",
+    "is_active": true
+  },
+  {
+    "id": "a019ebc9-a1b2-4392-bbed-f7c0542df8c4",
+    "name_en": "National helpline on violence against women and children",
+    "name_bn": "নারী ও শিশু নির্যাতন প্রতিরোধ হেল্পলাইন",
+    "contact": "109",
+    "best_for": "Advice and referral",
+    "age_band": "any",
+    "hours": null,
+    "source_id": "ec95cd2f-9fc5-42e7-99e8-3b34ee50e53b",
+    "is_active": true
+  },
+  {
+    "id": "c8eccdc9-f1aa-49ba-b8cf-af03521b7b1e",
+    "name_en": "Police Cyber Support for Women (PCSW)",
+    "name_bn": "পুলিশ সাইবার সাপোর্ট ফর উইমেন",
+    "contact": "01320000888",
+    "best_for": "Any online abuse; women officers",
+    "age_band": "any",
+    "hours": null,
+    "source_id": null,
+    "is_active": true
+  },
+  {
+    "id": "e1a03133-ba09-4e67-a427-0a519d46de40",
+    "name_en": "Kaan Pete Roi",
+    "name_bn": "কান পেতে রই",
+    "contact": "https://findahelpline.com/countries/bd",
+    "best_for": "Emotional support",
+    "age_band": "any",
+    "hours": "3 pm to 3 am",
+    "source_id": "ec95cd2f-9fc5-42e7-99e8-3b34ee50e53b",
+    "is_active": true
+  }
+]

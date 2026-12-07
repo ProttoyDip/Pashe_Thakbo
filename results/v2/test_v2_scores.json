@@ -1,0 +1,444 @@
+{
+  "split": "test_v2",
+  "sha256_sealed": "fa4da50b8d0975b0dab14ce411e1964a5d7c9d8e151217fbae0f312e849f56d0",
+  "lock_commit": "7e9cfa0189d52a66974d3540863f9a509077fb55d8785bdbf9ecd9ac5afaa8dc",
+  "winner": "V2B_text_raw_s42",
+  "models": {
+    "V2B_s42": {
+      "checkpoint": "V2B_text_raw_s42",
+      "role": "SELECTED (locked before test)",
+      "temperature": 0.7329,
+      "n": 540,
+      "macro_f1": 0.9852,
+      "macro_f1_ci95_1000_seed0": [
+        0.974,
+        0.9947
+      ],
+      "macro_f1_ci95_10000_seed0": [
+        0.974,
+        0.9944
+      ],
+      "accuracy": 0.9852,
+      "per_class": {
+        "sextortion": {
+          "p": 0.9836,
+          "r": 1.0,
+          "f1": 0.9917,
+          "n": 60
+        },
+        "leaked_image": {
+          "p": 0.9677,
+          "r": 1.0,
+          "f1": 0.9836,
+          "n": 60
+        },
+        "deepfake": {
+          "p": 1.0,
+          "r": 0.9667,
+          "f1": 0.9831,
+          "n": 60
+        },
+        "fake_profile": {
+          "p": 1.0,
+          "r": 0.9833,
+          "f1": 0.9916,
+          "n": 60
+        },
+        "hacked": {
+          "p": 1.0,
+          "r": 1.0,
+          "f1": 1.0,
+          "n": 60
+        },
+        "stalking": {
+          "p": 0.9516,
+          "r": 0.9833,
+          "f1": 0.9672,
+          "n": 60
+        },
+        "threats": {
+          "p": 1.0,
+          "r": 0.9833,
+          "f1": 0.9916,
+          "n": 60
+        },
+        "doxxing": {
+          "p": 0.9836,
+          "r": 1.0,
+          "f1": 0.9917,
+          "n": 60
+        },
+        "unclear": {
+          "p": 0.9828,
+          "r": 0.95,
+          "f1": 0.9661,
+          "n": 60
+        }
+      },
+      "by_script": {
+        "banglish": {
+          "n": 216,
+          "macro_f1": 0.9861
+        },
+        "bn": {
+          "n": 243,
+          "macro_f1": 0.9834
+        },
+        "en": {
+          "n": 81,
+          "macro_f1": 0.9876
+        }
+      },
+      "by_source": {
+        "s5": {
+          "n": 540,
+          "macro_f1": 0.9852
+        }
+      },
+      "ece_with_t": 0.006,
+      "ece_raw": 0.0663,
+      "below_floor": {},
+      "banglish_bn_gap_points": 0.27,
+      "at_served_threshold": {
+        "threshold": 0.0,
+        "precision": 0.9852,
+        "coverage": 1.0
+      },
+      "targets": {
+        "T1 macro-F1 >= 0.90": [
+          0.9852,
+          true
+        ],
+        "T2 unclear F1 >= 0.75": [
+          0.9661,
+          true
+        ],
+        "T3 every other class F1 >= 0.80": [
+          0.9672,
+          true
+        ],
+        "T4 Banglish-bn gap <= 3 points": [
+          0.27,
+          true
+        ],
+        "T5 p95 <= 400 ms (A8 median, val texts)": [
+          336.6,
+          true
+        ],
+        "T6 ECE <= 0.05": [
+          0.006,
+          true
+        ],
+        "T7 precision at served threshold >= 0.90": [
+          0.9852,
+          true
+        ]
+      },
+      "user_brief_target_0.85": [
+        0.9852,
+        true
+      ],
+      "val_macro_f1": 0.9817,
+      "test_minus_val": 0.0035
+    },
+    "V2A_s2026": {
+      "checkpoint": "V2A_text_raw_s2026",
+      "role": "reference only; cannot change the selection",
+      "temperature": 1.4629,
+      "n": 540,
+      "macro_f1": 0.976,
+      "macro_f1_ci95_1000_seed0": [
+        0.9611,
+        0.9886
+      ],
+      "macro_f1_ci95_10000_seed0": [
+        0.9621,
+        0.9881
+      ],
+      "accuracy": 0.9759,
+      "per_class": {
+        "sextortion": {
+          "p": 1.0,
+          "r": 1.0,
+          "f1": 1.0,
+          "n": 60
+        },
+        "leaked_image": {
+          "p": 0.9831,
+          "r": 0.9667,
+          "f1": 0.9748,
+          "n": 60
+        },
+        "deepfake": {
+          "p": 1.0,
+          "r": 0.9833,
+          "f1": 0.9916,
+          "n": 60
+        },
+        "fake_profile": {
+          "p": 1.0,
+          "r": 1.0,
+          "f1": 1.0,
+          "n": 60
+        },
+        "hacked": {
+          "p": 0.9833,
+          "r": 0.9833,
+          "f1": 0.9833,
+          "n": 60
+        },
+        "stalking": {
+          "p": 0.9821,
+          "r": 0.9167,
+          "f1": 0.9483,
+          "n": 60
+        },
+        "threats": {
+          "p": 0.9833,
+          "r": 0.9833,
+          "f1": 0.9833,
+          "n": 60
+        },
+        "doxxing": {
+          "p": 0.9677,
+          "r": 1.0,
+          "f1": 0.9836,
+          "n": 60
+        },
+        "unclear": {
+          "p": 0.8906,
+          "r": 0.95,
+          "f1": 0.9194,
+          "n": 60
+        }
+      },
+      "by_script": {
+        "banglish": {
+          "n": 216,
+          "macro_f1": 0.9907
+        },
+        "bn": {
+          "n": 243,
+          "macro_f1": 0.9591
+        },
+        "en": {
+          "n": 81,
+          "macro_f1": 0.9876
+        }
+      },
+      "by_source": {
+        "s5": {
+          "n": 540,
+          "macro_f1": 0.976
+        }
+      },
+      "ece_with_t": 0.0202,
+      "ece_raw": 0.0192,
+      "below_floor": {},
+      "banglish_bn_gap_points": 3.16,
+      "val_macro_f1": 0.9523,
+      "test_minus_val": 0.0237
+    },
+    "V2D_s42": {
+      "checkpoint": "V2D_text_raw_s42",
+      "role": "reference only; cannot change the selection",
+      "temperature": 0.9335,
+      "n": 540,
+      "macro_f1": 0.9741,
+      "macro_f1_ci95_1000_seed0": [
+        0.96,
+        0.9867
+      ],
+      "macro_f1_ci95_10000_seed0": [
+        0.9596,
+        0.9866
+      ],
+      "accuracy": 0.9741,
+      "per_class": {
+        "sextortion": {
+          "p": 1.0,
+          "r": 1.0,
+          "f1": 1.0,
+          "n": 60
+        },
+        "leaked_image": {
+          "p": 0.95,
+          "r": 0.95,
+          "f1": 0.95,
+          "n": 60
+        },
+        "deepfake": {
+          "p": 0.9831,
+          "r": 0.9667,
+          "f1": 0.9748,
+          "n": 60
+        },
+        "fake_profile": {
+          "p": 0.9677,
+          "r": 1.0,
+          "f1": 0.9836,
+          "n": 60
+        },
+        "hacked": {
+          "p": 1.0,
+          "r": 0.9833,
+          "f1": 0.9916,
+          "n": 60
+        },
+        "stalking": {
+          "p": 0.9655,
+          "r": 0.9333,
+          "f1": 0.9492,
+          "n": 60
+        },
+        "threats": {
+          "p": 1.0,
+          "r": 0.9833,
+          "f1": 0.9916,
+          "n": 60
+        },
+        "doxxing": {
+          "p": 0.9677,
+          "r": 1.0,
+          "f1": 0.9836,
+          "n": 60
+        },
+        "unclear": {
+          "p": 0.9344,
+          "r": 0.95,
+          "f1": 0.9421,
+          "n": 60
+        }
+      },
+      "by_script": {
+        "banglish": {
+          "n": 216,
+          "macro_f1": 0.9674
+        },
+        "bn": {
+          "n": 243,
+          "macro_f1": 0.9752
+        },
+        "en": {
+          "n": 81,
+          "macro_f1": 0.9876
+        }
+      },
+      "by_source": {
+        "s5": {
+          "n": 540,
+          "macro_f1": 0.9741
+        }
+      },
+      "ece_with_t": 0.0195,
+      "ece_raw": 0.0392,
+      "below_floor": {},
+      "banglish_bn_gap_points": 0.78,
+      "val_macro_f1": 0.9555,
+      "test_minus_val": 0.0186
+    }
+  },
+  "test_v1_seen": {
+    "V2B_s42": {
+      "checkpoint": "V2B_text_raw_s42",
+      "role": "test_v1 (seen; continuity only)",
+      "temperature": 0.7329,
+      "n": 254,
+      "macro_f1": 0.96,
+      "macro_f1_ci95_1000_seed0": [
+        0.9347,
+        0.9828
+      ],
+      "macro_f1_ci95_10000_seed0": [
+        0.9335,
+        0.9819
+      ],
+      "accuracy": 0.9606,
+      "per_class": {
+        "sextortion": {
+          "p": 1.0,
+          "r": 1.0,
+          "f1": 1.0,
+          "n": 30
+        },
+        "leaked_image": {
+          "p": 1.0,
+          "r": 0.9643,
+          "f1": 0.9818,
+          "n": 28
+        },
+        "deepfake": {
+          "p": 1.0,
+          "r": 0.9643,
+          "f1": 0.9818,
+          "n": 28
+        },
+        "fake_profile": {
+          "p": 0.9355,
+          "r": 1.0,
+          "f1": 0.9667,
+          "n": 29
+        },
+        "hacked": {
+          "p": 0.963,
+          "r": 0.9286,
+          "f1": 0.9455,
+          "n": 28
+        },
+        "stalking": {
+          "p": 0.8966,
+          "r": 0.8966,
+          "f1": 0.8966,
+          "n": 29
+        },
+        "threats": {
+          "p": 1.0,
+          "r": 1.0,
+          "f1": 1.0,
+          "n": 27
+        },
+        "doxxing": {
+          "p": 0.9667,
+          "r": 1.0,
+          "f1": 0.9831,
+          "n": 29
+        },
+        "unclear": {
+          "p": 0.8846,
+          "r": 0.8846,
+          "f1": 0.8846,
+          "n": 26
+        }
+      },
+      "by_script": {
+        "banglish": {
+          "n": 105,
+          "macro_f1": 0.9232
+        },
+        "bn": {
+          "n": 104,
+          "macro_f1": 0.9814
+        },
+        "en": {
+          "n": 45,
+          "macro_f1": 1.0
+        }
+      },
+      "by_source": {
+        "gx": {
+          "n": 90,
+          "macro_f1": 0.9777
+        },
+        "nv": {
+          "n": 164,
+          "macro_f1": 0.95
+        }
+      },
+      "ece_with_t": 0.0226,
+      "ece_raw": 0.0602,
+      "below_floor": {},
+      "banglish_bn_gap_points": 5.82
+    }
+  },
+  "not_run": "M5 (Nemotron few-shot, PREREG §5 reference) was not run in this pass"
+}

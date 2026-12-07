@@ -1,0 +1,74 @@
+{
+  "entry": "C",
+  "k": 3,
+  "members": [
+    "V2B_s42",
+    "V2B_s13",
+    "V2B_s2026"
+  ],
+  "macro_f1": 0.9817,
+  "ci95": [
+    0.9737,
+    0.9885
+  ],
+  "unclear_f1": 0.9548,
+  "lowest_class": "unclear",
+  "lowest_class_f1": 0.9548,
+  "by_lang": {
+    "banglish": 0.9658,
+    "bn": 0.9924,
+    "en": 0.994
+  },
+  "ece": 0.066,
+  "tried": {
+    "2": {
+      "members": [
+        "V2B_s42",
+        "V2B_s13"
+      ],
+      "macro_f1": 0.9808,
+      "ci95": [
+        0.9729,
+        0.9881
+      ],
+      "unclear_f1": 0.9548,
+      "lowest_class": "unclear",
+      "lowest_class_f1": 0.9548,
+      "by_lang": {
+        "banglish": 0.9655,
+        "bn": 0.9902,
+        "en": 0.994
+      },
+      "ece": 0.0614
+    },
+    "3": {
+      "members": [
+        "V2B_s42",
+        "V2B_s13",
+        "V2B_s2026"
+      ],
+      "macro_f1": 0.9817,
+      "ci95": [
+        0.9737,
+        0.9885
+      ],
+      "unclear_f1": 0.9548,
+      "lowest_class": "unclear",
+      "lowest_class_f1": 0.9548,
+      "by_lang": {
+        "banglish": 0.9658,
+        "bn": 0.9924,
+        "en": 0.994
+      },
+      "ece": 0.066
+    }
+  },
+  "run_scores": {
+    "V2B_s42": 0.9817,
+    "V2B_s13": 0.9799,
+    "V2B_s2026": 0.9789,
+    "V2A_s2026": 0.9523,
+    "V2A_s13": 0.9501,
+    "V2A_s42": 0.9419
+  }
+}

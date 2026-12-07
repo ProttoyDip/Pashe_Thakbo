@@ -1,0 +1,352 @@
+"""Pashe Thakbo API gateway (port 8080). The frontend talks only to this; it calls the ml service internally.
+
+Shapes follow the frontend (camelCase, Bi = {bn, en}, source = {authority, url}, checkedOn, status).
+MOCK=1: no model, LLM or network: keyword classifier, library from db/seed/*.json, template agent.
+Request bodies and message text are never logged.
+"""
+import json
+import os
+from typing import Annotated, Literal, Optional, Union
+
+import httpx
+from fastapi import FastAPI, HTTPException, Path, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.utils import get_openapi
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from api import agent, llm, mock
+from api import library as L
+
+AbuseCode = Literal["sextortion", "leaked_image", "deepfake", "fake_profile", "hacked", "stalking", "threats", "doxxing"]
+Label = Literal["sextortion", "leaked_image", "deepfake", "fake_profile", "hacked", "stalking", "threats", "doxxing",
+                "unclear"]
+AgeBand = Literal["adult", "under18"]
+Who = Literal["self", "other"]
+Status = Literal["verified", "general", "under_review", "outdated", "missing_source"]
+ToolId = Literal["evidence", "takedown", "complaint", "help", "library", "family"]
+
+
+def is_mock():
+    return os.environ.get("MOCK", "0") == "1"
+
+
+ML_URL = os.environ.get("ML_URL", "http://ml:8000")
+ORIGINS = [o.strip() for o in os.environ.get("FRONTEND_ORIGINS", "http://localhost:3000").split(",") if o.strip()]
+
+
+# ---- schemas (frontend lib/legal/types.ts and lib/chat types) ----
+class Bi(BaseModel):
+    bn: str
+    en: str
+
+
+class SourceRef(BaseModel):
+    authority: str
+    url: str
+
+
+class Verified(BaseModel):
+    status: Status
+    source: Optional[SourceRef] = None
+    checkedOn: Optional[str] = None
+    reviewedBy: Optional[str] = None
+
+
+class Step(Verified):
+    id: str
+    order: int
+    text: Bi
+
+
+class Law(Verified):
+    id: str
+    name: str
+    section: Optional[str] = None
+    summary: Bi
+    maxPenalty: Optional[str] = None
+
+
+class LegalService(Verified):
+    id: str
+    name: Bi
+    orgType: Optional[Bi] = None
+    provides: Optional[Bi] = None
+    phone: Optional[str] = None
+    website: Optional[str] = None
+    email: Optional[str] = None
+    hours: Optional[Bi] = None
+    ageBand: Literal["any", "adult", "under18"] = "any"
+
+
+class LegalEntry(Verified):
+    id: str
+    topicIds: list[str]
+    categoryId: Optional[str] = None
+    rightId: Optional[str] = None
+    audience: Literal["all", "adult", "under18"]
+    title: Bi
+    claim: Bi
+    appliesTo: Optional[Bi] = None
+    steps: Optional[Bi] = None
+
+
+class LegalDocument(Verified):
+    id: str
+    name: Bi
+    docType: Bi
+    categoryId: str
+    note: Optional[Bi] = None
+
+
+class FaqAnswer(Verified):
+    id: str
+    answer: Bi
+
+
+class Card(BaseModel):
+    code: AbuseCode
+    name: Bi
+    order: int
+
+
+class ClassifyIn(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+
+
+class LabelP(BaseModel):
+    label: Label
+    p: float
+
+
+class ClassifyOut(BaseModel):
+    label: Label
+    confidence: float
+    action: Literal["confirm_with_user", "ask_or_show_cards"]
+    top3: list[LabelP]
+
+
+class PlanIn(BaseModel):
+    abuseCode: AbuseCode
+    who: Who = "self"
+    age: AgeBand
+
+
+class PlanOut(BaseModel):
+    abuseCode: AbuseCode
+    steps: list[Step]
+    laws: list[Law]
+    services: list[LegalService]
+
+
+class ChatIn(BaseModel):
+    sessionId: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
+    who: Who = "self"
+    age: AgeBand
+    gender: Optional[Literal["woman", "man", "other"]] = None
+    safety: Optional[Literal["safe", "unsure", "danger"]] = None
+    abuseCode: Optional[AbuseCode] = None
+    message: str = Field(min_length=1, max_length=2000)
+
+
+class DangerEvent(BaseModel):
+    """Show the crisis screen (quick exit, numbers) and render nothing else from this turn."""
+    type: Literal["danger"] = "danger"
+    kind: Literal["danger", "selfharm"]
+    message: Bi
+    services: list[LegalService]
+
+
+class TokenEvent(BaseModel):
+    type: Literal["token"] = "token"
+    text: str
+
+
+class ToolCallEvent(BaseModel):
+    type: Literal["tool_call"] = "tool_call"
+    name: str
+    args: dict
+    tool: Optional[ToolId] = None
+
+
+class SourceEvent(BaseModel):
+    type: Literal["source"] = "source"
+    source: SourceRef
+    checkedOn: Optional[str] = None
+    title: Bi
+
+
+class DoneEvent(BaseModel):
+    type: Literal["done"] = "done"
+    sessionId: str
+    disclaimer: Optional[Bi] = None  # set once per session
+
+
+ChatEvent = Annotated[Union[DangerEvent, TokenEvent, ToolCallEvent, SourceEvent, DoneEvent], Field(discriminator="type")]
+EVENT_MODELS = (DangerEvent, TokenEvent, ToolCallEvent, SourceEvent, DoneEvent)
+
+
+class DraftFacts(BaseModel):
+    """Same fields as the frontend ComplaintDraft form; `from`/`to` are dates (ISO strings)."""
+    model_config = ConfigDict(populate_by_name=True)
+    summary: str = Field(min_length=1, max_length=2000)
+    platform: Optional[str] = Field(None, max_length=200)
+    from_: Optional[str] = Field(None, alias="from", max_length=40)
+    to: Optional[str] = Field(None, max_length=40)
+    evidence: Optional[str] = Field(None, max_length=1000)
+    safety: Optional[str] = Field(None, max_length=500)
+    service: Optional[str] = Field(None, max_length=200)
+
+
+class ComplaintIn(BaseModel):
+    abuseCode: AbuseCode
+    facts: DraftFacts
+
+
+class ComplaintOut(BaseModel):
+    draft: Bi
+    sendTo: LegalService
+    note: Bi
+
+
+class Health(BaseModel):
+    status: Literal["ok", "degraded"]
+    mock: bool
+    mlUp: bool
+    model: Optional[str] = None
+    llmMode: Literal["mock", "llm", "template"]
+    llmModels: list[str]
+    library: dict[str, int]
+    libraryOrigin: Literal["supabase", "seed"]
+    gaps: list[str]
+
+
+# ---- app ----
+app = FastAPI(title="Pashe Thakbo API", version="0.2.0")
+app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST", "DELETE"],
+                   allow_headers=["Content-Type"])
+
+
+def lib():
+    return L.load(offline=is_mock())
+
+
+@app.get("/api/health", response_model=Health)
+def health():
+    lb, up, model = lib(), False, "mock"
+    if not is_mock():
+        try:
+            h = httpx.get(f"{ML_URL}/health", timeout=3).json()
+            up, model = h.get("status") == "ok", h.get("model")
+        except (httpx.HTTPError, ValueError):
+            model = None
+    mode = "mock" if is_mock() else ("llm" if llm.enabled() else "template")
+    return {"status": "ok" if is_mock() or up else "degraded", "mock": is_mock(), "mlUp": up, "model": model,
+            "llmMode": mode, "llmModels": [m for _, _, m in llm.providers()] if mode == "llm" else [],
+            "library": L.counts(lb), "libraryOrigin": lb["origin"], "gaps": L.GAPS}
+
+
+def top3(scores: dict) -> list[dict]:
+    return [{"label": k, "p": round(v, 4)} for k, v in sorted(scores.items(), key=lambda kv: -kv[1])[:3]]
+
+
+def classify_raw(text: str) -> dict:
+    if is_mock():
+        return mock.classify(text)
+    try:
+        r = httpx.post(f"{ML_URL}/classify", json={"text": text}, timeout=10)
+        r.raise_for_status()
+        m = r.json()
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(503, "classifier unavailable") from None
+    return {"label": m["label"], "confidence": m["confidence"], "action": m["action"], "top3": top3(m["scores"])}
+
+
+def classify_code(text: str):
+    """For the chat: an abuse code only when the classifier is confident, else None (the agent asks)."""
+    try:
+        r = classify_raw(text)
+    except HTTPException:
+        return None
+    return r["label"] if r["action"] == "confirm_with_user" and r["label"] != "unclear" else None
+
+
+@app.post("/api/classify", response_model=ClassifyOut)
+def classify(body: ClassifyIn):
+    return classify_raw(body.text)
+
+
+@app.get("/api/cards", response_model=list[Card])
+def cards():
+    return L.cards(lib())
+
+
+@app.post("/api/plan", response_model=PlanOut)
+def plan(body: PlanIn):
+    L.bump("plan_shown")
+    return L.plan(lib(), body.abuseCode, body.who, body.age)
+
+
+@app.get("/api/legal/entries", response_model=list[LegalEntry])
+def legal_entries():
+    return L.entries(lib())
+
+
+@app.get("/api/legal/services", response_model=list[LegalService])
+def legal_services():
+    lb = lib()
+    return [L.service(lb, r) for r in lb["services"]]
+
+
+@app.get("/api/legal/documents", response_model=list[LegalDocument])
+def legal_documents():
+    return []  # library gap: no documents table (see /api/health gaps, docs/SEED_RECONCILE.md)
+
+
+@app.get("/api/legal/faq", response_model=list[FaqAnswer])
+def legal_faq():
+    return []  # library gap: no FAQ table
+
+
+def sse(events):
+    for e in events:
+        yield f"data: {json.dumps(e, ensure_ascii=False)}\n\n"
+
+
+@app.post("/api/chat", response_class=StreamingResponse, responses={200: {
+    "description": "Server-sent events. Each `data:` line is one ChatEvent as JSON; the stream ends with `done`.",
+    "content": {"text/event-stream": {"schema": {"$ref": "#/components/schemas/ChatEvent"}}}}})
+def chat(body: ChatIn):
+    return StreamingResponse(sse(agent.chat_events(body, is_mock(), classify_code)),
+                             media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+@app.post("/api/complaint/draft", response_model=ComplaintOut)
+def complaint_draft(body: ComplaintIn):
+    L.bump("complaint_drafted")
+    return agent.complaint(lib(), body.abuseCode, body.facts.model_dump(by_alias=True))
+
+
+@app.delete("/api/session/{session_id}", status_code=204)
+def delete_session(session_id: str = Path(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")):
+    agent.forget(session_id)  # sessions live in memory only
+    return Response(status_code=204)
+
+
+def custom_openapi():
+    if app.openapi_schema:
+        return app.openapi_schema
+    schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
+    comps = schema.setdefault("components", {}).setdefault("schemas", {})
+    for m in EVENT_MODELS:
+        js = m.model_json_schema(ref_template="#/components/schemas/{model}")
+        comps.update(js.pop("$defs", {}))
+        comps[m.__name__] = js
+    comps["ChatEvent"] = {"oneOf": [{"$ref": f"#/components/schemas/{m.__name__}"} for m in EVENT_MODELS],
+                          "discriminator": {"propertyName": "type", "mapping": {
+                              m.model_fields["type"].default: f"#/components/schemas/{m.__name__}" for m in EVENT_MODELS}}}
+    app.openapi_schema = schema
+    return schema
+
+
+app.openapi = custom_openapi

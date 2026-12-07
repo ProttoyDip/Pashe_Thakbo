@@ -1,0 +1,1088 @@
+openapi: 3.1.0
+info:
+  title: Pashe Thakbo API
+  version: 0.2.0
+paths:
+  /api/health:
+    get:
+      summary: Health
+      operationId: health_api_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /api/classify:
+    post:
+      summary: Classify
+      operationId: classify_api_classify_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClassifyIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassifyOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/cards:
+    get:
+      summary: Cards
+      operationId: cards_api_cards_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/Card'
+                type: array
+                title: Response Cards Api Cards Get
+  /api/plan:
+    post:
+      summary: Plan
+      operationId: plan_api_plan_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/legal/entries:
+    get:
+      summary: Legal Entries
+      operationId: legal_entries_api_legal_entries_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/LegalEntry'
+                type: array
+                title: Response Legal Entries Api Legal Entries Get
+  /api/legal/services:
+    get:
+      summary: Legal Services
+      operationId: legal_services_api_legal_services_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/LegalService'
+                type: array
+                title: Response Legal Services Api Legal Services Get
+  /api/legal/documents:
+    get:
+      summary: Legal Documents
+      operationId: legal_documents_api_legal_documents_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/LegalDocument'
+                type: array
+                title: Response Legal Documents Api Legal Documents Get
+  /api/legal/faq:
+    get:
+      summary: Legal Faq
+      operationId: legal_faq_api_legal_faq_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/FaqAnswer'
+                type: array
+                title: Response Legal Faq Api Legal Faq Get
+  /api/chat:
+    post:
+      summary: Chat
+      operationId: chat_api_chat_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatIn'
+        required: true
+      responses:
+        '200':
+          description: Server-sent events. Each `data:` line is one ChatEvent as JSON;
+            the stream ends with `done`.
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/ChatEvent'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/complaint/draft:
+    post:
+      summary: Complaint Draft
+      operationId: complaint_draft_api_complaint_draft_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComplaintIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplaintOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/session/{session_id}:
+    delete:
+      summary: Delete Session
+      operationId: delete_session_api_session__session_id__delete
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 64
+          pattern: ^[A-Za-z0-9-]+$
+          title: Session Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    Bi:
+      properties:
+        bn:
+          title: Bn
+          type: string
+        en:
+          title: En
+          type: string
+      required:
+      - bn
+      - en
+      title: Bi
+      type: object
+    Card:
+      properties:
+        code:
+          type: string
+          enum:
+          - sextortion
+          - leaked_image
+          - deepfake
+          - fake_profile
+          - hacked
+          - stalking
+          - threats
+          - doxxing
+          title: Code
+        name:
+          $ref: '#/components/schemas/Bi'
+        order:
+          type: integer
+          title: Order
+      type: object
+      required:
+      - code
+      - name
+      - order
+      title: Card
+    ChatIn:
+      properties:
+        sessionId:
+          type: string
+          maxLength: 64
+          minLength: 8
+          pattern: ^[A-Za-z0-9-]+$
+          title: Sessionid
+        who:
+          type: string
+          enum:
+          - self
+          - other
+          title: Who
+          default: self
+        age:
+          type: string
+          enum:
+          - adult
+          - under18
+          title: Age
+        gender:
+          anyOf:
+          - type: string
+            enum:
+            - woman
+            - man
+            - other
+          - type: 'null'
+          title: Gender
+        safety:
+          anyOf:
+          - type: string
+            enum:
+            - safe
+            - unsure
+            - danger
+          - type: 'null'
+          title: Safety
+        abuseCode:
+          anyOf:
+          - type: string
+            enum:
+            - sextortion
+            - leaked_image
+            - deepfake
+            - fake_profile
+            - hacked
+            - stalking
+            - threats
+            - doxxing
+          - type: 'null'
+          title: Abusecode
+        message:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Message
+      type: object
+      required:
+      - sessionId
+      - age
+      - message
+      title: ChatIn
+    ClassifyIn:
+      properties:
+        text:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Text
+      type: object
+      required:
+      - text
+      title: ClassifyIn
+    ClassifyOut:
+      properties:
+        label:
+          type: string
+          enum:
+          - sextortion
+          - leaked_image
+          - deepfake
+          - fake_profile
+          - hacked
+          - stalking
+          - threats
+          - doxxing
+          - unclear
+          title: Label
+        confidence:
+          type: number
+          title: Confidence
+        action:
+          type: string
+          enum:
+          - confirm_with_user
+          - ask_or_show_cards
+          title: Action
+        top3:
+          items:
+            $ref: '#/components/schemas/LabelP'
+          type: array
+          title: Top3
+      type: object
+      required:
+      - label
+      - confidence
+      - action
+      - top3
+      title: ClassifyOut
+    ComplaintIn:
+      properties:
+        abuseCode:
+          type: string
+          enum:
+          - sextortion
+          - leaked_image
+          - deepfake
+          - fake_profile
+          - hacked
+          - stalking
+          - threats
+          - doxxing
+          title: Abusecode
+        facts:
+          $ref: '#/components/schemas/DraftFacts'
+      type: object
+      required:
+      - abuseCode
+      - facts
+      title: ComplaintIn
+    ComplaintOut:
+      properties:
+        draft:
+          $ref: '#/components/schemas/Bi'
+        sendTo:
+          $ref: '#/components/schemas/LegalService'
+        note:
+          $ref: '#/components/schemas/Bi'
+      type: object
+      required:
+      - draft
+      - sendTo
+      - note
+      title: ComplaintOut
+    DraftFacts:
+      properties:
+        summary:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Summary
+        platform:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Platform
+        from:
+          anyOf:
+          - type: string
+            maxLength: 40
+          - type: 'null'
+          title: From
+        to:
+          anyOf:
+          - type: string
+            maxLength: 40
+          - type: 'null'
+          title: To
+        evidence:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+          title: Evidence
+        safety:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Safety
+        service:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Service
+      type: object
+      required:
+      - summary
+      title: DraftFacts
+      description: Same fields as the frontend ComplaintDraft form; `from`/`to` are
+        dates (ISO strings).
+    FaqAnswer:
+      properties:
+        status:
+          type: string
+          enum:
+          - verified
+          - general
+          - under_review
+          - outdated
+          - missing_source
+          title: Status
+        source:
+          anyOf:
+          - $ref: '#/components/schemas/SourceRef'
+          - type: 'null'
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Checkedon
+        reviewedBy:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reviewedby
+        id:
+          type: string
+          title: Id
+        answer:
+          $ref: '#/components/schemas/Bi'
+      type: object
+      required:
+      - status
+      - id
+      - answer
+      title: FaqAnswer
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    Health:
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degraded
+          title: Status
+        mock:
+          type: boolean
+          title: Mock
+        mlUp:
+          type: boolean
+          title: Mlup
+        model:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Model
+        llmMode:
+          type: string
+          enum:
+          - mock
+          - llm
+          - template
+          title: Llmmode
+        llmModels:
+          items:
+            type: string
+          type: array
+          title: Llmmodels
+        library:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Library
+        libraryOrigin:
+          type: string
+          enum:
+          - supabase
+          - seed
+          title: Libraryorigin
+        gaps:
+          items:
+            type: string
+          type: array
+          title: Gaps
+      type: object
+      required:
+      - status
+      - mock
+      - mlUp
+      - llmMode
+      - llmModels
+      - library
+      - libraryOrigin
+      - gaps
+      title: Health
+    LabelP:
+      properties:
+        label:
+          type: string
+          enum:
+          - sextortion
+          - leaked_image
+          - deepfake
+          - fake_profile
+          - hacked
+          - stalking
+          - threats
+          - doxxing
+          - unclear
+          title: Label
+        p:
+          type: number
+          title: P
+      type: object
+      required:
+      - label
+      - p
+      title: LabelP
+    Law:
+      properties:
+        status:
+          type: string
+          enum:
+          - verified
+          - general
+          - under_review
+          - outdated
+          - missing_source
+          title: Status
+        source:
+          anyOf:
+          - $ref: '#/components/schemas/SourceRef'
+          - type: 'null'
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Checkedon
+        reviewedBy:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reviewedby
+        id:
+          type: string
+          title: Id
+        name:
+          type: string
+          title: Name
+        section:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Section
+        summary:
+          $ref: '#/components/schemas/Bi'
+        maxPenalty:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Maxpenalty
+      type: object
+      required:
+      - status
+      - id
+      - name
+      - summary
+      title: Law
+    LegalDocument:
+      properties:
+        status:
+          type: string
+          enum:
+          - verified
+          - general
+          - under_review
+          - outdated
+          - missing_source
+          title: Status
+        source:
+          anyOf:
+          - $ref: '#/components/schemas/SourceRef'
+          - type: 'null'
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Checkedon
+        reviewedBy:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reviewedby
+        id:
+          type: string
+          title: Id
+        name:
+          $ref: '#/components/schemas/Bi'
+        docType:
+          $ref: '#/components/schemas/Bi'
+        categoryId:
+          type: string
+          title: Categoryid
+        note:
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
+      type: object
+      required:
+      - status
+      - id
+      - name
+      - docType
+      - categoryId
+      title: LegalDocument
+    LegalEntry:
+      properties:
+        status:
+          type: string
+          enum:
+          - verified
+          - general
+          - under_review
+          - outdated
+          - missing_source
+          title: Status
+        source:
+          anyOf:
+          - $ref: '#/components/schemas/SourceRef'
+          - type: 'null'
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Checkedon
+        reviewedBy:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reviewedby
+        id:
+          type: string
+          title: Id
+        topicIds:
+          items:
+            type: string
+          type: array
+          title: Topicids
+        categoryId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Categoryid
+        rightId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rightid
+        audience:
+          type: string
+          enum:
+          - all
+          - adult
+          - under18
+          title: Audience
+        title:
+          $ref: '#/components/schemas/Bi'
+        claim:
+          $ref: '#/components/schemas/Bi'
+        appliesTo:
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
+        steps:
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
+      type: object
+      required:
+      - status
+      - id
+      - topicIds
+      - audience
+      - title
+      - claim
+      title: LegalEntry
+    LegalService:
+      properties:
+        status:
+          enum:
+          - verified
+          - general
+          - under_review
+          - outdated
+          - missing_source
+          title: Status
+          type: string
+        source:
+          anyOf:
+          - $ref: '#/components/schemas/SourceRef'
+          - type: 'null'
+          default: null
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Checkedon
+        reviewedBy:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Reviewedby
+        id:
+          title: Id
+          type: string
+        name:
+          $ref: '#/components/schemas/Bi'
+        orgType:
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
+          default: null
+        provides:
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
+          default: null
+        phone:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Phone
+        website:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Website
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Email
+        hours:
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
+          default: null
+        ageBand:
+          default: any
+          enum:
+          - any
+          - adult
+          - under18
+          title: Ageband
+          type: string
+      required:
+      - status
+      - id
+      - name
+      title: LegalService
+      type: object
+    PlanIn:
+      properties:
+        abuseCode:
+          type: string
+          enum:
+          - sextortion
+          - leaked_image
+          - deepfake
+          - fake_profile
+          - hacked
+          - stalking
+          - threats
+          - doxxing
+          title: Abusecode
+        who:
+          type: string
+          enum:
+          - self
+          - other
+          title: Who
+          default: self
+        age:
+          type: string
+          enum:
+          - adult
+          - under18
+          title: Age
+      type: object
+      required:
+      - abuseCode
+      - age
+      title: PlanIn
+    PlanOut:
+      properties:
+        abuseCode:
+          type: string
+          enum:
+          - sextortion
+          - leaked_image
+          - deepfake
+          - fake_profile
+          - hacked
+          - stalking
+          - threats
+          - doxxing
+          title: Abusecode
+        steps:
+          items:
+            $ref: '#/components/schemas/Step'
+          type: array
+          title: Steps
+        laws:
+          items:
+            $ref: '#/components/schemas/Law'
+          type: array
+          title: Laws
+        services:
+          items:
+            $ref: '#/components/schemas/LegalService'
+          type: array
+          title: Services
+      type: object
+      required:
+      - abuseCode
+      - steps
+      - laws
+      - services
+      title: PlanOut
+    SourceRef:
+      properties:
+        authority:
+          title: Authority
+          type: string
+        url:
+          title: Url
+          type: string
+      required:
+      - authority
+      - url
+      title: SourceRef
+      type: object
+    Step:
+      properties:
+        status:
+          type: string
+          enum:
+          - verified
+          - general
+          - under_review
+          - outdated
+          - missing_source
+          title: Status
+        source:
+          anyOf:
+          - $ref: '#/components/schemas/SourceRef'
+          - type: 'null'
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Checkedon
+        reviewedBy:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reviewedby
+        id:
+          type: string
+          title: Id
+        order:
+          type: integer
+          title: Order
+        text:
+          $ref: '#/components/schemas/Bi'
+      type: object
+      required:
+      - status
+      - id
+      - order
+      - text
+      title: Step
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    DangerEvent:
+      description: Show the crisis screen (quick exit, numbers) and render nothing
+        else from this turn.
+      properties:
+        type:
+          const: danger
+          default: danger
+          title: Type
+          type: string
+        kind:
+          enum:
+          - danger
+          - selfharm
+          title: Kind
+          type: string
+        message:
+          $ref: '#/components/schemas/Bi'
+        services:
+          items:
+            $ref: '#/components/schemas/LegalService'
+          title: Services
+          type: array
+      required:
+      - kind
+      - message
+      - services
+      title: DangerEvent
+      type: object
+    TokenEvent:
+      properties:
+        type:
+          const: token
+          default: token
+          title: Type
+          type: string
+        text:
+          title: Text
+          type: string
+      required:
+      - text
+      title: TokenEvent
+      type: object
+    ToolCallEvent:
+      properties:
+        type:
+          const: tool_call
+          default: tool_call
+          title: Type
+          type: string
+        name:
+          title: Name
+          type: string
+        args:
+          additionalProperties: true
+          title: Args
+          type: object
+        tool:
+          anyOf:
+          - enum:
+            - evidence
+            - takedown
+            - complaint
+            - help
+            - library
+            - family
+            type: string
+          - type: 'null'
+          default: null
+          title: Tool
+      required:
+      - name
+      - args
+      title: ToolCallEvent
+      type: object
+    SourceEvent:
+      properties:
+        type:
+          const: source
+          default: source
+          title: Type
+          type: string
+        source:
+          $ref: '#/components/schemas/SourceRef'
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Checkedon
+        title:
+          $ref: '#/components/schemas/Bi'
+      required:
+      - source
+      - title
+      title: SourceEvent
+      type: object
+    DoneEvent:
+      properties:
+        type:
+          const: done
+          default: done
+          title: Type
+          type: string
+        sessionId:
+          title: Sessionid
+          type: string
+        disclaimer:
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
+          default: null
+      required:
+      - sessionId
+      title: DoneEvent
+      type: object
+    ChatEvent:
+      oneOf:
+      - $ref: '#/components/schemas/DangerEvent'
+      - $ref: '#/components/schemas/TokenEvent'
+      - $ref: '#/components/schemas/ToolCallEvent'
+      - $ref: '#/components/schemas/SourceEvent'
+      - $ref: '#/components/schemas/DoneEvent'
+      discriminator:
+        propertyName: type
+        mapping:
+          danger: '#/components/schemas/DangerEvent'
+          token: '#/components/schemas/TokenEvent'
+          tool_call: '#/components/schemas/ToolCallEvent'
+          source: '#/components/schemas/SourceEvent'
+          done: '#/components/schemas/DoneEvent'

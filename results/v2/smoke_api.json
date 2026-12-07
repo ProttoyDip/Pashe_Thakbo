@@ -1,0 +1,14 @@
+{
+ "n": 20,
+ "warmup": 5,
+ "label_equals_offline": 20,
+ "correct": 18,
+ "max_conf_diff": 0.0,
+ "p50_ms": 276.8,
+ "p95_ms": 365.2,
+ "actions": [
+  "ask_or_show_cards",
+  "confirm_with_user"
+ ],
+ "note": "client-side HTTP timing, docker compose service, other containers stopped; val_v2 texts (seed 7)"
+}

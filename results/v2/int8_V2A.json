@@ -1,0 +1,60 @@
+{
+  "entry": "V2A-int8",
+  "seeds": [
+    "V2A_s13",
+    "V2A_s2026",
+    "V2A_s42"
+  ],
+  "macro_f1": 0.759,
+  "macro_f1_ci95": [
+    0.7385,
+    0.7762
+  ],
+  "per_seed": {
+    "V2A_s13": {
+      "macro_f1": 0.7463,
+      "fp32_macro_f1": 0.9501,
+      "unclear_f1": 0.6292,
+      "lowest_class": "stalking",
+      "lowest_class_f1": 0.237,
+      "by_lang": {
+        "banglish": 0.7271,
+        "bn": 0.7717,
+        "en": 0.7276
+      },
+      "ece": 0.0835,
+      "size_mb": 872.8,
+      "engine": "x86"
+    },
+    "V2A_s2026": {
+      "macro_f1": 0.8032,
+      "fp32_macro_f1": 0.9523,
+      "unclear_f1": 0.7545,
+      "lowest_class": "stalking",
+      "lowest_class_f1": 0.6944,
+      "by_lang": {
+        "banglish": 0.7695,
+        "bn": 0.8169,
+        "en": 0.8569
+      },
+      "ece": 0.0982,
+      "size_mb": 872.8,
+      "engine": "x86"
+    },
+    "V2A_s42": {
+      "macro_f1": 0.7274,
+      "fp32_macro_f1": 0.9419,
+      "unclear_f1": 0.5448,
+      "lowest_class": "unclear",
+      "lowest_class_f1": 0.5448,
+      "by_lang": {
+        "banglish": 0.6868,
+        "bn": 0.75,
+        "en": 0.7601
+      },
+      "ece": 0.1463,
+      "size_mb": 872.8,
+      "engine": "x86"
+    }
+  }
+}

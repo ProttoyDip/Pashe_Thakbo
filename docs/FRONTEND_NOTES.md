@@ -1,0 +1,166 @@
+# Frontend notes: connecting to the API gateway
+
+These are the frontend changes needed to use the backend. They are listed in priority order and nothing here is urgent for the UI itself. The gateway follows the frontend's own conventions:
+- bilingual text as `Bi` = `{bn, en}`;
+- `source` = `{authority, url}`;
+- `checkedOn`, an ISO date;
+- `status`, one of `verified`, `general`, `under_review`, `outdated` or `missing_source`. Only render facts when `isPublishable` is true.
+- camelCase JSON.
+
+The full contract will be in `openapi.yaml`, with types in `shared/api-types.ts`. Base URL: `NEXT_PUBLIC_API_URL`, for example `http://localhost:8080`.
+
+## 1. PRIORITY 1: `unclear` must go to the cards, using the server's `action`
+
+Set `NEXT_PUBLIC_CLASSIFIER_URL=${NEXT_PUBLIC_API_URL}/api/classify`.
+
+Request: `POST {text}`, sent **after** `detectCrisis` and `scrubPII`, as today. Response:
+
+```json
+{"label": "leaked_image", "confidence": 0.97, "action": "confirm_with_user",
+ "top3": [{"label": "leaked_image", "p": 0.97}, {"label": "sextortion", "p": 0.02}, {"label": "deepfake", "p": 0.01}]}
+```
+
+**The bug today:** `label` can be `"unclear"` (with `action: "ask_or_show_cards"`). `remoteLabel["unclear"]` is `undefined`, so `classifyRemote` throws "bad payload" and `ChatExperience` falls back to keyword guessing. A message the model says it can't place gets a keyword guess instead of the cards.
+
+**The fix** is in `frontend/lib/chat/classify.ts`, inside `classifyRemote`, lines 69 to 73:
+
+```diff
+-    const d = data as { label?: unknown; confidence?: unknown; scores?: unknown };
++    const d = data as { label?: unknown; confidence?: unknown; action?: unknown };
++    // "unclear" is a valid answer, not a bad payload: [] -> classifyDone -> "not sure" + the sign cards, nothing pre-selected.
++    if (d.action === "ask_or_show_cards" || d.label === "unclear") return [];
+     const label = typeof d.label === "string" ? remoteLabel[d.label] : undefined;
+     const conf = typeof d.confidence === "number" ? d.confidence : NaN;
+     if (!label || !Number.isFinite(conf)) throw new Error("bad payload");
+-    return [{ type: label, score: Math.max(0, Math.min(1, conf)) }];
++    // The server's calibrated rule already decided "confirm_with_user"; score only drives pre-selection (Panels.tsx:69, >= 0.6).
++    return [{ type: label, score: Math.max(CONFIDENT, Math.min(1, conf)) }];
+```
+
+Nothing else changes. `machine.ts:131` already treats an empty result as "not sure" and shows the cards. A genuinely broken payload still throws and falls back as before.
+
+Add this test to `lib/chat/__tests__/classify.test.ts`:
+
+```ts
+test("unclear goes to the cards, not to the keyword fallback", async () => {
+  const fake = async () => new Response(JSON.stringify({ label: "unclear", confidence: 0.71, action: "ask_or_show_cards", top3: [] }), { status: 200 });
+  assert.deepEqual(await classifyRemote("http://x", "t", 1000, fake as typeof fetch), []);
+});
+```
+
+Notes:
+- `label` uses the model codes. Your `remoteLabel` map already converts them (`leaked_image` → `leaked`, `fake_profile` → `fake`).
+- Optional: show `top3` (minus `unclear`) as ranked suggestions, instead of the single label.
+
+## 2. Library: read it through the gateway, not Supabase
+
+`lib/legal/library.ts` reads the Supabase views `legal_entries`, `legal_documents`, `legal_services` and `legal_faq`. None of them exist, so the app always shows the seed. **Decision (Dip): the library goes through the gateway. No new Supabase views, and no Supabase key in the frontend.** The gateway serves the same four lists in your exact `lib/legal/types.ts` shapes:
+
+| Endpoint | Returns | Today |
+|---|---|---|
+| `GET /api/legal/entries` | `LegalEntry[]` | built from library steps and laws |
+| `GET /api/legal/services` | `LegalService[]` | from library services |
+| `GET /api/legal/documents` | `LegalDocument[]` | **`[]`**: the library has no documents table yet |
+| `GET /api/legal/faq` | `FaqAnswer[]` | **`[]`**: the library has no FAQ table yet |
+
+**The change** is in `frontend/lib/legal/library.ts`. Point the fetch at the gateway, drop the key, and keep the seed as the fallback, including for empty lists:
+
+```diff
+-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+-  if (!url || !key) return seedLibrary;
++  const api = process.env.NEXT_PUBLIC_API_URL;
++  if (!api) return seedLibrary;
+   const read = async <T,>(view: string): Promise<T[]> => {
+-    const res = await fetch(`${url}/rest/v1/${view}?select=*`, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
++    const res = await fetch(`${api}/api/legal/${view}`);
+     ...
+-      read<LegalEntry>("legal_entries"), read<LegalDocument>("legal_documents"), read<LegalService>("legal_services"), read<FaqAnswer>("legal_faq"),
++      read<LegalEntry>("entries"), read<LegalDocument>("documents"), read<LegalService>("services"), read<FaqAnswer>("faq"),
+     ]);
+-    return { entries, documents, services, faq, origin: "supabase" };
++    const or = <T,>(xs: T[], seed: T[]) => (xs.length ? xs : seed); // library gap -> keep the seed for that list
++    return { entries: or(entries, seedLibrary.entries), documents: or(documents, seedLibrary.documents),
++             services: or(services, seedLibrary.services), faq: or(faq, seedLibrary.faq), origin: "supabase" };
+```
+
+The core of it is one line: ``fetch(`${url}/rest/v1/${view}?select=*`, …)`` becomes ``fetch(`${api}/api/legal/${view}`)``. Library rows without a source come back as `status: "missing_source"`, and your `isPublishable` already hides them.
+
+**Seed vs library:** [SEED_RECONCILE.md](SEED_RECONCILE.md) checks every law, claim, phone number and URL in your seed against the live library. Two laws conflict: CSO 2025 vs CSA 2026, and PDPO 2025 vs PDP Act 2026. Several numbers are not in the library yet: 16699, BLAST, ASK, 333, CIRT and Kaan Pete Roi's phone.
+
+The gateway will also serve library rows for the chat flow:
+
+- `GET /api/cards` → `[{code, name: Bi, order}]`. That's the 8 types in card order; `code` uses the model codes.
+- `POST /api/plan` with `{abuseCode, who: "self"|"other", age: "adult"|"under18"}` returns:
+
+```json
+{"abuseCode": "hacked",
+ "steps":    [{"id": "…", "order": 1, "text": {"bn": "…", "en": "…"}, "status": "general", "source": {"authority": "…", "url": "https://…"}, "checkedOn": "2026-12-01"}],
+ "laws":     [{"id": "…", "name": "…", "section": "…", "summary": {"bn": "…", "en": "…"}, "maxPenalty": "…", "status": "general", "source": {…}, "checkedOn": "…"}],
+ "services": [{"id": "…", "name": {"bn": "…", "en": "…"}, "provides": {…} , "phone": "…", "website": null, "hours": {…}, "ageBand": "any", "status": "general", "source": {…}, "checkedOn": "…"}]}
+```
+
+`services[]` items are your `LegalService` type plus `ageBand`.
+
+## 3. Bondhu chat over SSE (new; today the replies are rule-based)
+
+Request: `POST /api/chat`
+
+```json
+{"sessionId": "<crypto.randomUUID(), memory only>", "who": "self", "age": "adult", "gender": "woman",
+ "safety": "safe", "abuseCode": "sextortion", "message": "<scrubbed text>"}
+```
+
+Keep `detectCrisis` **first on the client**. The server runs its own danger check as a second layer.
+
+The response is `text/event-stream`. `EventSource` can't POST, so use `fetch` with `res.body.getReader()`, split on blank lines, and `JSON.parse` each `data:` line.
+
+| Event | Shape | UI |
+|---|---|---|
+| danger | `{"type":"danger","kind":"danger"\|"selfharm","message":Bi,"services":[LegalService…]}` | Dispatch your existing `crisis` action with `kind` and show `CrisisScreen`. Render nothing else from this turn. |
+| token | `{"type":"token","text":"…"}` | Append to the current Bondhu bubble (plain string, in the user's language) |
+| tool_call | `{"type":"tool_call","name":"get_plan","args":{…},"tool":"evidence"\|"takedown"\|"complaint"\|"help"\|"library"\|"family"\|null}` | When `tool` is set, offer that tool (same as `ChatMessage.tool`) |
+| source | `{"type":"source","source":{"authority":"…","url":"…"},"checkedOn":"…","title":Bi}` | List under the reply |
+| done | `{"type":"done","sessionId":"…","disclaimer":Bi\|null}` | End of turn. Show `disclaimer` when it is not null (once per session) |
+
+If the request fails or times out, keep today's rule-based `replyTo` as the fallback.
+
+## 4. Wipe the server session too
+
+On **Clear** (`clearAll`) and on **quick exit**, also call `fetch(`${API}/api/session/${sessionId}`, {method: "DELETE", keepalive: true})`. Don't wait for it: leaving matters more. `sendBeacon` can't send a DELETE.
+
+## 5. Complaint draft: same fields as your form
+
+Request: `POST /api/complaint/draft`
+
+```json
+{"abuseCode":"fake_profile","facts":{"summary":"…","platform":"Facebook","from":"…","to":"…","evidence":"…","safety":"…","service":"PCSW"}}
+```
+
+Response:
+
+```json
+{"draft": {"bn":"…","en":"…"}, "sendTo": LegalService, "note": {"bn":"…","en":"…"}}
+```
+
+She copies and sends the draft herself; nothing is sent or stored.
+
+## 6. Env
+
+| Variable | Value |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8080` (local), or the deployed gateway URL |
+| `NEXT_PUBLIC_CLASSIFIER_URL` | `${NEXT_PUBLIC_API_URL}/api/classify` |
+| `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | No longer needed for the library (item 2). Never put a service-role key in the frontend. |
+
+The gateway allows CORS from `http://localhost:3000` and from its `FRONTEND_ORIGINS` (add the Vercel domain there).
+
+## 7. Small crisis-label fix in `lib/chat/crisis.ts`
+
+`selfHarm` contains `/\bkill (?:my ?self|me)\b/i`, so "he said he will kill me" is labelled **selfharm**, when it should be **danger**. The screen still shows the helplines, but with the self-harm wording. `danger` already has `/\bkill me\b/i`, so the fix is to drop `|me` from the selfHarm pattern: `/\bkill my ?self\b/i`. The backend made the same change, and safety test D01 covers it.
+
+## Already good (no change needed)
+
+- Quick exit: the header button (`QuickExitButton`) plus the Esc shortcut. It clears `sessionStorage` and uses `location.replace`.
+- The crisis check runs before scrubbing and classification (`ChatExperience.tsx:182`). There is also the safety-check "danger" answer, the still emergency page (`/emergency`), and static numbers in `lib/emergency.ts` that work offline.
+- No login. The one-tap Clear sheet in the chat. Bangla by default with an English switch.

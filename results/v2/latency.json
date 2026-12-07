@@ -1,0 +1,72 @@
+{
+  "V2A": {
+    "p50_ms": 71.3,
+    "p95_ms": 98.5,
+    "n": 200,
+    "threads": 2,
+    "members": 1,
+    "where": "docker pashe_thakbo-ml",
+    "checkpoints": [
+      "results\\kaggle\\V2A\\results\\V2A_text_raw\\best_s2026"
+    ]
+  },
+  "V2A-int8": {
+    "p50_ms": 21.1,
+    "p95_ms": 34.1,
+    "n": 200,
+    "threads": 2,
+    "members": 1,
+    "where": "docker pashe_thakbo-ml",
+    "checkpoints": [
+      "results\\kaggle\\V2A\\results\\V2A_text_raw\\best_s2026"
+    ]
+  },
+  "V2B": {
+    "p50_ms": 282.4,
+    "p95_ms": 408.2,
+    "n": 200,
+    "threads": 2,
+    "members": 1,
+    "where": "docker pashe_thakbo-ml",
+    "checkpoints": [
+      "results\\kaggle\\V2B\\results\\V2B_text_raw\\best_s42"
+    ]
+  },
+  "V2B-int8": {
+    "p50_ms": 63.1,
+    "p95_ms": 102.1,
+    "n": 200,
+    "threads": 2,
+    "members": 1,
+    "where": "docker pashe_thakbo-ml",
+    "checkpoints": [
+      "results\\kaggle\\V2B\\results\\V2B_text_raw\\best_s42"
+    ]
+  },
+  "C": {
+    "p50_ms": 772.0,
+    "p95_ms": 1072.0,
+    "n": 200,
+    "threads": 2,
+    "members": 3,
+    "where": "docker pashe_thakbo-ml",
+    "checkpoints": [
+      "results\\kaggle\\V2B\\results\\V2B_text_raw\\best_s42",
+      "results\\kaggle\\V2B\\results\\V2B_text_raw\\best_s13",
+      "results\\kaggle\\V2B\\results\\V2B_text_raw\\best_s2026"
+    ]
+  },
+  "C-int8": {
+    "p50_ms": 200.6,
+    "p95_ms": 345.4,
+    "n": 200,
+    "threads": 2,
+    "members": 3,
+    "where": "docker pashe_thakbo-ml",
+    "checkpoints": [
+      "results\\kaggle\\V2B\\results\\V2B_text_raw\\best_s42",
+      "results\\kaggle\\V2B\\results\\V2B_text_raw\\best_s13",
+      "results\\kaggle\\V2B\\results\\V2B_text_raw\\best_s2026"
+    ]
+  }
+}
