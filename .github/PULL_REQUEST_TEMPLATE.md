@@ -8,11 +8,11 @@ Closes #
 - [ ] Feature  - [ ] Fix  - [ ] Content (bn/en)  - [ ] Law / services  - [ ] ML  - [ ] Docs
 
 ## Checklist
-- [ ] Builds and tests pass (`pnpm test`, `pytest`)
+- [ ] `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` pass
 - [ ] No secrets, real personal data or real abuse content
-- [ ] New facts have a `source_id` and a `checked_on` date
+- [ ] New facts have a `source` and a `checkedOn` date
 - [ ] Bangla text reviewed by a second speaker
 - [ ] Help bar, quick exit and footer disclaimer kept; crisis screens still
-- [ ] AA contrast in light and dark; works at 360 px
+- [ ] Only brand tokens; AA contrast; no horizontal scroll at 360 px; reduced motion respected
 - [ ] Feature labelled Live / Thin / Simulated
 - [ ] Docs and CHANGELOG updated

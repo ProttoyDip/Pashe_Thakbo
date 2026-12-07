@@ -1,4 +1,4 @@
-# Contributing to Pashe Thakbo
+# 🤲 Contributing to Pashe Thakbo
 
 Thank you for wanting to help. This project serves people at one of the hardest moments of their lives, so the most important rule comes first.
 
@@ -26,9 +26,9 @@ Thank you for wanting to help. This project serves people at one of the hardest 
 See the [README](README.md#getting-started). In short:
 
 ```bash
-cp .env.example .env
-docker compose up -d --build
-cd apps/web && pnpm install && pnpm dev
+cd frontend
+npm install
+npm run dev        # http://localhost:3000
 ```
 
 ## Branches and commits
@@ -40,28 +40,27 @@ cd apps/web && pnpm install && pnpm dev
 
 ## Pull request checklist
 
-- [ ] It builds and the tests pass (`pnpm test`, `pytest`)
-- [ ] Lint and format are clean (`pnpm lint`, `ruff`)
+- [ ] `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass (in `frontend/`)
 - [ ] There are no secrets, real personal data or real abuse content
-- [ ] Any new or changed fact in the library has a `source_id` and a `checked_on` date
+- [ ] Any new or changed fact in the library has a `source` and a `checkedOn` date (unverified items stay hidden)
 - [ ] Any new Bangla text was reviewed by a second Bangla speaker
-- [ ] UI changes keep the help bar and quick exit, and pass AA contrast
+- [ ] UI changes keep the help bar and quick exit, use only the brand tokens in `globals.css`, pass AA contrast and have no horizontal scroll at 360 px
 - [ ] Docs are updated where needed (README, ARCHITECTURE, CHANGELOG)
 
 ## Content rules
 
 - Every legal claim needs a primary source (bdlaws.minlaw.gov.bd or an official gazette).
 - Every service needs an official page or a direct confirmation, and its hours.
-- Write in a survivor-centred way: no blame, no graphic detail, no promises. See the voice guide in [DESIGN.md](DESIGN.md#7-content-and-voice).
+- Write in a survivor-centred way: no blame, no graphic detail, no promises. See the voice guide in [DESIGN.md](DESIGN.md).
 - Content changes need approval from the **gender lead** and, for law, from the **law lead** (enforced through `CODEOWNERS`).
 
 ## Code style
 
 | Language | Tools |
 |---|---|
-| TypeScript | ESLint, Prettier, `strict: true` |
-| Python | Ruff, Black, type hints |
-| SQL | Lower-case keywords, one migration per change; never edit an applied migration |
+| TypeScript | ESLint, `strict: true`; pure logic in `lib/` with `node --test` unit tests |
+| Styling | Tailwind v4 with the brand tokens only (see [DESIGN.md](DESIGN.md)); red only for emergencies |
+| Python (planned ML service) | Ruff, Black, type hints |
 
 ## Licensing of contributions
 

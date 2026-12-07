@@ -1,4 +1,4 @@
-# Support
+# 🆘 Support
 
 ## If you or someone you know needs help now
 
