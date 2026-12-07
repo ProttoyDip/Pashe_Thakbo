@@ -14,3 +14,17 @@ services:
     volumes:
       - ${PT_EXPORT:-C:/pt_models/V2B_s42}:/models/v2:ro
     restart: unless-stopped
+  api:
+    # gateway for the frontend; mock only (no model): `MOCK=1 docker compose up -d --build --no-deps api`
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      MOCK: ${MOCK:-0}
+      ML_URL: http://ml:8000
+      FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:3000}
+    depends_on:
+      - ml
+    restart: unless-stopped
