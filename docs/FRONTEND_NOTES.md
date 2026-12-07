@@ -104,10 +104,27 @@ The gateway will also serve library rows for the chat flow:
 
 ## 3. Bondhu chat over SSE (new; today the replies are rule-based)
 
+**Session (changed, pilot):** the server issues the id. The browser never invents one.
+
+1. At the start of a chat (and after Clear), call `POST /api/session` → `201 {"sessionId": "<32 hex chars>"}`. Keep it in memory or `sessionStorage` for the tab only.
+2. If `/api/chat` answers **404** with `detail.code == "session_unknown"` (it expired after 30 minutes or was wiped), call `POST /api/session` once and resend the same message.
+
+```ts
+async function newSession(): Promise<string> {
+  const r = await fetch(`${API}/api/session`, { method: "POST" });
+  if (!r.ok) throw r;                       // 429: show detail.message + detail.services (see below)
+  return (await r.json()).sessionId;
+}
+let res = await postChat(body);
+if (res.status === 404) { body.sessionId = await newSession(); res = await postChat(body); }
+```
+
+**Refusals (404 and 429):** the body is `{"detail": {"code": "session_unknown"|"rate_limited", "message": Bi, "services": [LegalService…]}}`. A 429 also has `Retry-After` (seconds). Show `message` in the UI language plus the `services` (emergency numbers). Limits per minute: chat 20 (per IP and per session), classify 30, complaint 5, new session 10. **A danger message is never refused:** it gets the crisis reply even over the limit or with an expired session.
+
 Request: `POST /api/chat`
 
 ```json
-{"sessionId": "<crypto.randomUUID(), memory only>", "who": "self", "age": "adult", "gender": "woman",
+{"sessionId": "<from POST /api/session>", "who": "self", "age": "adult", "gender": "woman",
  "safety": "safe", "abuseCode": "sextortion", "message": "<scrubbed text>"}
 ```
 
@@ -121,9 +138,10 @@ The response is `text/event-stream`. `EventSource` can't POST, so use `fetch` wi
 | token | `{"type":"token","text":"…"}` | Append to the current Bondhu bubble (plain string, in the user's language) |
 | tool_call | `{"type":"tool_call","name":"get_plan","args":{…},"tool":"evidence"\|"takedown"\|"complaint"\|"help"\|"library"\|"family"\|null}` | When `tool` is set, offer that tool (same as `ChatMessage.tool`) |
 | source | `{"type":"source","source":{"authority":"…","url":"…"},"checkedOn":"…","title":Bi}` | List under the reply |
+| error | `{"type":"error","message":Bi,"services":[LegalService…]}` | The server failed this turn. Show your rule-based `replyTo` fallback (or `message`) plus these emergency numbers. `done` follows. |
 | done | `{"type":"done","sessionId":"…","disclaimer":Bi\|null}` | End of turn. Show `disclaimer` when it is not null (once per session) |
 
-If the request fails or times out, keep today's rule-based `replyTo` as the fallback.
+If the request fails or times out, keep today's rule-based `replyTo` as the fallback, with the static numbers from `lib/emergency.ts`.
 
 ## 4. Wipe the server session too
 
@@ -158,6 +176,17 @@ The gateway allows CORS from `http://localhost:3000` and from its `FRONTEND_ORIG
 ## 7. Small crisis-label fix in `lib/chat/crisis.ts`
 
 `selfHarm` contains `/\bkill (?:my ?self|me)\b/i`, so "he said he will kill me" is labelled **selfharm**, when it should be **danger**. The screen still shows the helplines, but with the self-harm wording. `danger` already has `/\bkill me\b/i`, so the fix is to drop `|me` from the selfHarm pattern: `/\bkill my ?self\b/i`. The backend made the same change, and safety test D01 covers it.
+
+## 8. Bangla ড় ঢ় য় in `lib/chat/crisis.ts`
+
+These three letters can arrive as one code point (U+09DC, U+09DD, U+09DF) or as two (ড/ঢ/য + nukta U+09BC), depending on the keyboard (Avro, Gboard, Ridmik). Unicode excludes them from composition, so `"ড়" === "ড়"` can be false. Normalise both sides the same way before matching:
+
+```ts
+const norm = (s: string) => s.normalize("NFC").replace(/[‌‍]/g, "");
+// patterns: new RegExp(norm(src), "i"); input: norm(text)
+```
+
+The backend does this for every crisis pattern and input, and tests each crisis word in both forms.
 
 ## Already good (no change needed)
 
