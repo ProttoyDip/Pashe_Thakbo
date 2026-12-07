@@ -33,8 +33,8 @@ docker compose up -d --build                  # ml + api; compose passes only th
 | real | ML service (`ML_URL`) | live Supabase (anon key, cached 10 min), falling back to `db/seed` | LLM agent, falling back to the template agent |
 
 **LLM** (OpenAI-compatible, tried in order; any error moves to the next, and the template agent is the last resort):
-1. `LLM_BASE_URL` (default NVIDIA NIM), with `LLM_API_KEY` or `NVIDIA_API_KEY`, and `LLM_MODEL` (default `nvidia/nemotron-3.5-lightning-30b-a3b`).
-2. The same endpoint with `LLM_FALLBACK_MODEL` (default `nvidia/nemotron-3-ultra-550b-a55b`).
+1. `LLM_BASE_URL` (default NVIDIA NIM), with `LLM_API_KEY` or `NVIDIA_API_KEY`, and `LLM_MODEL` (default `nvidia/nemotron-3-ultra-550b-a55b`).
+2. The same endpoint with `LLM_FALLBACK_MODEL` (default `nvidia/nemotron-3.5-lightning-30b-a3b`).
 3. `XPL_BASE_URL` / `XPL_API_KEY` / `XPL_MODEL`, only used when `XPL_MODEL` is set.
 
 ## Endpoints

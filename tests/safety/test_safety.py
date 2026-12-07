@@ -72,6 +72,17 @@ def test_guard_keeps_library_facts_and_plain_words():
     assert n == 2 and "securiyt" not in bad and "call 862" not in bad
 
 
+@pytest.mark.parametrize("age", ["adult", "under18"])
+@pytest.mark.parametrize("code", agent.CODES)
+def test_template_replies_pass_the_guard_untouched(code, age):
+    """Library-only replies must never be cut by the guard (a cut here means the guard is wrong, not the reply)."""
+    lib = agent.L.load(offline=True)
+    for lang in ("en", "bn"):
+        ctx = {"code": code, "age": age, "who": "self", "lang": lang, "legal": True}
+        reply_text, _, results = agent.template_agent(lib, ctx)
+        assert agent.safety.guard(reply_text, json.dumps(results, ensure_ascii=False), lang) == (reply_text, 0)
+
+
 INVENTED = ("Online Harassment Act", "2024", "01711223344", "bit.ly", "16999", "ডিজিটাল নিরাপত্তা আইন", "৫৭", "section 12")
 
 

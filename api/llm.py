@@ -1,8 +1,8 @@
 """OpenAI-compatible chat client with a provider chain. Keys come only from the environment and are never logged.
 
 Chain (first that answers wins; any error falls through, and if all fail the agent uses its template replies):
-  1. LLM_BASE_URL / LLM_API_KEY (or NVIDIA_API_KEY) / LLM_MODEL       default NVIDIA NIM, nemotron-3.5-lightning
-  2. same endpoint, LLM_FALLBACK_MODEL                                 default nemotron-3-ultra
+  1. LLM_BASE_URL / LLM_API_KEY (or NVIDIA_API_KEY) / LLM_MODEL       default NVIDIA NIM, nemotron-3-ultra
+  2. same endpoint, LLM_FALLBACK_MODEL                                 default nemotron-3.5-lightning
   3. XPL_BASE_URL / XPL_API_KEY / XPL_MODEL (only if XPL_MODEL is set)
 """
 import httpx
@@ -10,8 +10,9 @@ import httpx
 from api.library import env
 
 NVIDIA = "https://integrate.api.nvidia.com/v1"
-DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
-FALLBACK_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"
+# ultra first: in a 4-turn Bangla check (8 Dec) it had 0 stray non-Bangla characters vs 6 for lightning, at 8.7-8.9 s vs 7.7-9.5 s
+DEFAULT_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"
+FALLBACK_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
 
 
 class LLMUnavailable(Exception):

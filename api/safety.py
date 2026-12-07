@@ -90,7 +90,8 @@ def _law_ok(match: str, low: str) -> bool:
     if len(words) < 2 or (len(words) == 2 and words[0].lower() in _STOP):
         return True
     for i in range(len(words) - 1):
-        if " ".join(words[i:]).lower() in low and all(w.lower().strip("*_") in _STOP for w in words[:i]):
+        if " ".join(words[i:]).lower() in low and all(w.lower().strip("*_") in _STOP or not re.search(r"[^\W\d_]", w)
+                                                      for w in words[:i]):
             return True
     return False
 _BN_LAW_HINT = re.compile(r"সাইবার|ডিজিটাল|পর্নোগ্রাফি|নিরাপত্তা|সুরক্ষা|প্রতিরোধ|নিয়ন্ত্রণ|দমন|[০-৯0-9]{4}")

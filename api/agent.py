@@ -173,8 +173,14 @@ def llm_agent(lib, ctx: dict, text: str, history: list):
     system = SYSTEM.format(lang=LANG_NAME[ctx["lang"]], who="the person themself" if ctx["who"] == "self" else "someone else",
                            age=ctx["age"], gender=ctx.get("gender") or "not given", code=ctx["code"] or "unknown", pre=pre)
     messages = [{"role": "system", "content": system}, *history[-6:], {"role": "user", "content": text}]
+    deadline = time.time() + float(L.env("LLM_BUDGET_S") or 20)  # whole turn; past it the template answers
+
+    def left():
+        if time.time() > deadline - 1:
+            raise llm.LLMUnavailable("turn budget spent")
+        return deadline - time.time()
     for _ in range(3):
-        msg, model = llm.complete(messages, TOOLS)
+        msg, model = llm.complete(messages, TOOLS, timeout=left())
         tcs = msg.get("tool_calls") or []
         if not tcs:
             return THINK.sub("", msg.get("content") or "").strip(), calls, results, model
@@ -189,7 +195,7 @@ def llm_agent(lib, ctx: dict, text: str, history: list):
             calls.append((name, args))
             results.append(res)
             messages.append({"role": "tool", "tool_call_id": tc.get("id", name), "content": json.dumps(res, ensure_ascii=False)})
-    msg, model = llm.complete(messages)  # no tools: force a final answer
+    msg, model = llm.complete(messages, timeout=left())  # no tools: force a final answer
     return THINK.sub("", msg.get("content") or "").strip(), calls, results, model
 
 
