@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pashe Thakbo API
-  version: 0.1.0
+  version: 0.2.0
 paths:
   /api/health:
     get:
@@ -37,6 +37,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/cards:
+    get:
+      summary: Cards
+      operationId: cards_api_cards_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/Card'
+                type: array
+                title: Response Cards Api Cards Get
   /api/plan:
     post:
       summary: Plan
@@ -60,10 +74,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
-  /api/cards:
+  /api/legal/entries:
     get:
-      summary: Cards
-      operationId: cards_api_cards_get
+      summary: Legal Entries
+      operationId: legal_entries_api_legal_entries_get
       responses:
         '200':
           description: Successful Response
@@ -71,9 +85,51 @@ paths:
             application/json:
               schema:
                 items:
-                  $ref: '#/components/schemas/Card'
+                  $ref: '#/components/schemas/LegalEntry'
                 type: array
-                title: Response Cards Api Cards Get
+                title: Response Legal Entries Api Legal Entries Get
+  /api/legal/services:
+    get:
+      summary: Legal Services
+      operationId: legal_services_api_legal_services_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/LegalService'
+                type: array
+                title: Response Legal Services Api Legal Services Get
+  /api/legal/documents:
+    get:
+      summary: Legal Documents
+      operationId: legal_documents_api_legal_documents_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/LegalDocument'
+                type: array
+                title: Response Legal Documents Api Legal Documents Get
+  /api/legal/faq:
+    get:
+      summary: Legal Faq
+      operationId: legal_faq_api_legal_faq_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/FaqAnswer'
+                type: array
+                title: Response Legal Faq Api Legal Faq Get
   /api/chat:
     post:
       summary: Chat
@@ -143,6 +199,19 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
+    Bi:
+      properties:
+        bn:
+          title: Bn
+          type: string
+        en:
+          title: En
+          type: string
+      required:
+      - bn
+      - en
+      title: Bi
+      type: object
     Card:
       properties:
         code:
@@ -157,47 +226,57 @@ components:
           - threats
           - doxxing
           title: Code
-        name_en:
-          type: string
-          title: Name En
-        name_bn:
-          type: string
-          title: Name Bn
-        card_order:
+        name:
+          $ref: '#/components/schemas/Bi'
+        order:
           type: integer
-          title: Card Order
+          title: Order
       type: object
       required:
       - code
-      - name_en
-      - name_bn
-      - card_order
+      - name
+      - order
       title: Card
     ChatIn:
       properties:
-        session_id:
+        sessionId:
           type: string
           maxLength: 64
           minLength: 8
-          title: Session Id
-        path:
+          pattern: ^[A-Za-z0-9-]+$
+          title: Sessionid
+        who:
           type: string
           enum:
-          - victim
-          - family
-          title: Path
-        age_band:
+          - self
+          - other
+          title: Who
+          default: self
+        age:
           type: string
           enum:
           - adult
           - under18
-          title: Age Band
+          title: Age
         gender:
           anyOf:
           - type: string
+            enum:
+            - woman
+            - man
+            - other
           - type: 'null'
           title: Gender
-        abuse_code:
+        safety:
+          anyOf:
+          - type: string
+            enum:
+            - safe
+            - unsure
+            - danger
+          - type: 'null'
+          title: Safety
+        abuseCode:
           anyOf:
           - type: string
             enum:
@@ -210,7 +289,7 @@ components:
             - threats
             - doxxing
           - type: 'null'
-          title: Abuse Code
+          title: Abusecode
         message:
           type: string
           maxLength: 2000
@@ -218,9 +297,8 @@ components:
           title: Message
       type: object
       required:
-      - session_id
-      - path
-      - age_band
+      - sessionId
+      - age
       - message
       title: ChatIn
     ClassifyIn:
@@ -270,41 +348,9 @@ components:
       - action
       - top3
       title: ClassifyOut
-    ComplaintFacts:
-      properties:
-        what_happened:
-          type: string
-          maxLength: 2000
-          minLength: 1
-          title: What Happened
-        when:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: When
-        platform:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Platform
-        account_or_link:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Account Or Link
-        evidence_kept:
-          items:
-            type: string
-          type: array
-          title: Evidence Kept
-          default: []
-      type: object
-      required:
-      - what_happened
-      title: ComplaintFacts
     ComplaintIn:
       properties:
-        abuse_code:
+        abuseCode:
           type: string
           enum:
           - sextortion
@@ -315,34 +361,113 @@ components:
           - stalking
           - threats
           - doxxing
-          title: Abuse Code
+          title: Abusecode
         facts:
-          $ref: '#/components/schemas/ComplaintFacts'
+          $ref: '#/components/schemas/DraftFacts'
       type: object
       required:
-      - abuse_code
+      - abuseCode
       - facts
       title: ComplaintIn
     ComplaintOut:
       properties:
-        draft_bn:
-          type: string
-          title: Draft Bn
-        draft_en:
-          type: string
-          title: Draft En
-        send_to:
-          $ref: '#/components/schemas/Service'
+        draft:
+          $ref: '#/components/schemas/Bi'
+        sendTo:
+          $ref: '#/components/schemas/LegalService'
         note:
-          type: string
-          title: Note
+          $ref: '#/components/schemas/Bi'
       type: object
       required:
-      - draft_bn
-      - draft_en
-      - send_to
+      - draft
+      - sendTo
       - note
       title: ComplaintOut
+    DraftFacts:
+      properties:
+        summary:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Summary
+        platform:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Platform
+        from:
+          anyOf:
+          - type: string
+            maxLength: 40
+          - type: 'null'
+          title: From
+        to:
+          anyOf:
+          - type: string
+            maxLength: 40
+          - type: 'null'
+          title: To
+        evidence:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+          title: Evidence
+        safety:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Safety
+        service:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Service
+      type: object
+      required:
+      - summary
+      title: DraftFacts
+      description: Same fields as the frontend ComplaintDraft form; `from`/`to` are
+        dates (ISO strings).
+    FaqAnswer:
+      properties:
+        status:
+          type: string
+          enum:
+          - verified
+          - general
+          - under_review
+          - outdated
+          - missing_source
+          title: Status
+        source:
+          anyOf:
+          - $ref: '#/components/schemas/SourceRef'
+          - type: 'null'
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Checkedon
+        reviewedBy:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reviewedby
+        id:
+          type: string
+          title: Id
+        answer:
+          $ref: '#/components/schemas/Bi'
+      type: object
+      required:
+      - status
+      - id
+      - answer
+      title: FaqAnswer
     HTTPValidationError:
       properties:
         detail:
@@ -363,33 +488,52 @@ components:
         mock:
           type: boolean
           title: Mock
-        ml_up:
+        mlUp:
           type: boolean
-          title: Ml Up
+          title: Mlup
         model:
           anyOf:
           - type: string
           - type: 'null'
           title: Model
-        llm_mode:
+        llmMode:
           type: string
           enum:
           - mock
           - llm
           - template
-          title: Llm Mode
+          title: Llmmode
+        llmModels:
+          items:
+            type: string
+          type: array
+          title: Llmmodels
         library:
           additionalProperties:
             type: integer
           type: object
           title: Library
+        libraryOrigin:
+          type: string
+          enum:
+          - supabase
+          - seed
+          title: Libraryorigin
+        gaps:
+          items:
+            type: string
+          type: array
+          title: Gaps
       type: object
       required:
       - status
       - mock
-      - ml_up
-      - llm_mode
+      - mlUp
+      - llmMode
+      - llmModels
       - library
+      - libraryOrigin
+      - gaps
       title: Health
     LabelP:
       properties:
@@ -416,44 +560,255 @@ components:
       title: LabelP
     Law:
       properties:
+        status:
+          type: string
+          enum:
+          - verified
+          - general
+          - under_review
+          - outdated
+          - missing_source
+          title: Status
+        source:
+          anyOf:
+          - $ref: '#/components/schemas/SourceRef'
+          - type: 'null'
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Checkedon
+        reviewedBy:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reviewedby
         id:
           type: string
           title: Id
-        law_name:
+        name:
           type: string
-          title: Law Name
+          title: Name
         section:
           anyOf:
           - type: string
           - type: 'null'
           title: Section
-        summary_en:
+        summary:
+          $ref: '#/components/schemas/Bi'
+        maxPenalty:
           anyOf:
           - type: string
           - type: 'null'
-          title: Summary En
-        summary_bn:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Summary Bn
-        max_penalty:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Max Penalty
+          title: Maxpenalty
+      type: object
+      required:
+      - status
+      - id
+      - name
+      - summary
+      title: Law
+    LegalDocument:
+      properties:
+        status:
+          type: string
+          enum:
+          - verified
+          - general
+          - under_review
+          - outdated
+          - missing_source
+          title: Status
         source:
           anyOf:
-          - $ref: '#/components/schemas/Source'
+          - $ref: '#/components/schemas/SourceRef'
+          - type: 'null'
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Checkedon
+        reviewedBy:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reviewedby
+        id:
+          type: string
+          title: Id
+        name:
+          $ref: '#/components/schemas/Bi'
+        docType:
+          $ref: '#/components/schemas/Bi'
+        categoryId:
+          type: string
+          title: Categoryid
+        note:
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
           - type: 'null'
       type: object
       required:
+      - status
       - id
-      - law_name
-      title: Law
+      - name
+      - docType
+      - categoryId
+      title: LegalDocument
+    LegalEntry:
+      properties:
+        status:
+          type: string
+          enum:
+          - verified
+          - general
+          - under_review
+          - outdated
+          - missing_source
+          title: Status
+        source:
+          anyOf:
+          - $ref: '#/components/schemas/SourceRef'
+          - type: 'null'
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Checkedon
+        reviewedBy:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reviewedby
+        id:
+          type: string
+          title: Id
+        topicIds:
+          items:
+            type: string
+          type: array
+          title: Topicids
+        categoryId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Categoryid
+        rightId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rightid
+        audience:
+          type: string
+          enum:
+          - all
+          - adult
+          - under18
+          title: Audience
+        title:
+          $ref: '#/components/schemas/Bi'
+        claim:
+          $ref: '#/components/schemas/Bi'
+        appliesTo:
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
+        steps:
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
+      type: object
+      required:
+      - status
+      - id
+      - topicIds
+      - audience
+      - title
+      - claim
+      title: LegalEntry
+    LegalService:
+      properties:
+        status:
+          enum:
+          - verified
+          - general
+          - under_review
+          - outdated
+          - missing_source
+          title: Status
+          type: string
+        source:
+          anyOf:
+          - $ref: '#/components/schemas/SourceRef'
+          - type: 'null'
+          default: null
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Checkedon
+        reviewedBy:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Reviewedby
+        id:
+          title: Id
+          type: string
+        name:
+          $ref: '#/components/schemas/Bi'
+        orgType:
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
+          default: null
+        provides:
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
+          default: null
+        phone:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Phone
+        website:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Website
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Email
+        hours:
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
+          default: null
+        ageBand:
+          default: any
+          enum:
+          - any
+          - adult
+          - under18
+          title: Ageband
+          type: string
+      required:
+      - status
+      - id
+      - name
+      title: LegalService
+      type: object
     PlanIn:
       properties:
-        abuse_code:
+        abuseCode:
           type: string
           enum:
           - sextortion
@@ -464,28 +819,28 @@ components:
           - stalking
           - threats
           - doxxing
-          title: Abuse Code
-        audience:
+          title: Abusecode
+        who:
           type: string
           enum:
-          - victim
-          - family
-          title: Audience
-        age_band:
+          - self
+          - other
+          title: Who
+          default: self
+        age:
           type: string
           enum:
           - adult
           - under18
-          title: Age Band
+          title: Age
       type: object
       required:
-      - abuse_code
-      - audience
-      - age_band
+      - abuseCode
+      - age
       title: PlanIn
     PlanOut:
       properties:
-        abuse_code:
+        abuseCode:
           type: string
           enum:
           - sextortion
@@ -496,7 +851,7 @@ components:
           - stalking
           - threats
           - doxxing
-          title: Abuse Code
+          title: Abusecode
         steps:
           items:
             $ref: '#/components/schemas/Step'
@@ -509,121 +864,68 @@ components:
           title: Laws
         services:
           items:
-            $ref: '#/components/schemas/Service'
+            $ref: '#/components/schemas/LegalService'
           type: array
           title: Services
-        sources:
-          items:
-            $ref: '#/components/schemas/Source'
-          type: array
-          title: Sources
       type: object
       required:
-      - abuse_code
+      - abuseCode
       - steps
       - laws
       - services
-      - sources
       title: PlanOut
-    Service:
+    SourceRef:
       properties:
-        id:
-          title: Id
+        authority:
+          title: Authority
           type: string
-        name_en:
-          title: Name En
-          type: string
-        name_bn:
-          anyOf:
-          - type: string
-          - type: 'null'
-          default: null
-          title: Name Bn
-        contact:
-          anyOf:
-          - type: string
-          - type: 'null'
-          default: null
-          title: Contact
-        best_for:
-          anyOf:
-          - type: string
-          - type: 'null'
-          default: null
-          title: Best For
-        age_band:
-          anyOf:
-          - type: string
-          - type: 'null'
-          default: null
-          title: Age Band
-        hours:
-          anyOf:
-          - type: string
-          - type: 'null'
-          default: null
-          title: Hours
-        source:
-          anyOf:
-          - $ref: '#/components/schemas/Source'
-          - type: 'null'
-          default: null
-      required:
-      - id
-      - name_en
-      title: Service
-      type: object
-    Source:
-      properties:
-        title:
-          title: Title
-          type: string
-        publisher:
-          anyOf:
-          - type: string
-          - type: 'null'
-          default: null
-          title: Publisher
         url:
-          anyOf:
-          - type: string
-          - type: 'null'
-          default: null
           title: Url
-        last_checked:
-          anyOf:
-          - type: string
-          - type: 'null'
-          default: null
-          title: Last Checked
+          type: string
       required:
-      - title
-      title: Source
+      - authority
+      - url
+      title: SourceRef
       type: object
     Step:
       properties:
+        status:
+          type: string
+          enum:
+          - verified
+          - general
+          - under_review
+          - outdated
+          - missing_source
+          title: Status
+        source:
+          anyOf:
+          - $ref: '#/components/schemas/SourceRef'
+          - type: 'null'
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Checkedon
+        reviewedBy:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reviewedby
         id:
           type: string
           title: Id
-        step_order:
+        order:
           type: integer
-          title: Step Order
-        text_en:
-          type: string
-          title: Text En
-        text_bn:
-          type: string
-          title: Text Bn
-        source:
-          anyOf:
-          - $ref: '#/components/schemas/Source'
-          - type: 'null'
+          title: Order
+        text:
+          $ref: '#/components/schemas/Bi'
       type: object
       required:
+      - status
       - id
-      - step_order
-      - text_en
-      - text_bn
+      - order
+      - text
       title: Step
     ValidationError:
       properties:
@@ -652,27 +954,30 @@ components:
       - type
       title: ValidationError
     DangerEvent:
-      description: Show full screen with a quick-exit button, before anything else.
+      description: Show the crisis screen (quick exit, numbers) and render nothing
+        else from this turn.
       properties:
         type:
           const: danger
           default: danger
           title: Type
           type: string
-        message_en:
-          title: Message En
+        kind:
+          enum:
+          - danger
+          - selfharm
+          title: Kind
           type: string
-        message_bn:
-          title: Message Bn
-          type: string
+        message:
+          $ref: '#/components/schemas/Bi'
         services:
           items:
-            $ref: '#/components/schemas/Service'
+            $ref: '#/components/schemas/LegalService'
           title: Services
           type: array
       required:
-      - message_en
-      - message_bn
+      - kind
+      - message
       - services
       title: DangerEvent
       type: object
@@ -704,6 +1009,19 @@ components:
           additionalProperties: true
           title: Args
           type: object
+        tool:
+          anyOf:
+          - enum:
+            - evidence
+            - takedown
+            - complaint
+            - help
+            - library
+            - family
+            type: string
+          - type: 'null'
+          default: null
+          title: Tool
       required:
       - name
       - args
@@ -717,9 +1035,18 @@ components:
           title: Type
           type: string
         source:
-          $ref: '#/components/schemas/Source'
+          $ref: '#/components/schemas/SourceRef'
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Checkedon
+        title:
+          $ref: '#/components/schemas/Bi'
       required:
       - source
+      - title
       title: SourceEvent
       type: object
     DoneEvent:
@@ -729,17 +1056,16 @@ components:
           default: done
           title: Type
           type: string
-        session_id:
-          title: Session Id
+        sessionId:
+          title: Sessionid
           type: string
         disclaimer:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/Bi'
           - type: 'null'
           default: null
-          title: Disclaimer
       required:
-      - session_id
+      - sessionId
       title: DoneEvent
       type: object
     ChatEvent:

@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cards */
+        get: operations["cards_api_cards_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plan": {
         parameters: {
             query?: never;
@@ -55,15 +72,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cards": {
+    "/api/legal/entries": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Cards */
-        get: operations["cards_api_cards_get"];
+        /** Legal Entries */
+        get: operations["legal_entries_api_legal_entries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legal/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Legal Services */
+        get: operations["legal_services_api_legal_services_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legal/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Legal Documents */
+        get: operations["legal_documents_api_legal_documents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legal/faq": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Legal Faq */
+        get: operations["legal_faq_api_legal_faq_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -127,6 +195,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Bi */
+        Bi: {
+            /** Bn */
+            bn: string;
+            /** En */
+            en: string;
+        };
         /** Card */
         Card: {
             /**
@@ -134,31 +209,31 @@ export interface components {
              * @enum {string}
              */
             code: "sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing";
-            /** Name En */
-            name_en: string;
-            /** Name Bn */
-            name_bn: string;
-            /** Card Order */
-            card_order: number;
+            name: components["schemas"]["Bi"];
+            /** Order */
+            order: number;
         };
         /** ChatIn */
         ChatIn: {
-            /** Session Id */
-            session_id: string;
+            /** Sessionid */
+            sessionId: string;
             /**
-             * Path
+             * Who
+             * @default self
              * @enum {string}
              */
-            path: "victim" | "family";
+            who: "self" | "other";
             /**
-             * Age Band
+             * Age
              * @enum {string}
              */
-            age_band: "adult" | "under18";
+            age: "adult" | "under18";
             /** Gender */
-            gender?: string | null;
-            /** Abuse Code */
-            abuse_code?: ("sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing") | null;
+            gender?: ("woman" | "man" | "other") | null;
+            /** Safety */
+            safety?: ("safe" | "unsure" | "danger") | null;
+            /** Abusecode */
+            abuseCode?: ("sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing") | null;
             /** Message */
             message: string;
         };
@@ -184,40 +259,56 @@ export interface components {
             /** Top3 */
             top3: components["schemas"]["LabelP"][];
         };
-        /** ComplaintFacts */
-        ComplaintFacts: {
-            /** What Happened */
-            what_happened: string;
-            /** When */
-            when?: string | null;
-            /** Platform */
-            platform?: string | null;
-            /** Account Or Link */
-            account_or_link?: string | null;
-            /**
-             * Evidence Kept
-             * @default []
-             */
-            evidence_kept: string[];
-        };
         /** ComplaintIn */
         ComplaintIn: {
             /**
-             * Abuse Code
+             * Abusecode
              * @enum {string}
              */
-            abuse_code: "sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing";
-            facts: components["schemas"]["ComplaintFacts"];
+            abuseCode: "sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing";
+            facts: components["schemas"]["DraftFacts"];
         };
         /** ComplaintOut */
         ComplaintOut: {
-            /** Draft Bn */
-            draft_bn: string;
-            /** Draft En */
-            draft_en: string;
-            send_to: components["schemas"]["Service"];
-            /** Note */
-            note: string;
+            draft: components["schemas"]["Bi"];
+            sendTo: components["schemas"]["LegalService"];
+            note: components["schemas"]["Bi"];
+        };
+        /**
+         * DraftFacts
+         * @description Same fields as the frontend ComplaintDraft form; `from`/`to` are dates (ISO strings).
+         */
+        DraftFacts: {
+            /** Summary */
+            summary: string;
+            /** Platform */
+            platform?: string | null;
+            /** From */
+            from?: string | null;
+            /** To */
+            to?: string | null;
+            /** Evidence */
+            evidence?: string | null;
+            /** Safety */
+            safety?: string | null;
+            /** Service */
+            service?: string | null;
+        };
+        /** FaqAnswer */
+        FaqAnswer: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "general" | "under_review" | "outdated" | "missing_source";
+            source?: components["schemas"]["SourceRef"] | null;
+            /** Checkedon */
+            checkedOn?: string | null;
+            /** Reviewedby */
+            reviewedBy?: string | null;
+            /** Id */
+            id: string;
+            answer: components["schemas"]["Bi"];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -233,19 +324,28 @@ export interface components {
             status: "ok" | "degraded";
             /** Mock */
             mock: boolean;
-            /** Ml Up */
-            ml_up: boolean;
+            /** Mlup */
+            mlUp: boolean;
             /** Model */
             model?: string | null;
             /**
-             * Llm Mode
+             * Llmmode
              * @enum {string}
              */
-            llm_mode: "mock" | "llm" | "template";
+            llmMode: "mock" | "llm" | "template";
+            /** Llmmodels */
+            llmModels: string[];
             /** Library */
             library: {
                 [key: string]: number;
             };
+            /**
+             * Libraryorigin
+             * @enum {string}
+             */
+            libraryOrigin: "supabase" | "seed";
+            /** Gaps */
+            gaps: string[];
         };
         /** LabelP */
         LabelP: {
@@ -259,119 +359,183 @@ export interface components {
         };
         /** Law */
         Law: {
-            /** Id */
-            id: string;
-            /** Law Name */
-            law_name: string;
-            /** Section */
-            section?: string | null;
-            /** Summary En */
-            summary_en?: string | null;
-            /** Summary Bn */
-            summary_bn?: string | null;
-            /** Max Penalty */
-            max_penalty?: string | null;
-            source?: components["schemas"]["Source"] | null;
-        };
-        /** PlanIn */
-        PlanIn: {
             /**
-             * Abuse Code
+             * Status
              * @enum {string}
              */
-            abuse_code: "sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing";
+            status: "verified" | "general" | "under_review" | "outdated" | "missing_source";
+            source?: components["schemas"]["SourceRef"] | null;
+            /** Checkedon */
+            checkedOn?: string | null;
+            /** Reviewedby */
+            reviewedBy?: string | null;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Section */
+            section?: string | null;
+            summary: components["schemas"]["Bi"];
+            /** Maxpenalty */
+            maxPenalty?: string | null;
+        };
+        /** LegalDocument */
+        LegalDocument: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "general" | "under_review" | "outdated" | "missing_source";
+            source?: components["schemas"]["SourceRef"] | null;
+            /** Checkedon */
+            checkedOn?: string | null;
+            /** Reviewedby */
+            reviewedBy?: string | null;
+            /** Id */
+            id: string;
+            name: components["schemas"]["Bi"];
+            docType: components["schemas"]["Bi"];
+            /** Categoryid */
+            categoryId: string;
+            note?: components["schemas"]["Bi"] | null;
+        };
+        /** LegalEntry */
+        LegalEntry: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "general" | "under_review" | "outdated" | "missing_source";
+            source?: components["schemas"]["SourceRef"] | null;
+            /** Checkedon */
+            checkedOn?: string | null;
+            /** Reviewedby */
+            reviewedBy?: string | null;
+            /** Id */
+            id: string;
+            /** Topicids */
+            topicIds: string[];
+            /** Categoryid */
+            categoryId?: string | null;
+            /** Rightid */
+            rightId?: string | null;
             /**
              * Audience
              * @enum {string}
              */
-            audience: "victim" | "family";
+            audience: "all" | "adult" | "under18";
+            title: components["schemas"]["Bi"];
+            claim: components["schemas"]["Bi"];
+            appliesTo?: components["schemas"]["Bi"] | null;
+            steps?: components["schemas"]["Bi"] | null;
+        };
+        /** LegalService */
+        LegalService: {
             /**
-             * Age Band
+             * Status
              * @enum {string}
              */
-            age_band: "adult" | "under18";
+            status: "verified" | "general" | "under_review" | "outdated" | "missing_source";
+            /** @default null */
+            source: components["schemas"]["SourceRef"] | null;
+            /**
+             * Checkedon
+             * @default null
+             */
+            checkedOn: string | null;
+            /**
+             * Reviewedby
+             * @default null
+             */
+            reviewedBy: string | null;
+            /** Id */
+            id: string;
+            name: components["schemas"]["Bi"];
+            /** @default null */
+            orgType: components["schemas"]["Bi"] | null;
+            /** @default null */
+            provides: components["schemas"]["Bi"] | null;
+            /**
+             * Phone
+             * @default null
+             */
+            phone: string | null;
+            /**
+             * Website
+             * @default null
+             */
+            website: string | null;
+            /**
+             * Email
+             * @default null
+             */
+            email: string | null;
+            /** @default null */
+            hours: components["schemas"]["Bi"] | null;
+            /**
+             * Ageband
+             * @default any
+             * @enum {string}
+             */
+            ageBand: "any" | "adult" | "under18";
+        };
+        /** PlanIn */
+        PlanIn: {
+            /**
+             * Abusecode
+             * @enum {string}
+             */
+            abuseCode: "sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing";
+            /**
+             * Who
+             * @default self
+             * @enum {string}
+             */
+            who: "self" | "other";
+            /**
+             * Age
+             * @enum {string}
+             */
+            age: "adult" | "under18";
         };
         /** PlanOut */
         PlanOut: {
             /**
-             * Abuse Code
+             * Abusecode
              * @enum {string}
              */
-            abuse_code: "sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing";
+            abuseCode: "sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing";
             /** Steps */
             steps: components["schemas"]["Step"][];
             /** Laws */
             laws: components["schemas"]["Law"][];
             /** Services */
-            services: components["schemas"]["Service"][];
-            /** Sources */
-            sources: components["schemas"]["Source"][];
+            services: components["schemas"]["LegalService"][];
         };
-        /** Service */
-        Service: {
-            /** Id */
-            id: string;
-            /** Name En */
-            name_en: string;
-            /**
-             * Name Bn
-             * @default null
-             */
-            name_bn: string | null;
-            /**
-             * Contact
-             * @default null
-             */
-            contact: string | null;
-            /**
-             * Best For
-             * @default null
-             */
-            best_for: string | null;
-            /**
-             * Age Band
-             * @default null
-             */
-            age_band: string | null;
-            /**
-             * Hours
-             * @default null
-             */
-            hours: string | null;
-            /** @default null */
-            source: components["schemas"]["Source"] | null;
-        };
-        /** Source */
-        Source: {
-            /** Title */
-            title: string;
-            /**
-             * Publisher
-             * @default null
-             */
-            publisher: string | null;
-            /**
-             * Url
-             * @default null
-             */
-            url: string | null;
-            /**
-             * Last Checked
-             * @default null
-             */
-            last_checked: string | null;
+        /** SourceRef */
+        SourceRef: {
+            /** Authority */
+            authority: string;
+            /** Url */
+            url: string;
         };
         /** Step */
         Step: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "general" | "under_review" | "outdated" | "missing_source";
+            source?: components["schemas"]["SourceRef"] | null;
+            /** Checkedon */
+            checkedOn?: string | null;
+            /** Reviewedby */
+            reviewedBy?: string | null;
             /** Id */
             id: string;
-            /** Step Order */
-            step_order: number;
-            /** Text En */
-            text_en: string;
-            /** Text Bn */
-            text_bn: string;
-            source?: components["schemas"]["Source"] | null;
+            /** Order */
+            order: number;
+            text: components["schemas"]["Bi"];
         };
         /** ValidationError */
         ValidationError: {
@@ -388,7 +552,7 @@ export interface components {
         };
         /**
          * DangerEvent
-         * @description Show full screen with a quick-exit button, before anything else.
+         * @description Show the crisis screen (quick exit, numbers) and render nothing else from this turn.
          */
         DangerEvent: {
             /**
@@ -396,12 +560,14 @@ export interface components {
              * @enum {string}
              */
             type: "danger";
-            /** Message En */
-            message_en: string;
-            /** Message Bn */
-            message_bn: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "danger" | "selfharm";
+            message: components["schemas"]["Bi"];
             /** Services */
-            services: components["schemas"]["Service"][];
+            services: components["schemas"]["LegalService"][];
         };
         /** TokenEvent */
         TokenEvent: {
@@ -426,6 +592,11 @@ export interface components {
             args: {
                 [key: string]: unknown;
             };
+            /**
+             * Tool
+             * @default null
+             */
+            tool: ("evidence" | "takedown" | "complaint" | "help" | "library" | "family") | null;
         };
         /** SourceEvent */
         SourceEvent: {
@@ -434,7 +605,13 @@ export interface components {
              * @enum {string}
              */
             type: "source";
-            source: components["schemas"]["Source"];
+            source: components["schemas"]["SourceRef"];
+            /**
+             * Checkedon
+             * @default null
+             */
+            checkedOn: string | null;
+            title: components["schemas"]["Bi"];
         };
         /** DoneEvent */
         DoneEvent: {
@@ -443,13 +620,10 @@ export interface components {
              * @enum {string}
              */
             type: "done";
-            /** Session Id */
-            session_id: string;
-            /**
-             * Disclaimer
-             * @default null
-             */
-            disclaimer: string | null;
+            /** Sessionid */
+            sessionId: string;
+            /** @default null */
+            disclaimer: components["schemas"]["Bi"] | null;
         };
         ChatEvent: components["schemas"]["DangerEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["ToolCallEvent"] | components["schemas"]["SourceEvent"] | components["schemas"]["DoneEvent"];
     };
@@ -514,6 +688,26 @@ export interface operations {
             };
         };
     };
+    cards_api_cards_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Card"][];
+                };
+            };
+        };
+    };
     plan_api_plan_post: {
         parameters: {
             query?: never;
@@ -547,7 +741,7 @@ export interface operations {
             };
         };
     };
-    cards_api_cards_get: {
+    legal_entries_api_legal_entries_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -562,7 +756,67 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Card"][];
+                    "application/json": components["schemas"]["LegalEntry"][];
+                };
+            };
+        };
+    };
+    legal_services_api_legal_services_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalService"][];
+                };
+            };
+        };
+    };
+    legal_documents_api_legal_documents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalDocument"][];
+                };
+            };
+        };
+    };
+    legal_faq_api_legal_faq_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaqAnswer"][];
                 };
             };
         };

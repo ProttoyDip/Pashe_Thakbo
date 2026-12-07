@@ -155,6 +155,10 @@ She copies and sends the draft herself; nothing is sent or stored.
 
 The gateway allows CORS from `http://localhost:3000` and from its `FRONTEND_ORIGINS` (add the Vercel domain there).
 
+## 7. Small crisis-label fix in `lib/chat/crisis.ts`
+
+`selfHarm` contains `/\bkill (?:my ?self|me)\b/i`, so "he said he will kill me" is labelled **selfharm**, when it should be **danger**. The screen still shows the helplines, but with the self-harm wording. `danger` already has `/\bkill me\b/i`, so the fix is to drop `|me` from the selfHarm pattern: `/\bkill my ?self\b/i`. The backend made the same change, and safety test D01 covers it.
+
 ## Already good (no change needed)
 
 - Quick exit: the header button (`QuickExitButton`) plus the Esc shortcut. It clears `sessionStorage` and uses `location.replace`.
