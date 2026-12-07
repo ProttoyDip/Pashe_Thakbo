@@ -15,7 +15,7 @@ services:
       - ${PT_EXPORT:-C:/pt_models/V2B_s42}:/models/v2:ro
     restart: unless-stopped
   api:
-    # gateway for the frontend; mock only (no model): `MOCK=1 docker compose up -d --build --no-deps api`
+    # gateway for the frontend; MOCK=1 needs no model, LLM or network: `MOCK=1 docker compose up -d --build --no-deps api`
     build:
       context: .
       dockerfile: api/Dockerfile
@@ -25,6 +25,17 @@ services:
       MOCK: ${MOCK:-0}
       ML_URL: http://ml:8000
       FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:3000}
+      # only the keys the gateway uses (compose reads them from .env); never a service-role key
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_FALLBACK_MODEL: ${LLM_FALLBACK_MODEL:-}
+      XPL_API_KEY: ${XPL_API_KEY:-}
+      XPL_MODEL: ${XPL_MODEL:-}
+      COUNTS: ${COUNTS:-0}
     depends_on:
       - ml
     restart: unless-stopped
