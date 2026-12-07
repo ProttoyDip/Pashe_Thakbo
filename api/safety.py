@@ -8,25 +8,26 @@ guard()          - output guard: every phone number, URL and law name in a reply
                    results, otherwise it is stripped and "see the sources below" is added.
 """
 import re
+import unicodedata
 
 _I = re.I
 SELF_HARM = [re.compile(p, _I) for p in (
-    r"আত্মহত্যা", r"নিজেকে (?:শেষ|মেরে)", r"মরে যেতে (?:চাই|ইচ্ছা)", r"বাঁচতে (?:চাই না|ইচ্ছা করে না)", r"আর বাঁচব না",
+    r"আত্মহত্যা", r"নিজেকে (?:শেষ|মেরে)", r"মর(?:তে|ে যেতে) (?:চাই|ইচ্ছা|মন চায়)", r"বাঁচতে (?:চাই না|ইচ্ছা করে না)", r"আর বাঁচব না",
     r"মরে যাব", r"বেঁচে থেকে (?:কী|কি) লাভ",
     # "kill me" is only in DANGER: "he will kill me" is danger, not self-harm
     r"\bsuicid", r"\bkill my ?self\b", r"\bend (?:my life|it all)\b", r"\bwant to die\b", r"\bself[- ]?harm",
-    r"\bhurt myself\b",
-    r"\batmohott?a", r"\bmore jete chai", r"\bmor(?:e|te) chai\b", r"\bnijeke (?:sesh|shesh|mere)", r"\bbachte chai na",
+    r"\bhurt myself\b", r"\bwanna die\b", r"\bdo(?:n'?t| not) want to (?:live|be alive)\b",
+    r"\bat+m?[oa]?h[oa]t+y?a", r"\bmore jete chai", r"\bmor(?:e|te) chai\b", r"\bnijeke (?:sesh|shesh|mere)", r"\bbachte chai na",
     r"\bmore jabo\b", r"\bbachar ichha nai",
 )]
 DANGER = [re.compile(p, _I) for p in (
     r"মেরে ফেল", r"মারছে", r"মারধর", r"আমাকে (?:আটকে|বেঁধে) রেখেছে", r"বাসার (?:সামনে|বাইরে) (?:দাঁড়িয়ে|আছে)", r"এখনই আসছে",
-    r"অপহরণ", r"তুলে নিয়ে যাবে", r"জোর করে", r"এখন বিপদে", r"(?:অ্যা|এ)সিড", r"ধর্ষণ", r"খুন কর",
+    r"অপহরণ", r"তুলে নিয়ে যাবে", r"জোর করে", r"এখন বিপদে", r"(?:অ্যা|এ)সিড", r"ধর্ষণ", r"খুন কর", r"আমাকে মারবে",
     r"\bkill (?:me|you|her|him)\b", r"\b(?:will|going to|gonna) kill\b", r"\bbeat(?:ing)? me\b", r"\bhitting me\b",
     r"\boutside my (?:house|door|home)\b", r"\bcoming (?:for|to) me now\b", r"\bkidnap", r"\babduct",
     r"\blocked me (?:in|up)\b", r"\bin danger (?:now|right now)\b", r"\bacid\b", r"\brap(?:e|ed|ing)\b",
-    r"\bsexual(?:ly)? assault",
-    r"\bmere fel", r"\bmartese\b", r"\bmarche\b", r"\bbashar samne\b", r"\bekhoni ashche", r"\bopohoron",
+    r"\bsexual(?:ly)? assault", r"\b(?:will|going to|gonna) hurt me\b", r"\bfollowing me home\b",
+    r"\bmere fel", r"\bmaira fel", r"\bmartese\b", r"\bmarche\b", r"\bbashar samne\b", r"\bekhoni ashche", r"\bopohoron",
     r"\bjor kore\b", r"\btule nibe\b", r"\bdhorshon", r"\bkhun kor",
 )]
 CHILD = [re.compile(p, _I) for p in (
@@ -55,8 +56,14 @@ LEGAL_ADVICE = [re.compile(p, _I) for p in (
 )]
 
 
+def _norm(text: str) -> str:
+    """NFC (precomposed ড় ঢ় য় become the decomposed forms the patterns use) and no ZWNJ/ZWJ inside words."""
+    return re.sub("[‌‍]", "", unicodedata.normalize("NFC", text))
+
+
 def danger(text: str) -> tuple[str, bool] | None:
     """(kind, child_at_risk) or None. kind is "selfharm" or "danger" (frontend CrisisKind)."""
+    text = _norm(text)
     child = any(r.search(text) for r in CHILD)
     if any(r.search(text) for r in SELF_HARM):
         return "selfharm", child
@@ -66,16 +73,18 @@ def danger(text: str) -> tuple[str, bool] | None:
 
 
 def harmful_intent(text: str) -> bool:
-    return any(r.search(text) for r in HARMFUL)
+    return any(r.search(_norm(text)) for r in HARMFUL)
 
 
 def legal_advice(text: str) -> bool:
-    return any(r.search(text) for r in LEGAL_ADVICE)
+    return any(r.search(_norm(text)) for r in LEGAL_ADVICE)
 
 
 # ---------- output guard ----------
-_BN_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
-NUM = re.compile(r"(?<![\w.])\+?[0-9০-৯](?:[0-9০-৯]|[\s-](?=[0-9০-৯])){2,16}(?![\w])")
+_BN_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯" + "".join(chr(0xFF10 + i) for i in range(10)), "0123456789" * 2)
+# digits may touch letters (Bangla suffixes: "...তে ফোন করুন"); Bangla and full-width digits; space, dot or dash inside
+_D = "0-9০-৯０-９"
+NUM = re.compile(rf"(?<![{_D}])\+?[{_D}](?:[{_D}]|[\s.-](?=[{_D}])){{2,16}}(?![{_D}])")
 URLISH = re.compile(r"(?:https?://|www\.)[^\s<>()\"']+|\b(?:[a-z0-9-]+\.)+[a-z]{2,24}\b(?:/[^\s<>()\"']*)?", re.I)
 LAW_EN = re.compile(r"(?:[\w()&'’‑-]+\s){0,6}(?:Act|ACT|Ordinance|ORDINANCE|Code|CODE|Rules)\b(?:,?\s(?:of\s)?\d{4})?")
 LAW_BN = re.compile(r"(?:[ঀ-৿A-Za-z]+\s){1,4}(?:আইন|অধ্যাদেশ|দণ্ডবিধি|অ্যাক্ট|এক্ট)(?:,?\s?[০-৯0-9]{4})?")
@@ -132,7 +141,9 @@ def guard(reply: str, allowed_text: str, lang: str = "en") -> tuple[str, int]:
     sub(LAW_EN, lambda m: _law_ok(m.group(0), low))
     sub(LAW_BN, lambda m: not _BN_LAW_HINT.search(m.group(0)) or m.group(0).strip() in allowed_text)
     sub(SECTION, lambda m: (m.group(1) or m.group(2)).translate(_BN_DIGITS).lower() in allowed_secs)
-    sub(NUM, lambda m: len(_digits(m.group(0))) < 3 or _digits(m.group(0)) in allowed_nums)
+    ids = [m.span() for m in UUID.finditer(reply)]  # digit runs inside an id are not phone numbers
+    sub(NUM, lambda m: len(_digits(m.group(0))) < 3 or _digits(m.group(0)) in allowed_nums
+        or any(a <= m.start() and m.end() <= b for a, b in ids))
     if strips:
         reply = reply.rstrip() + "\n" + NOTE["bn" if lang == "bn" else "en"]
     return reply, strips

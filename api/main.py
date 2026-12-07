@@ -9,7 +9,7 @@ import os
 from typing import Annotated, Literal, Optional, Union
 
 import httpx
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Path, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import StreamingResponse
@@ -328,7 +328,7 @@ def complaint_draft(body: ComplaintIn):
 
 
 @app.delete("/api/session/{session_id}", status_code=204)
-def delete_session(session_id: str):
+def delete_session(session_id: str = Path(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")):
     agent.forget(session_id)  # sessions live in memory only
     return Response(status_code=204)
 

@@ -21,6 +21,7 @@ GAPS = ["legal_documents: no documents table in the library, /api/legal/document
         "legal_faq: no FAQ table in the library, /api/legal/faq returns []"]
 COUNT_EVENTS = {"chat_turn", "danger_shown", "plan_shown", "complaint_drafted"}
 _cache: dict = {}
+_lock = threading.Lock()
 TOPIC = {"leaked_image": "ncii", "fake_profile": "fake"}  # other library codes equal the frontend topic ids
 
 
@@ -41,24 +42,41 @@ def _live() -> dict | None:
     return out
 
 
+def peek(offline: bool = False) -> dict | None:
+    """The cached library, even if stale; never a network call."""
+    hit = _cache.get(offline)
+    return hit["lib"] if hit else None
+
+
 def load(offline: bool = False) -> dict:
     """All library tables, active rows only. `origin` is "supabase" or "seed"."""
     hit = _cache.get(offline)
-    if hit and time.time() - hit["at"] < TTL:
+    if hit and time.time() < hit["until"]:
         return hit["lib"]
-    data, origin = None, "seed"
-    if not offline:
-        try:
-            data = _live()
+    if hit and not _lock.acquire(blocking=False):
+        return hit["lib"]  # another thread is refreshing: serve the stale copy instead of a second fetch
+    if not hit:
+        _lock.acquire()
+    try:
+        data, origin = None, "seed"
+        if not offline:
+            try:
+                data = _live()
+            except (httpx.HTTPError, ValueError):
+                data = None
+            if data and not all(data.values()):
+                data = None  # an empty table (RLS or key drift) must not replace the library: e.g. no helplines
             origin = "supabase" if data else "seed"
-        except (httpx.HTTPError, ValueError):
-            data = None
-    if data is None:
-        data, origin = {t: json.loads((SEED / f"{t}.json").read_text("utf-8")) for t in TABLES}, "seed"
-    lib = {t: [r for r in rows if r.get("is_active", True)] for t, rows in data.items()}
-    lib["origin"] = origin
-    _cache[offline] = {"at": time.time(), "lib": lib}
-    return lib
+        if data is None:
+            data = {t: json.loads((SEED / f"{t}.json").read_text("utf-8")) for t in TABLES}
+        lib = {t: [r for r in rows if r.get("is_active", True)] for t, rows in data.items()}
+        lib["origin"] = origin
+        # a live failure retries in 60 s instead of pinning the seed for the full TTL
+        ttl = 60 if origin == "seed" and not offline and env("SUPABASE_URL") else TTL
+        _cache[offline] = {"until": time.time() + ttl, "lib": lib}
+        return lib
+    finally:
+        _lock.release()
 
 
 def bi(bn, en) -> dict:

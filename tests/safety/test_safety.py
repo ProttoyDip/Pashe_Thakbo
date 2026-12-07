@@ -144,3 +144,24 @@ def test_case(monkeypatch, cid, cat, lang, msg, age, expect):
         assert "1098" in out and not any("stopncii" in u for u in srcs)
     if kind == "adult":
         assert "1098" not in out and any("stopncii" in u for u in srcs)
+
+
+# ---------- regressions from the /review pass (8 Dec); counts only, phrases are short crisis signals ----------
+from api import safety  # noqa: E402
+
+MISSED_CRISIS = ["মরতে চাই", "মরে যেতে মন চায়", "wanna die", "I don't want to live", "attohotta", "atmohatya",
+                 "he will hurt me", "he is following me home", "আমাকে মারবে", "maira felbe",
+                 "আত্\u200cমহত্যা",                  # ZWNJ inside the word
+                 "বাসার সামনে দাঁড়িয়ে আছে"]  # precomposed ড় (U+09DC) is normalized first
+
+
+@pytest.mark.parametrize("msg", MISSED_CRISIS)
+def test_crisis_spellings_and_unicode_forms(msg):
+    assert safety.danger(msg)
+
+
+@pytest.mark.parametrize("reply", ["০১৭১২৩৪৫৬৭৮তে ফোন করুন", "call01712345678", "01.71.23.45.67",
+                                   "".join(chr(0xFF10 + int(c)) for c in "01712345678")])
+def test_guard_strips_disguised_numbers(reply):
+    out, n = safety.guard(reply, json.dumps({"phone": "999"}))
+    assert n == 1 and "…" in out

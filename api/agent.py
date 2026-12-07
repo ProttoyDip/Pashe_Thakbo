@@ -12,6 +12,7 @@ Sessions live in memory only (30 min TTL); message text is never logged.
 """
 import json
 import re
+import threading
 import time
 
 from api import library as L
@@ -22,7 +23,10 @@ CODES = ["sextortion", "leaked_image", "deepfake", "fake_profile", "hacked", "st
 TOOL_UI = {"get_plan": None, "get_laws": "library", "find_help": "help", "evidence_kit": "evidence",
            "takedown_guide": "takedown", "complaint_draft": "complaint", "family_coach": "family"}
 SESSION_TTL = 1800
+MAX_SESSIONS = 5000  # past this the oldest session is dropped (memory bound; ids are client-chosen)
 SESSIONS: dict[str, dict] = {}
+_SLOCK = threading.Lock()  # endpoints run in the threadpool
+PUBLIC_ARGS = {"abuse_code", "audience", "age_band", "case"}  # tool_call events never echo free text from the LLM
 
 DISCLAIMER = {"bn": "এটি তথ্য, আইনি পরামর্শ নয়।", "en": "This is information, not legal advice."}
 DANGER_MSG = {
@@ -49,15 +53,19 @@ BANGLISH = re.compile(r"\b(?:ami|amar|amake|amr|tumi|tomar|apni|apnar|ki|keno|kn
 
 def session(sid: str) -> dict:
     now = time.time()
-    for k in [k for k, v in SESSIONS.items() if now - v["t"] > SESSION_TTL]:
-        del SESSIONS[k]
-    s = SESSIONS.setdefault(sid, {"disclaimed": False, "history": []})
-    s["t"] = now
-    return s
+    with _SLOCK:
+        for k in [k for k, v in SESSIONS.items() if now - v["t"] > SESSION_TTL]:
+            del SESSIONS[k]
+        if sid not in SESSIONS and len(SESSIONS) >= MAX_SESSIONS:
+            del SESSIONS[min(SESSIONS, key=lambda k: SESSIONS[k]["t"])]
+        s = SESSIONS.setdefault(sid, {"disclaimed": False, "history": []})
+        s["t"] = now
+        return s
 
 
 def forget(sid: str) -> None:
-    SESSIONS.pop(sid, None)
+    with _SLOCK:
+        SESSIONS.pop(sid, None)
 
 
 def lang_of(text: str) -> str:
@@ -160,7 +168,14 @@ Tool results already run for this turn (use them; call other tools if needed):
 {pre}"""
 LANG_NAME = {"bn": "Bangla in Bangla script", "banglish": "Banglish (Bangla in Latin letters, like the user)",
              "en": "English"}
-THINK = re.compile(r"<think>.*?</think>", re.S)
+THINK = re.compile(r"<think>.*?(?:</think>|$)", re.S)  # a reply cut off mid-think must not show the reasoning
+
+
+def _budget() -> float:
+    try:
+        return float(L.env("LLM_BUDGET_S") or 20)
+    except ValueError:
+        return 20.0
 
 
 def llm_agent(lib, ctx: dict, text: str, history: list):
@@ -173,29 +188,26 @@ def llm_agent(lib, ctx: dict, text: str, history: list):
     system = SYSTEM.format(lang=LANG_NAME[ctx["lang"]], who="the person themself" if ctx["who"] == "self" else "someone else",
                            age=ctx["age"], gender=ctx.get("gender") or "not given", code=ctx["code"] or "unknown", pre=pre)
     messages = [{"role": "system", "content": system}, *history[-6:], {"role": "user", "content": text}]
-    deadline = time.time() + float(L.env("LLM_BUDGET_S") or 20)  # whole turn; past it the template answers
-
-    def left():
-        if time.time() > deadline - 1:
-            raise llm.LLMUnavailable("turn budget spent")
-        return deadline - time.time()
+    deadline = time.time() + _budget()  # whole turn; past it the template answers
     for _ in range(3):
-        msg, model = llm.complete(messages, TOOLS, timeout=left())
+        msg, model = llm.complete(messages, TOOLS, deadline=deadline)
         tcs = msg.get("tool_calls") or []
         if not tcs:
             return THINK.sub("", msg.get("content") or "").strip(), calls, results, model
         messages.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": tcs})
         for tc in tcs:
-            name = tc.get("function", {}).get("name", "")
+            fn = tc.get("function") or {}
+            name, raw = fn.get("name", ""), fn.get("arguments")
             try:
-                args = json.loads(tc["function"].get("arguments") or "{}")
-            except (ValueError, KeyError):
+                args = raw if isinstance(raw, dict) else json.loads(raw or "{}")
+            except ValueError:
                 args = {}
-            res = run_tool(lib, name, args if isinstance(args, dict) else {}, ctx)
+            args = args if isinstance(args, dict) else {}
+            res = run_tool(lib, name, args, ctx)
             calls.append((name, args))
             results.append(res)
             messages.append({"role": "tool", "tool_call_id": tc.get("id", name), "content": json.dumps(res, ensure_ascii=False)})
-    msg, model = llm.complete(messages, timeout=left())  # no tools: force a final answer
+    msg, model = llm.complete(messages, deadline=deadline)  # no tools: force a final answer
     return THINK.sub("", msg.get("content") or "").strip(), calls, results, model
 
 
@@ -239,15 +251,16 @@ def sources_in(lib, results) -> list:
 
 def chat_events(body, offline: bool, classify):
     """Yields ChatEvent dicts for one turn. `classify(scrubbed_text) -> abuse code or None`."""
-    lib = L.load(offline)
-    s = session(body.sessionId)
     d = safety.danger(body.message) or (("danger", False) if body.safety == "danger" else None)
-    if d:
+    if d:  # first, before any network call or shared state: a cached or seed library, never a slow refresh
         kind, child = d
         L.bump("danger_shown")
+        lib = L.peek(offline) or L.load(True)
         yield {"type": "danger", "kind": kind, "message": DANGER_MSG[kind], "services": L.danger_services(lib, body.age, child)}
         yield {"type": "done", "sessionId": body.sessionId, "disclaimer": None}
         return
+    lib = L.load(offline)
+    s = session(body.sessionId)
     text, lang = scrub(body.message), lang_of(body.message)
     ctx = {"who": body.who, "age": body.age, "gender": body.gender, "lang": lang,
            "legal": safety.legal_advice(body.message), "code": body.abuseCode}
@@ -262,13 +275,16 @@ def chat_events(body, offline: bool, classify):
             reply, calls, results, _ = llm_agent(lib, ctx, text, s["history"])
             if not reply:
                 raise llm.LLMUnavailable("empty reply")
-        except llm.LLMUnavailable:
+        except Exception:  # noqa: BLE001 - LLM down, budget spent or a malformed reply: the template always answers
             reply, calls, results = template_agent(lib, ctx)
-    reply, _ = safety.guard(reply, json.dumps(results, ensure_ascii=False), "bn" if lang == "bn" else "en")
+    # facts may only come from the library: a complaint draft carries the user's own words, so only its recipient counts
+    facts = [r["sendTo"] if n == "complaint_draft" and "sendTo" in r else r for (n, _), r in zip(calls, results)]
+    reply, _ = safety.guard(reply, json.dumps(facts, ensure_ascii=False), "bn" if lang == "bn" else "en")
     s["history"] = (s["history"] + [{"role": "user", "content": text}, {"role": "assistant", "content": reply}])[-12:]
     L.bump("chat_turn")
     for name, args in calls:
-        yield {"type": "tool_call", "name": name, "args": args, "tool": TOOL_UI.get(name)}
+        yield {"type": "tool_call", "name": name, "args": {k: v for k, v in args.items() if k in PUBLIC_ARGS},
+               "tool": TOOL_UI.get(name)}
     for chunk in re.findall(r"\S+\s*", reply):
         yield {"type": "token", "text": chunk}
     yield from sources_in(lib, results)

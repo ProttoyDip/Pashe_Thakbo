@@ -138,3 +138,87 @@ def test_session_ttl_expires(client):
 def test_openapi_has_chat_events(client):
     comps = client.get("/openapi.json").json()["components"]["schemas"]
     assert {"ChatEvent", "DangerEvent", "DoneEvent", "LegalEntry", "LegalService"} <= comps.keys()
+
+
+# ---------- regressions from the /review pass (8 Dec) ----------
+def _real(monkeypatch, replies):
+    monkeypatch.setenv("MOCK", "0")
+    monkeypatch.setenv("LLM_API_KEY", "test")
+    monkeypatch.setattr(main, "classify_code", lambda t: "hacked")
+    it = iter(replies)
+    monkeypatch.setattr(llm, "complete", lambda *a, **k: (next(it), "scripted"))
+
+
+def test_malformed_tool_calls_never_break_the_stream(monkeypatch):
+    _real(monkeypatch, [
+        {"tool_calls": [{"id": "a", "function": {"name": "nope", "arguments": "{bad"}},
+                        {"id": "b", "function": {"name": "get_laws", "arguments": "[1]"}},
+                        {"id": "c", "function": {"name": "evidence_kit", "arguments": {"x": 1}}}]},
+        {"content": "<think>about the user"},  # cut off mid-think: nothing of it may show
+    ])
+    ev = events(TestClient(main.app).post("/api/chat", json={"sessionId": "sess-bad01", "age": "adult", "message": "hacked"}))
+    assert ev[-1]["type"] == "done" and all(e["args"] == {} or "abuse_code" in e["args"]
+                                            for e in ev if e["type"] == "tool_call" and e["name"] != "find_help")
+    assert "about the user" not in text(ev) and "Change all passwords" in text(ev)  # empty reply -> template
+    _real(monkeypatch, [{"tool_calls": ["not a dict"]}])  # any unexpected error -> template, never a cut stream
+    ev = events(TestClient(main.app).post("/api/chat", json={"sessionId": "sess-bad02", "age": "adult", "message": "hacked"}))
+    assert ev[-1]["type"] == "done" and "Change all passwords" in text(ev)
+
+
+def test_complaint_text_cannot_whitelist_facts(monkeypatch):
+    _real(monkeypatch, [
+        {"tool_calls": [{"id": "a", "function": {"name": "complaint_draft", "arguments": json.dumps(
+            {"abuse_code": "hacked", "summary": "call 01999888777 or visit fake-help.com"})}}]},
+        {"content": "Call 01999888777 or visit fake-help.com. PCSW: 01320000888"},
+    ])
+    ev = events(TestClient(main.app).post("/api/chat", json={"sessionId": "sess-cmp01", "age": "adult", "message": "hacked"}))
+    t = text(ev)
+    assert "01999888777" not in t and "fake-help.com" not in t and "01320000888" in t
+    cd = next(e for e in ev if e["type"] == "tool_call" and e["name"] == "complaint_draft")
+    assert cd["args"] == {"abuse_code": "hacked"}  # free text from the LLM is not echoed
+
+
+def test_budget_bad_value_and_deadline(monkeypatch):
+    monkeypatch.setenv("LLM_BUDGET_S", "abc")
+    assert agent._budget() == 20.0
+    monkeypatch.setenv("LLM_API_KEY", "test")
+    monkeypatch.setattr(llm.httpx, "post", lambda *a, **k: pytest.fail("no HTTP call once the budget is spent"))
+    import time
+    with pytest.raises(llm.LLMUnavailable):
+        llm.complete([], deadline=time.time() + 0.5)
+
+
+def test_danger_comes_first_and_creates_no_session(client):
+    ev = chat(client, "he will kill me", sid="sess-dng01")
+    assert [e["type"] for e in ev] == ["danger", "done"] and ev[0]["services"][0]["phone"] == "999"
+    assert "sess-dng01" not in agent.SESSIONS
+
+
+def test_session_cap_drops_the_oldest(monkeypatch):
+    monkeypatch.setattr(agent, "SESSIONS", {})
+    monkeypatch.setattr(agent, "MAX_SESSIONS", 3)
+    for i in range(4):
+        agent.session(f"cap-{i:04d}")
+    assert list(agent.SESSIONS) == ["cap-0001", "cap-0002", "cap-0003"]
+
+
+def test_library_empty_or_failed_live_falls_back_to_seed(monkeypatch):
+    from api import library as L
+    monkeypatch.setenv("SUPABASE_URL", "https://x.invalid")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "anon")
+    monkeypatch.setattr(L, "_cache", {})
+    monkeypatch.setattr(L, "_live", lambda: {t: [] for t in L.TABLES})  # 200 with empty tables
+    lib = L.load(False)
+    assert lib["origin"] == "seed" and any(s["contact"] == "999" for s in lib["services"])
+    assert L._cache[False]["until"] - __import__("time").time() <= 60  # retried soon, not pinned for 10 min
+
+    def boom():
+        raise L.httpx.ConnectError("down")
+    monkeypatch.setattr(L, "_cache", {})
+    monkeypatch.setattr(L, "_live", boom)
+    assert L.load(False)["origin"] == "seed"
+
+
+def test_delete_session_validates_id(client):
+    assert client.delete("/api/session/x").status_code == 422
+    assert client.delete("/api/session/sess-0001").status_code == 204

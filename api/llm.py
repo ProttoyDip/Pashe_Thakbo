@@ -5,6 +5,8 @@ Chain (first that answers wins; any error falls through, and if all fail the age
   2. same endpoint, LLM_FALLBACK_MODEL                                 default nemotron-3.5-lightning
   3. XPL_BASE_URL / XPL_API_KEY / XPL_MODEL (only if XPL_MODEL is set)
 """
+import time
+
 import httpx
 
 from api.library import env
@@ -35,10 +37,17 @@ def enabled() -> bool:
     return env("LLM_DISABLED") != "1" and bool(providers())
 
 
-def complete(messages: list, tools: list | None = None, timeout: float = 20) -> tuple[dict, str]:
-    """Returns (assistant message, model). Raises LLMUnavailable with only the error class names."""
+def complete(messages: list, tools: list | None = None, timeout: float = 20,
+             deadline: float | None = None) -> tuple[dict, str]:
+    """Returns (assistant message, model). Raises LLMUnavailable with only the error class names.
+    `deadline` (time.time() value) bounds the whole chain: each provider gets only what is left of it."""
     errors = []
     for base, key, model in providers():
+        if deadline is not None:
+            timeout = deadline - time.time()
+            if timeout < 1:
+                errors.append("budget spent")
+                break
         body = {"model": model, "messages": messages, "temperature": 0.2, "max_tokens": 700}
         if tools:
             body["tools"] = tools
