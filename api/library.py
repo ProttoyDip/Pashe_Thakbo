@@ -13,6 +13,8 @@ from pathlib import Path
 
 import httpx
 
+from api import limits
+
 SEED = Path(__file__).resolve().parents[1] / "db" / "seed"
 TABLES = {"abuse_types": "card_order", "sources": "id", "steps": "abuse_code,step_order,id", "laws": "abuse_code,id",
           "services": "id"}
@@ -23,7 +25,7 @@ COUNT_EVENTS = {"chat_turn", "danger_shown", "plan_shown", "complaint_drafted"}
 _cache: dict = {}
 # one pooled client for every outbound call (Supabase, ml, LLM); thread-safe, keeps TLS connections alive
 HTTP = httpx.Client(limits=httpx.Limits(max_connections=50, max_keepalive_connections=20))
-_lock = threading.Lock()
+_locks = {True: threading.Lock(), False: threading.Lock()}  # seed reads never wait behind a live refresh
 TOPIC = {"leaked_image": "ncii", "fake_profile": "fake"}  # other library codes equal the frontend topic ids
 
 
@@ -55,10 +57,15 @@ def load(offline: bool = False) -> dict:
     hit = _cache.get(offline)
     if hit and time.time() < hit["until"]:
         return hit["lib"]
-    if hit and not _lock.acquire(blocking=False):
+    lock = _locks[offline]
+    if hit and not lock.acquire(blocking=False):
         return hit["lib"]  # another thread is refreshing: serve the stale copy instead of a second fetch
     if not hit:
-        _lock.acquire()
+        lock.acquire()
+        hit = _cache.get(offline)
+        if hit and time.time() < hit["until"]:  # filled while we waited on a cold cache
+            lock.release()
+            return hit["lib"]
     try:
         data, origin = None, "seed"
         if not offline:
@@ -78,7 +85,7 @@ def load(offline: bool = False) -> dict:
         _cache[offline] = {"until": time.time() + ttl, "lib": lib}
         return lib
     finally:
-        _lock.release()
+        lock.release()
 
 
 def bi(bn, en) -> dict:
@@ -190,6 +197,8 @@ def bump(event: str) -> None:
     """Opt-in (COUNTS=1) anonymous daily count via the bump(ev) RPC with the anon key. Fire and forget."""
     if env("COUNTS") != "1" or event not in COUNT_EVENTS or not env("SUPABASE_URL") or not env("SUPABASE_ANON_KEY"):
         return
+    if limits.hit("bump_global", event):  # per event, so a flood of one cannot starve the others
+        return  # a flood of turns (danger ones are unlimited) must not become a flood of threads and RPCs
 
     def go():
         key = env("SUPABASE_ANON_KEY")

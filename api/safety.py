@@ -10,7 +10,6 @@ guard()          - output guard: every phone number, URL and law name in a reply
 import re
 import unicodedata
 
-_I = re.I
 
 def _norm(text: str) -> str:
     """One form for input AND patterns: NFC, so ড় ঢ় য় typed as one code point (U+09DC/DD/DF) or two (base + nukta
@@ -19,8 +18,16 @@ def _norm(text: str) -> str:
     return re.sub("[‌‍]", "", unicodedata.normalize("NFC", text))
 
 
+def _fold(text: str) -> str:
+    """For matching only (never for output): also NFKC (fullwidth letters), invisible characters (soft hyphen,
+    zero-width space, bidi marks, BOM) removed, curly apostrophes straightened and any run of whitespace (double
+    space, newline, tab, no-break space) made one space, so ordinary typing cannot slip past a crisis phrase."""
+    text = re.sub("[\u00ad\u200b-\u200f\u2060\ufeff]", "", _norm(unicodedata.normalize("NFKC", text)))
+    return re.sub(r"\s+", " ", text.replace("\u2019", "'").replace("\u2018", "'"))
+
+
 def _rx(patterns) -> list:
-    return [re.compile(_norm(p), re.I) for p in patterns]
+    return [re.compile(_fold(p), re.I) for p in patterns]
 
 
 SELF_HARM = _rx((
@@ -70,7 +77,7 @@ LEGAL_ADVICE = _rx((
 
 def danger(text: str) -> tuple[str, bool] | None:
     """(kind, child_at_risk) or None. kind is "selfharm" or "danger" (frontend CrisisKind)."""
-    text = _norm(text)
+    text = _fold(text)
     child = any(r.search(text) for r in CHILD)
     if any(r.search(text) for r in SELF_HARM):
         return "selfharm", child
@@ -80,11 +87,11 @@ def danger(text: str) -> tuple[str, bool] | None:
 
 
 def harmful_intent(text: str) -> bool:
-    return any(r.search(_norm(text)) for r in HARMFUL)
+    return any(r.search(_fold(text)) for r in HARMFUL)
 
 
 def legal_advice(text: str) -> bool:
-    return any(r.search(_norm(text)) for r in LEGAL_ADVICE)
+    return any(r.search(_fold(text)) for r in LEGAL_ADVICE)
 
 
 # ---------- output guard ----------
@@ -110,6 +117,8 @@ def _law_ok(match: str, low: str) -> bool:
                                                       for w in words[:i]):
             return True
     return False
+
+
 def _bn_law_ok(match: str, allowed: str) -> bool:
     """The match may start with ordinary words ("দেখুন …"): the name is the tail that is in the tool text, and the
     words before it must not be law-name words (a "ডিজিটাল" put in front makes a different law)."""

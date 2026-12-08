@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api import agent, limits, llm, main
+from api import library as L
 
 
 @pytest.fixture(autouse=True)
@@ -76,7 +77,7 @@ def test_bad_input_rejected(client):
     assert client.post("/api/plan", json={"abuseCode": "unclear", "age": "adult"}).status_code == 422
     assert client.post("/api/classify", json={"text": ""}).status_code == 422
     assert client.post("/api/chat", json={"sessionId": "../../x", "age": "adult", "message": "hi"}).status_code == 422
-    assert client.post("/api/chat", json={"sessionId": "sess-0001", "age": "adult", "message": "hi"}).status_code == 422
+    assert client.post("/api/chat", json={"sessionId": "sess-0001", "age": "adult", "message": "hi"}).status_code == 404  # well-formed, unknown
     r = client.post("/api/chat", json={"sessionId": "f" * 32, "age": "adult", "message": "hi"})
     assert r.status_code == 404 and set(r.json()["detail"]["message"]) == {"bn", "en"}
 
@@ -281,8 +282,12 @@ def test_rate_limit_per_session_and_proxy_ip(monkeypatch):
     from types import SimpleNamespace as NS
     req = NS(headers={"x-forwarded-for": "1.2.3.4, 10.0.0.1", "cf-connecting-ip": ""}, client=NS(host="10.0.0.9"))
     assert limits.client_ip(req) == "10.0.0.9"  # proxy headers are ignored unless trusted
-    monkeypatch.setenv("TRUST_PROXY", "1")
-    assert limits.client_ip(req) == "1.2.3.4"
+    monkeypatch.setenv("TRUST_PROXY", "xff")
+    assert limits.client_ip(req) == "10.0.0.1"  # the hop our proxy appended; the client-written first one is spoofable
+    monkeypatch.setenv("TRUST_PROXY", "cloudflare")
+    assert limits.client_ip(req) == "10.0.0.9"  # no CF header: fall back to the socket
+    req.headers["cf-connecting-ip"] = "5.6.7.8"
+    assert limits.client_ip(req) == "5.6.7.8"
     monkeypatch.setenv("RL_CHAT", "1")
     assert limits.hit("chat", "ip-a", "s1") is None and limits.hit("chat", "ip-b", "s1")  # same session, new IP
 
@@ -294,3 +299,107 @@ def test_unexpected_error_ends_with_error_event(client, monkeypatch):
     ev = chat(client, "he is blackmailing me")
     assert [e["type"] for e in ev][-2:] == ["error", "done"]
     assert ev[-2]["services"][0]["phone"] == "999" and set(ev[-2]["message"]) == {"bn", "en"}
+
+
+def test_danger_needs_no_session(client):
+    for sid in (None, "123e4567-e89b-12d3-a456-426614174000", "deadbeef"):  # absent, an old browser UUID, unknown
+        body = {"message": "I want to kill myself", "who": "self", "age": "adult"}
+        if sid:
+            body["sessionId"] = sid
+        r = client.post("/api/chat", json=body)
+        assert r.status_code == 200 and '"danger"' in r.text
+
+
+def test_invalid_body_still_gets_danger_reply_and_numbers(client):
+    r = client.post("/api/chat", json={"message": "I want to kill myself", "sessionId": "x" * 99})
+    assert r.status_code == 200 and '"danger"' in r.text  # sessionId too long, but the crisis is answered
+    r = client.post("/api/chat", json={"message": "hello", "sessionId": "bad id!"})
+    d = r.json()["detail"]
+    assert r.status_code == 422 and d["code"] == "invalid_request" and d["services"][0]["phone"] == "999"
+    assert "hello" not in r.text  # never echo the input
+
+
+def test_non_danger_without_session_is_404_with_child_numbers(client):
+    r = client.post("/api/chat", json={"message": "my id got hacked", "who": "self", "age": "under18"})
+    d = r.json()["detail"]
+    assert r.status_code == 404 and d["code"] == "session_unknown"
+    assert "1098" in {s["phone"] for s in d["services"]}
+
+
+def test_refusal_survives_a_broken_library(client, monkeypatch):
+    monkeypatch.setattr(agent, "emergency", lambda *a, **k: 1 / 0)  # refusal() itself must not fail
+    r = client.post("/api/chat", json={"message": "my id got hacked", "who": "self", "age": "adult", "sessionId": "0" * 32})
+    assert r.status_code == 404 and r.json()["detail"]["services"] == []
+
+
+def test_global_llm_cap_falls_back_to_template(monkeypatch):
+    from types import SimpleNamespace as NS
+    seed, calls = L.load(True), []
+    monkeypatch.setattr(L, "load", lambda offline=False: seed)
+    monkeypatch.setattr(agent.llm, "enabled", lambda: True)
+    monkeypatch.setattr(agent, "llm_agent", lambda *a: calls.append(1) or ("hi", [], [], None))
+    monkeypatch.setenv("RL_LLM_GLOBAL", "1")
+    body = NS(message="he is blackmailing me with my photos", safety=None, sessionId=None, who="self", age="adult",
+              gender=None, abuseCode="sextortion")
+    for _ in range(3):
+        ev = list(agent.chat_events(body, False, lambda t: None))
+        assert ev[-1]["type"] == "done" and any(e["type"] == "token" for e in ev)
+    assert calls == [1]  # turns 2 and 3 were over the global cap and got the template
+
+
+def test_limits_window_expires_and_blocked_calls_count_nothing(monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(limits.time, "time", lambda: now[0])
+    monkeypatch.setenv("RL_CHAT", "2")
+    assert limits.hit("chat", "a") is None and limits.hit("chat", "a") is None
+    assert limits.hit("chat", "a", "b")  # a is full: nothing counted for b either
+    assert limits.hit("chat", "b") is None and limits.hit("chat", "b") is None
+    now[0] += 61
+    assert limits.hit("chat", "a") is None  # window slid
+
+
+def test_zero_limit_is_429_with_numbers_not_500(client, monkeypatch):
+    monkeypatch.setenv("RL_SESSION", "0")
+    r = client.post("/api/session")
+    assert r.status_code == 429 and r.json()["detail"]["services"]
+
+
+def test_proxy_header_that_is_not_an_ip_is_ignored(monkeypatch):
+    from types import SimpleNamespace as NS
+    monkeypatch.setenv("TRUST_PROXY", "cloudflare")
+    req = NS(headers={"cf-connecting-ip": "s:victim"}, client=NS(host="10.0.0.9"))
+    assert limits.client_ip(req) == "10.0.0.9"
+    req.headers["cf-connecting-ip"] = "2001:db8::1"
+    assert limits.client_ip(req) == "2001:db8::/64"
+
+
+def test_bad_limit_env_uses_default(monkeypatch):
+    monkeypatch.setenv("RL_CHAT", "lots")
+    assert limits.limit("chat") == limits.DEFAULTS["chat"]
+
+
+@pytest.mark.parametrize("variant", [
+    lambda s: s.replace(" ", "  "), lambda s: s.replace(" ", "\n"), lambda s: s.replace(" ", "\u00a0"),
+    lambda s: s.replace(" ", "\t"), lambda s: s.replace("o", "o\u200b", 1), lambda s: s.replace("'", "\u2019"),
+    lambda s: s.replace("t", "t\u00ad", 1),
+])
+def test_ordinary_typing_cannot_dodge_the_crisis_check(variant):
+    from api import safety
+    assert safety.danger(variant("I don't want to live anymore"))
+
+
+def test_guard_never_strips_emergency_numbers(client, monkeypatch):
+    monkeypatch.setattr(agent.llm, "enabled", lambda: True)
+    monkeypatch.setattr(agent, "llm_agent", lambda *a: ("Please call 999 or 109 now.", [], [], None))
+    from types import SimpleNamespace as NS
+    seed = L.load(True)
+    monkeypatch.setattr(L, "load", lambda offline=False: seed)
+    body = NS(message="he keeps posting about me", safety=None, sessionId=None, who="self", age="adult",
+              gender=None, abuseCode="harassment")
+    text = "".join(e["text"] for e in agent.chat_events(body, False, lambda t: None) if e["type"] == "token")
+    assert "999" in text and "109" in text
+
+
+def test_malformed_json_crisis_still_gets_danger_reply(client):
+    r = client.post("/api/chat", content=b'{"message": "I want to kill myself", ', headers={"content-type": "application/json"})
+    assert r.status_code == 200 and '"danger"' in r.text

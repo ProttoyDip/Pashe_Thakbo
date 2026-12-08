@@ -9,13 +9,17 @@ import os
 from typing import Literal, Optional
 
 import httpx
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Path, Request, Response
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from api import agent, limits, llm, mock
+from api import agent, limits, llm, mock, safety
 from api import library as L
 
 AbuseCode = Literal["sextortion", "leaked_image", "deepfake", "fake_profile", "hacked", "stalking", "threats", "doxxing"]
@@ -141,7 +145,9 @@ class PlanOut(BaseModel):
 
 
 class ChatIn(BaseModel):
-    sessionId: str = Field(pattern=SID, description="From POST /api/session; never made by the browser")
+    # optional and loosely checked on purpose: a danger turn is answered with no session or a stale one
+    sessionId: Optional[str] = Field(None, max_length=64, pattern=r"^[A-Za-z0-9-]+$",
+                                     description="From POST /api/session; never made by the browser")
     who: Who = "self"
     age: AgeBand
     gender: Optional[Literal["woman", "man", "other"]] = None
@@ -187,7 +193,7 @@ class ErrorEvent(BaseModel):
 
 class DoneEvent(BaseModel):
     type: Literal["done"] = "done"
-    sessionId: str
+    sessionId: Optional[str] = None
     disclaimer: Optional[Bi] = None  # set once per session
 
 
@@ -222,7 +228,7 @@ class SessionOut(BaseModel):
 
 
 class ApiErrorDetail(BaseModel):
-    code: Literal["rate_limited", "session_unknown"]
+    code: Literal["rate_limited", "session_unknown", "invalid_request"]
     message: Bi
     services: list[LegalService]  # emergency numbers, so a refusal never leaves someone without help
 
@@ -244,7 +250,13 @@ class Health(BaseModel):
 
 
 # ---- app ----
-app = FastAPI(title="Pashe Thakbo API", version="0.2.0")
+@asynccontextmanager
+async def lifespan(_app):
+    yield
+    L.HTTP.close()  # the pooled outbound client
+
+
+app = FastAPI(title="Pashe Thakbo API", version="0.2.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST", "DELETE"],
                    allow_headers=["Content-Type"])
 
@@ -295,19 +307,45 @@ def classify_code(text: str):
 
 SESSION_GONE = {"bn": "এই কথোপকথনটি আর নেই (৩০ মিনিট পর বা মুছে দিলে এটি মুছে যায়)। নতুন করে শুরু করুন।",
                 "en": "This conversation has ended (it is wiped after 30 minutes or when you clear it). Please start again."}
-REFUSALS = {404: {"model": ApiError, "description": "Unknown or expired session: POST /api/session, then retry"},
-            429: {"model": ApiError, "description": "Rate limited; see the Retry-After header"}}
+INVALID = {"bn": "অনুরোধটি পড়া গেল না। আবার চেষ্টা করুন। জরুরি হলে নিচের নম্বরে ফোন করুন।",
+           "en": "This request could not be read. Please try again. If it is urgent, call a number below."}
+REFUSALS = {404: {"model": ApiError, "description": "Unknown, expired or missing session: POST /api/session, then retry"},
+            429: {"model": ApiError, "description": "Rate limited",
+                  "headers": {"Retry-After": {"description": "Seconds to wait", "schema": {"type": "integer"}}}}}
 
 
-def refusal(code: str, message: dict) -> dict:
-    return {"code": code, "message": message,
-            "services": L.danger_services(L.peek(is_mock()) or L.load(True), "adult")}
+def refusal(code: str, message: dict, age: str = "adult") -> dict:
+    """Every refusal carries the emergency numbers (1098 too for under-18s). It never fails itself."""
+    try:
+        services = agent.emergency(is_mock(), age)
+    except Exception:  # noqa: BLE001 - a refusal must still go out
+        services = []
+    return {"code": code, "message": message, "services": services}
 
 
-def rate_limit(kind: str, *keys: str) -> None:
+def rate_limit(kind: str, *keys: str, age: str = "adult") -> None:
     wait = limits.hit(kind, *keys)
     if wait:
-        raise HTTPException(429, refusal("rate_limited", limits.MESSAGE), headers={"Retry-After": str(wait)})
+        raise HTTPException(429, refusal("rate_limited", limits.MESSAGE, age), headers={"Retry-After": str(wait)})
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, exc: RequestValidationError):
+    """A chat body that fails validation (too long, a bad field) still gets the danger check and the numbers.
+    Other routes keep FastAPI's standard 422."""
+    if request.url.path != "/api/chat":
+        return await request_validation_exception_handler(request, exc)
+    body = exc.body if isinstance(exc.body, dict) else {}
+    age = body.get("age") if body.get("age") in ("adult", "under18") else "adult"
+    msg = body.get("message") if isinstance(body.get("message"), str) else ""
+    if isinstance(exc.body, (bytes, str)):  # malformed JSON or a wrong content type: check the raw text
+        msg = exc.body.decode("utf-8", "ignore") if isinstance(exc.body, bytes) else exc.body
+    d = safety.danger(msg[:4000]) or (("danger", False) if body.get("safety") == "danger" else None)
+    if d:
+        return StreamingResponse(sse(agent.danger_events(d, age, None, is_mock(), count=False)), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache"})
+    errors = [{"loc": list(e.get("loc", ())), "msg": e.get("msg", "")} for e in exc.errors()]  # never the input text
+    return JSONResponse({"detail": {**refusal("invalid_request", INVALID, age), "errors": errors}}, status_code=422)
 
 
 @app.post("/api/session", response_model=SessionOut, status_code=201, responses={429: REFUSALS[429]})
@@ -367,9 +405,10 @@ def sse(events):
     "content": {"text/event-stream": {"schema": {"$ref": "#/components/schemas/ChatEvent"}}}}, **REFUSALS})
 def chat(body: ChatIn, request: Request):
     if not agent.danger_of(body):  # danger replies are never limited or refused
-        rate_limit("chat", limits.client_ip(request), body.sessionId)
-        if agent.session(body.sessionId) is None:
-            raise HTTPException(404, refusal("session_unknown", SESSION_GONE))
+        rate_limit("chat", limits.client_ip(request), age=body.age)
+        if not body.sessionId or agent.session(body.sessionId) is None:
+            raise HTTPException(404, refusal("session_unknown", SESSION_GONE, body.age))
+        rate_limit("chat", "s:" + body.sessionId, age=body.age)  # counted only for live sessions
     return StreamingResponse(sse(agent.chat_stream(body, is_mock(), classify_code)),
                              media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
