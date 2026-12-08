@@ -104,10 +104,11 @@ The gateway will also serve library rows for the chat flow:
 
 ## 3. Bondhu chat over SSE (new; today the replies are rule-based)
 
-**Session (changed, pilot):** the server issues the id. The browser never invents one.
+**Session (changed, pilot):** the server issues the id. The browser never invents one: remove `crypto.randomUUID()` for the chat id, and drop any id already stored from before this change.
 
 1. At the start of a chat (and after Clear), call `POST /api/session` → `201 {"sessionId": "<32 hex chars>"}`. Keep it in memory or `sessionStorage` for the tab only.
-2. If `/api/chat` answers **404** with `detail.code == "session_unknown"` (it expired after 30 minutes or was wiped), call `POST /api/session` once and resend the same message.
+2. If `/api/chat` answers **404** (`session_unknown`: expired after 30 minutes, wiped, or missing) or **422** (`invalid_request`, e.g. an old stored id), call `POST /api/session` once and resend the same message.
+3. If `POST /api/session` itself fails, still send the message with no `sessionId`: a crisis message is answered without one. Otherwise show the refusal below.
 
 ```ts
 async function newSession(): Promise<string> {
@@ -115,11 +116,12 @@ async function newSession(): Promise<string> {
   if (!r.ok) throw r;                       // 429: show detail.message + detail.services (see below)
   return (await r.json()).sessionId;
 }
+// postChat(body) = fetch(`${API}/api/chat`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})
 let res = await postChat(body);
-if (res.status === 404) { body.sessionId = await newSession(); res = await postChat(body); }
+if (res.status === 404 || res.status === 422) { body.sessionId = await newSession(); res = await postChat(body); }
 ```
 
-**Refusals (404 and 429):** the body is `{"detail": {"code": "session_unknown"|"rate_limited", "message": Bi, "services": [LegalService…]}}`. A 429 also has `Retry-After` (seconds). Show `message` in the UI language plus the `services` (emergency numbers). Limits per minute: chat 20 (per IP and per session), classify 30, complaint 5, new session 10. **A danger message is never refused:** it gets the crisis reply even over the limit or with an expired session.
+**Refusals (404, 422, 429):** the body is `{"detail": {"code": "session_unknown"|"invalid_request"|"rate_limited", "message": Bi, "services": [LegalService…]}}`. A 429 also has `Retry-After` (seconds): disable Send for that long. Show `message` in the UI language plus the `services` (emergency numbers). Limits per minute: chat 20 (per IP and per session), classify 30, complaint 5, new session 10. **A danger message is never refused:** it gets the crisis reply even over the limit or with an expired session.
 
 Request: `POST /api/chat`
 

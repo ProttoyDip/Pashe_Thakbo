@@ -29,6 +29,7 @@ as $$
 $$;
 
 -- The same rule on the table, in case anything else ever writes to it. All current rows already pass.
+alter table public.daily_counts drop constraint if exists daily_counts_event_allowed;
 alter table public.daily_counts
   add constraint daily_counts_event_allowed
   check (length(event) <= 32

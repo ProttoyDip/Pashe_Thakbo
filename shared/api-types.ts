@@ -225,7 +225,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "rate_limited" | "session_unknown";
+            code: "rate_limited" | "session_unknown" | "invalid_request";
             message: components["schemas"]["Bi"];
             /** Services */
             services: components["schemas"]["LegalService"][];
@@ -254,7 +254,7 @@ export interface components {
              * Sessionid
              * @description From POST /api/session; never made by the browser
              */
-            sessionId: string;
+            sessionId?: string | null;
             /**
              * Who
              * @default self
@@ -678,8 +678,11 @@ export interface components {
              * @enum {string}
              */
             type: "done";
-            /** Sessionid */
-            sessionId: string;
+            /**
+             * Sessionid
+             * @default null
+             */
+            sessionId: string | null;
             /** @default null */
             disclaimer: components["schemas"]["Bi"] | null;
         };
@@ -731,9 +734,11 @@ export interface operations {
                     "application/json": components["schemas"]["SessionOut"];
                 };
             };
-            /** @description Rate limited; see the Retry-After header */
+            /** @description Rate limited */
             429: {
                 headers: {
+                    /** @description Seconds to wait */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -773,9 +778,11 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Rate limited; see the Retry-After header */
+            /** @description Rate limited */
             429: {
                 headers: {
+                    /** @description Seconds to wait */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -946,7 +953,7 @@ export interface operations {
                     "text/event-stream": components["schemas"]["ChatEvent"];
                 };
             };
-            /** @description Unknown or expired session: POST /api/session, then retry */
+            /** @description Unknown, expired or missing session: POST /api/session, then retry */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -964,9 +971,11 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Rate limited; see the Retry-After header */
+            /** @description Rate limited */
             429: {
                 headers: {
+                    /** @description Seconds to wait */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1006,9 +1015,11 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Rate limited; see the Retry-After header */
+            /** @description Rate limited */
             429: {
                 headers: {
+                    /** @description Seconds to wait */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {

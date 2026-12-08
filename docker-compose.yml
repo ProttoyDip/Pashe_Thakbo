@@ -44,7 +44,11 @@ services:
       RL_CLASSIFY: ${RL_CLASSIFY:-30}
       RL_COMPLAINT: ${RL_COMPLAINT:-5}
       RL_SESSION: ${RL_SESSION:-10}
-      # 1 behind a proxy you control (HF Space, Cloudflare tunnel): client IP from CF-Connecting-IP / X-Forwarded-For
+      # whole-server caps per minute: LLM turns (past it the template answers), count writes per event
+      RL_LLM_GLOBAL: ${RL_LLM_GLOBAL:-60}
+      RL_BUMP_GLOBAL: ${RL_BUMP_GLOBAL:-300}
+      # client IP source: "cloudflare" (CF-Connecting-IP, behind a Cloudflare tunnel), "xff" (last X-Forwarded-For
+      # hop, behind one proxy such as an HF Space), anything else = the socket address. Never set it with no proxy.
       TRUST_PROXY: ${TRUST_PROXY:-0}
     depends_on:
       - ml

@@ -28,7 +28,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/SessionOut'
         '429':
-          description: Rate limited; see the Retry-After header
+          description: Rate limited
+          headers:
+            Retry-After:
+              description: Seconds to wait
+              schema:
+                type: integer
           content:
             application/json:
               schema:
@@ -51,7 +56,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ClassifyOut'
         '429':
-          description: Rate limited; see the Retry-After header
+          description: Rate limited
+          headers:
+            Retry-After:
+              description: Seconds to wait
+              schema:
+                type: integer
           content:
             application/json:
               schema:
@@ -177,13 +187,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/ChatEvent'
         '404':
-          description: 'Unknown or expired session: POST /api/session, then retry'
+          description: 'Unknown, expired or missing session: POST /api/session, then
+            retry'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
         '429':
-          description: Rate limited; see the Retry-After header
+          description: Rate limited
+          headers:
+            Retry-After:
+              description: Seconds to wait
+              schema:
+                type: integer
           content:
             application/json:
               schema:
@@ -212,7 +228,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ComplaintOut'
         '429':
-          description: Rate limited; see the Retry-After header
+          description: Rate limited
+          headers:
+            Retry-After:
+              description: Seconds to wait
+              schema:
+                type: integer
           content:
             application/json:
               schema:
@@ -261,6 +282,7 @@ components:
           enum:
           - rate_limited
           - session_unknown
+          - invalid_request
           title: Code
         message:
           $ref: '#/components/schemas/Bi'
@@ -316,8 +338,11 @@ components:
     ChatIn:
       properties:
         sessionId:
-          type: string
-          pattern: ^[0-9a-f]{32}$
+          anyOf:
+          - type: string
+            maxLength: 64
+            pattern: ^[A-Za-z0-9-]+$
+          - type: 'null'
           title: Sessionid
           description: From POST /api/session; never made by the browser
         who:
@@ -372,7 +397,6 @@ components:
           title: Message
       type: object
       required:
-      - sessionId
       - age
       - message
       title: ChatIn
@@ -1165,15 +1189,16 @@ components:
           title: Type
           type: string
         sessionId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
           title: Sessionid
-          type: string
         disclaimer:
           anyOf:
           - $ref: '#/components/schemas/Bi'
           - type: 'null'
           default: null
-      required:
-      - sessionId
       title: DoneEvent
       type: object
     ChatEvent:

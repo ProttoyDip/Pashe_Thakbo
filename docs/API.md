@@ -15,9 +15,11 @@ The frontend calls only this gateway. The gateway calls the ML service, the libr
 - **Privacy:**
   - No login.
   - Message text is never logged or stored.
-  - Chat sessions live in memory only, with a 30-minute TTL; `DELETE` wipes them. The server issues every session id (128 random bits); an unknown id gets 404.
-- **Rate limits** (per minute, env): chat `RL_CHAT` 20 per IP and per session, classify `RL_CLASSIFY` 30, complaint `RL_COMPLAINT` 5, new session `RL_SESSION` 10. Over the limit: 429. **A danger turn is never limited or refused.** Behind a proxy set `TRUST_PROXY=1`.
+  - Chat sessions live in memory only, with a 30-minute TTL; `DELETE` wipes them. The server issues every session id (128 random bits); a missing or unknown id gets 404.
   - Anonymous counts are opt-in (`COUNTS=1`). They call the `bump(ev)` RPC with the anon key and an allowlisted event name. There is no text and no service key.
+- **Rate limits** (per minute, env): chat `RL_CHAT` 20 per IP and per session, classify `RL_CLASSIFY` 30, complaint `RL_COMPLAINT` 5, new session `RL_SESSION` 10 per IP. Whole-server caps: `RL_LLM_GLOBAL` 60 LLM turns (past it the template answers), `RL_BUMP_GLOBAL` 300 count writes per event. Over a limit: 429 with `Retry-After`. **A danger turn is never limited or refused**, and needs no session.
+- **Client IP behind a proxy:** `TRUST_PROXY=cloudflare` (CF-Connecting-IP) or `xff` (the last X-Forwarded-For hop). Leave it unset with no proxy, or clients can pick their own IP.
+- **Errors:** 404 `session_unknown`, 429 `rate_limited`, 422 `invalid_request`, all `{"detail": {"code", "message": Bi, "services"}}`. A chat body that fails validation but reads as a crisis still gets the danger stream.
 
 ## Run
 
