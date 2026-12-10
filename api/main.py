@@ -6,16 +6,20 @@ Request bodies and message text are never logged.
 """
 import json
 import os
-from typing import Annotated, Literal, Optional, Union
+from typing import Literal, Optional
 
 import httpx
-from fastapi import FastAPI, HTTPException, Path, Response
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Path, Request, Response
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from api import agent, llm, mock
+from api import agent, limits, llm, mock, safety
 from api import library as L
 
 AbuseCode = Literal["sextortion", "leaked_image", "deepfake", "fake_profile", "hacked", "stalking", "threats", "doxxing"]
@@ -24,6 +28,7 @@ Label = Literal["sextortion", "leaked_image", "deepfake", "fake_profile", "hacke
 AgeBand = Literal["adult", "under18"]
 Who = Literal["self", "other"]
 Status = Literal["verified", "general", "under_review", "outdated", "missing_source"]
+SID = r"^[0-9a-f]{32}$"  # server-issued session id: 128 random bits as hex
 ToolId = Literal["evidence", "takedown", "complaint", "help", "library", "family"]
 
 
@@ -140,7 +145,9 @@ class PlanOut(BaseModel):
 
 
 class ChatIn(BaseModel):
-    sessionId: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
+    # optional and loosely checked on purpose: a danger turn is answered with no session or a stale one
+    sessionId: Optional[str] = Field(None, max_length=64, pattern=r"^[A-Za-z0-9-]+$",
+                                     description="From POST /api/session; never made by the browser")
     who: Who = "self"
     age: AgeBand
     gender: Optional[Literal["woman", "man", "other"]] = None
@@ -176,14 +183,21 @@ class SourceEvent(BaseModel):
     title: Bi
 
 
+class ErrorEvent(BaseModel):
+    """The turn failed on the server. Show `message` (or the app's own fallback) and these emergency numbers;
+    `done` follows."""
+    type: Literal["error"] = "error"
+    message: Bi
+    services: list[LegalService]
+
+
 class DoneEvent(BaseModel):
     type: Literal["done"] = "done"
-    sessionId: str
+    sessionId: Optional[str] = None
     disclaimer: Optional[Bi] = None  # set once per session
 
 
-ChatEvent = Annotated[Union[DangerEvent, TokenEvent, ToolCallEvent, SourceEvent, DoneEvent], Field(discriminator="type")]
-EVENT_MODELS = (DangerEvent, TokenEvent, ToolCallEvent, SourceEvent, DoneEvent)
+EVENT_MODELS = (DangerEvent, TokenEvent, ToolCallEvent, SourceEvent, ErrorEvent, DoneEvent)  # ChatEvent in custom_openapi
 
 
 class DraftFacts(BaseModel):
@@ -209,6 +223,20 @@ class ComplaintOut(BaseModel):
     note: Bi
 
 
+class SessionOut(BaseModel):
+    sessionId: str = Field(pattern=SID)
+
+
+class ApiErrorDetail(BaseModel):
+    code: Literal["rate_limited", "session_unknown", "invalid_request"]
+    message: Bi
+    services: list[LegalService]  # emergency numbers, so a refusal never leaves someone without help
+
+
+class ApiError(BaseModel):
+    detail: ApiErrorDetail
+
+
 class Health(BaseModel):
     status: Literal["ok", "degraded"]
     mock: bool
@@ -222,7 +250,13 @@ class Health(BaseModel):
 
 
 # ---- app ----
-app = FastAPI(title="Pashe Thakbo API", version="0.2.0")
+@asynccontextmanager
+async def lifespan(_app):
+    yield
+    L.HTTP.close()  # the pooled outbound client
+
+
+app = FastAPI(title="Pashe Thakbo API", version="0.2.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST", "DELETE"],
                    allow_headers=["Content-Type"])
 
@@ -236,7 +270,7 @@ def health():
     lb, up, model = lib(), False, "mock"
     if not is_mock():
         try:
-            h = httpx.get(f"{ML_URL}/health", timeout=3).json()
+            h = L.HTTP.get(f"{ML_URL}/health", timeout=3).json()
             up, model = h.get("status") == "ok", h.get("model")
         except (httpx.HTTPError, ValueError):
             model = None
@@ -254,7 +288,7 @@ def classify_raw(text: str) -> dict:
     if is_mock():
         return mock.classify(text)
     try:
-        r = httpx.post(f"{ML_URL}/classify", json={"text": text}, timeout=10)
+        r = L.HTTP.post(f"{ML_URL}/classify", json={"text": text}, timeout=10)
         r.raise_for_status()
         m = r.json()
     except (httpx.HTTPError, ValueError):
@@ -271,8 +305,60 @@ def classify_code(text: str):
     return r["label"] if r["action"] == "confirm_with_user" and r["label"] != "unclear" else None
 
 
-@app.post("/api/classify", response_model=ClassifyOut)
-def classify(body: ClassifyIn):
+SESSION_GONE = {"bn": "এই কথোপকথনটি আর নেই (৩০ মিনিট পর বা মুছে দিলে এটি মুছে যায়)। নতুন করে শুরু করুন।",
+                "en": "This conversation has ended (it is wiped after 30 minutes or when you clear it). Please start again."}
+INVALID = {"bn": "অনুরোধটি পড়া গেল না। আবার চেষ্টা করুন। জরুরি হলে নিচের নম্বরে ফোন করুন।",
+           "en": "This request could not be read. Please try again. If it is urgent, call a number below."}
+REFUSALS = {404: {"model": ApiError, "description": "Unknown, expired or missing session: POST /api/session, then retry"},
+            429: {"model": ApiError, "description": "Rate limited",
+                  "headers": {"Retry-After": {"description": "Seconds to wait", "schema": {"type": "integer"}}}}}
+
+
+def refusal(code: str, message: dict, age: str = "adult") -> dict:
+    """Every refusal carries the emergency numbers (1098 too for under-18s). It never fails itself."""
+    try:
+        services = agent.emergency(is_mock(), age)
+    except Exception:  # noqa: BLE001 - a refusal must still go out
+        services = []
+    return {"code": code, "message": message, "services": services}
+
+
+def rate_limit(kind: str, *keys: str, age: str = "adult") -> None:
+    wait = limits.hit(kind, *keys)
+    if wait:
+        raise HTTPException(429, refusal("rate_limited", limits.MESSAGE, age), headers={"Retry-After": str(wait)})
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, exc: RequestValidationError):
+    """A chat body that fails validation (too long, a bad field) still gets the danger check and the numbers.
+    Other routes keep FastAPI's standard 422."""
+    if request.url.path != "/api/chat":
+        return await request_validation_exception_handler(request, exc)
+    body = exc.body if isinstance(exc.body, dict) else {}
+    age = body.get("age") if body.get("age") in ("adult", "under18") else "adult"
+    msg = body.get("message") if isinstance(body.get("message"), str) else ""
+    if isinstance(exc.body, (bytes, str)):  # malformed JSON or a wrong content type: check the raw text
+        msg = exc.body.decode("utf-8", "ignore") if isinstance(exc.body, bytes) else exc.body
+    d = safety.danger(msg[:4000]) or (("danger", False) if body.get("safety") == "danger" else None)
+    if d:
+        return StreamingResponse(sse(agent.danger_events(d, age, None, is_mock(), count=False)), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache"})
+    errors = [{"loc": list(e.get("loc", ())), "msg": e.get("msg", "")} for e in exc.errors()]  # never the input text
+    return JSONResponse({"detail": {**refusal("invalid_request", INVALID, age), "errors": errors}}, status_code=422)
+
+
+@app.post("/api/session", response_model=SessionOut, status_code=201, responses={429: REFUSALS[429]})
+def create_session(request: Request):
+    """A new server-issued session (memory only, 30 min TTL). The browser keeps it for the tab and never invents one."""
+    rate_limit("session", limits.client_ip(request))
+    return {"sessionId": agent.new_session()}
+
+
+@app.post("/api/classify", response_model=ClassifyOut, responses={
+    429: REFUSALS[429], 503: {"description": "Classifier unavailable: show the cards"}})
+def classify(body: ClassifyIn, request: Request):
+    rate_limit("classify", limits.client_ip(request))
     return classify_raw(body.text)
 
 
@@ -314,21 +400,28 @@ def sse(events):
 
 
 @app.post("/api/chat", response_class=StreamingResponse, responses={200: {
-    "description": "Server-sent events. Each `data:` line is one ChatEvent as JSON; the stream ends with `done`.",
-    "content": {"text/event-stream": {"schema": {"$ref": "#/components/schemas/ChatEvent"}}}}})
-def chat(body: ChatIn):
-    return StreamingResponse(sse(agent.chat_events(body, is_mock(), classify_code)),
+    "description": "Server-sent events. Each `data:` line is one ChatEvent as JSON; the stream ends with `done`. "
+                   "A danger turn is answered even with an unknown session and is never rate limited.",
+    "content": {"text/event-stream": {"schema": {"$ref": "#/components/schemas/ChatEvent"}}}}, **REFUSALS})
+def chat(body: ChatIn, request: Request):
+    if not agent.danger_of(body):  # danger replies are never limited or refused
+        rate_limit("chat", limits.client_ip(request), age=body.age)
+        if not body.sessionId or agent.session(body.sessionId) is None:
+            raise HTTPException(404, refusal("session_unknown", SESSION_GONE, body.age))
+        rate_limit("chat", "s:" + body.sessionId, age=body.age)  # counted only for live sessions
+    return StreamingResponse(sse(agent.chat_stream(body, is_mock(), classify_code)),
                              media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
-@app.post("/api/complaint/draft", response_model=ComplaintOut)
-def complaint_draft(body: ComplaintIn):
+@app.post("/api/complaint/draft", response_model=ComplaintOut, responses={429: REFUSALS[429]})
+def complaint_draft(body: ComplaintIn, request: Request):
+    rate_limit("complaint", limits.client_ip(request))
     L.bump("complaint_drafted")
     return agent.complaint(lib(), body.abuseCode, body.facts.model_dump(by_alias=True))
 
 
 @app.delete("/api/session/{session_id}", status_code=204)
-def delete_session(session_id: str = Path(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")):
+def delete_session(session_id: str = Path(pattern=SID)):
     agent.forget(session_id)  # sessions live in memory only
     return Response(status_code=204)
 

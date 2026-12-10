@@ -9,7 +9,7 @@ import time
 
 import httpx
 
-from api.library import env
+from api.library import HTTP, env
 
 NVIDIA = "https://integrate.api.nvidia.com/v1"
 # ultra first: in a 4-turn Bangla check (8 Dec) it had 0 stray non-Bangla characters vs 6 for lightning, at 8.7-8.9 s vs 7.7-9.5 s
@@ -52,7 +52,7 @@ def complete(messages: list, tools: list | None = None, timeout: float = 20,
         if tools:
             body["tools"] = tools
         try:
-            r = httpx.post(f"{base.rstrip('/')}/chat/completions", json=body, timeout=timeout,
+            r = HTTP.post(f"{base.rstrip('/')}/chat/completions", json=body, timeout=timeout,
                            headers={"Authorization": f"Bearer {key}"})
             r.raise_for_status()
             return r.json()["choices"][0]["message"], model

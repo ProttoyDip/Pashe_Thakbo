@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Check, ChevronDown, CircleHelp, Layers, MessageCircle, RotateCcw, SkipForward, Wrench } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, CircleHelp, Gavel, Layers, MessageCircle, RotateCcw, SkipForward, Wrench } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
-import { SourceChips } from "@/components/legal/shared";
+import { SourceChips, StatusBadge } from "@/components/legal/shared";
+import type { Law } from "@/lib/chat/laws";
 import { tx, useLang } from "@/components/resources/shared";
 import { answerLabel, typeMeta } from "@/lib/chat/copy";
 import type { ChatState, ClassifyState, EditKey } from "@/lib/chat/machine";
@@ -15,6 +16,38 @@ import { ThinkingDots } from "./BondhuFace";
 import { ResourceMini, useChatData } from "./data";
 
 const num = (n: number, lang: "bn" | "en") => n.toLocaleString(lang === "bn" ? "bn-BD" : "en");
+
+/* ------------------------------------------------------------------ laws */
+
+/** Act + section, what it covers, and the maximum penalty — only sourced rows reach here (lib/chat/laws.ts). */
+export function LawCards({ laws }: { laws: Law[] }) {
+  const lang = useLang();
+  return (
+    <section aria-label={tx(ui.lawsTitle, lang)} className="space-y-2">
+      {laws.map((l) => (
+        <article key={l.id} className="rounded-2xl border border-line bg-white p-3.5 shadow-soft">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <h2 className="flex items-center gap-1.5 text-[14.5px] font-bold text-heading">
+              <Gavel className="size-4 shrink-0 text-teal" aria-hidden="true" />
+              {l.name}
+              {l.section && <span className="font-semibold text-teal">· {l.section}</span>}
+            </h2>
+            <StatusBadge status={l.status} />
+          </div>
+          <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink">{tx(l.summary, lang)}</p>
+          {l.maxPenalty && (
+            <p className="mt-2 rounded-xl bg-peach/70 px-3 py-2 text-[13px] leading-relaxed text-teal-dark">
+              <span className="font-bold">{tx(ui.maxPenalty, lang)}:</span> <span lang="en">{l.maxPenalty}</span>
+              {lang === "bn" && <span className="block text-[11.5px] text-muted">{tx(ui.penaltyEnOnly, lang)}</span>}
+            </p>
+          )}
+          <SourceChips item={l} compact />
+        </article>
+      ))}
+      <p className="text-[12px] leading-relaxed text-muted">{tx(ui.lawNote, lang)}</p>
+    </section>
+  );
+}
 
 /* ------------------------------------------------------------------ step indicator */
 

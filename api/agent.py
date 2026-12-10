@@ -12,18 +12,21 @@ Sessions live in memory only (30 min TTL); message text is never logged.
 """
 import json
 import re
+import secrets
 import threading
 import time
 
 from api import library as L
-from api import llm, safety
+import logging
+
+from api import limits, llm, safety
 from ml.train.preprocess import BN_CHARS, LATIN_CHARS, scrub
 
 CODES = ["sextortion", "leaked_image", "deepfake", "fake_profile", "hacked", "stalking", "threats", "doxxing"]
 TOOL_UI = {"get_plan": None, "get_laws": "library", "find_help": "help", "evidence_kit": "evidence",
            "takedown_guide": "takedown", "complaint_draft": "complaint", "family_coach": "family"}
 SESSION_TTL = 1800
-MAX_SESSIONS = 5000  # past this the oldest session is dropped (memory bound; ids are client-chosen)
+MAX_SESSIONS = 5000  # past this the oldest session is dropped (memory bound against session floods)
 SESSIONS: dict[str, dict] = {}
 _SLOCK = threading.Lock()  # endpoints run in the threadpool
 PUBLIC_ARGS = {"abuse_code", "audience", "age_band", "case"}  # tool_call events never echo free text from the LLM
@@ -39,6 +42,8 @@ REFUSE = {"bn": "অন্য কারও অ্যাকাউন্ট, অ�
           "en": "I can't help with getting into, tracking or spreading someone else's account, location or images. If someone is doing this to you, tell me what is happening and I'll help."}
 NOT_ADVICE = {"bn": "কেস কেমন যাবে বা কী শাস্তি হবে, তা আমি বলতে পারি না; সেটা একজন আইনজীবী বলবেন। লাইব্রেরিতে যা আছে:",
               "en": "I can't tell you how a case will go or what sentence anyone will get; a lawyer can. Here is what the library says:"}
+ERROR_MSG = {"bn": "দুঃখিত, এই উত্তরটি তৈরি করতে সমস্যা হয়েছে। আবার লিখে দেখুন। জরুরি হলে নিচের নম্বরে ফোন করুন।",
+             "en": "Sorry, something went wrong with this reply. Please try again. If it is urgent, call a number below."}
 OPEN = {"bn": "এটা আপনার দোষ নয়। এখন যা করতে পারেন:", "en": "This is not your fault. Here is what you can do now:"}
 LAWS_HEAD = {"bn": "আইন:", "en": "The law:"}
 HELP_HEAD = {"bn": "যোগাযোগ:", "en": "Who can help:"}
@@ -51,15 +56,30 @@ BANGLISH = re.compile(r"\b(?:ami|amar|amake|amr|tumi|tomar|apni|apnar|ki|keno|kn
                       r"khabo|jabo|dao|koro|keu|kichu|onek|ekta|bujhi|bujhte|hocche|hoise|dise|nise|korse)\b")
 
 
-def session(sid: str) -> dict:
+def _sweep(now: float) -> None:  # caller holds _SLOCK
+    for k in [k for k, v in SESSIONS.items() if now - v["t"] > SESSION_TTL]:
+        del SESSIONS[k]
+
+
+def new_session() -> str:
+    """The server issues every session id: 128 random bits, unguessable; the browser never chooses one."""
+    sid, now = secrets.token_hex(16), time.time()
+    with _SLOCK:
+        _sweep(now)
+        if len(SESSIONS) >= MAX_SESSIONS:
+            del SESSIONS[min(SESSIONS, key=lambda k: SESSIONS[k]["t"])]
+        SESSIONS[sid] = {"disclaimed": False, "history": [], "t": now}
+    return sid
+
+
+def session(sid: str) -> dict | None:
+    """The live session (its 30 min TTL restarts), or None if unknown or expired."""
     now = time.time()
     with _SLOCK:
-        for k in [k for k, v in SESSIONS.items() if now - v["t"] > SESSION_TTL]:
-            del SESSIONS[k]
-        if sid not in SESSIONS and len(SESSIONS) >= MAX_SESSIONS:
-            del SESSIONS[min(SESSIONS, key=lambda k: SESSIONS[k]["t"])]
-        s = SESSIONS.setdefault(sid, {"disclaimed": False, "history": []})
-        s["t"] = now
+        _sweep(now)
+        s = SESSIONS.get(sid)
+        if s:
+            s["t"] = now
         return s
 
 
@@ -249,18 +269,48 @@ def sources_in(lib, results) -> list:
     return out
 
 
+def danger_of(body):
+    """(kind, child) when this turn must get the crisis screen: rules on the message, or the user said "danger"."""
+    return safety.danger(body.message) or (("danger", False) if body.safety == "danger" else None)
+
+
+def chat_stream(body, offline: bool, classify):
+    """chat_events, but an unexpected error ends the stream with an `error` event (fallback text + emergency
+    numbers) and `done`, never a cut connection."""
+    try:
+        yield from chat_events(body, offline, classify)
+    except Exception as e:  # noqa: BLE001 - the user must always get help numbers
+        logging.getLogger("pashe.chat").error("chat turn failed: %s", type(e).__name__)  # never the user's text
+        yield {"type": "error", "message": ERROR_MSG, "services": emergency(offline, body.age)}
+        yield {"type": "done", "sessionId": body.sessionId, "disclaimer": None}
+
+
+def emergency(offline: bool, age: str, child: bool = False) -> list:
+    """Emergency numbers from the cached or seed library: never waits on a slow refresh. [] if even that fails."""
+    try:
+        return L.danger_services(L.peek(offline) or L.load(True), age, child)
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def danger_events(d, age: str, sid, offline: bool, count: bool = True):
+    """The crisis reply: needs no session, no LLM and no network. `count` is False when only the client's flag
+    (not our rules) asked for it, so a scripted flag cannot inflate the counts."""
+    kind, child = d
+    if count:
+        L.bump("danger_shown")
+    yield {"type": "danger", "kind": kind, "message": DANGER_MSG[kind], "services": emergency(offline, age, child)}
+    yield {"type": "done", "sessionId": sid, "disclaimer": None}
+
+
 def chat_events(body, offline: bool, classify):
     """Yields ChatEvent dicts for one turn. `classify(scrubbed_text) -> abuse code or None`."""
-    d = safety.danger(body.message) or (("danger", False) if body.safety == "danger" else None)
-    if d:  # first, before any network call or shared state: a cached or seed library, never a slow refresh
-        kind, child = d
-        L.bump("danger_shown")
-        lib = L.peek(offline) or L.load(True)
-        yield {"type": "danger", "kind": kind, "message": DANGER_MSG[kind], "services": L.danger_services(lib, body.age, child)}
-        yield {"type": "done", "sessionId": body.sessionId, "disclaimer": None}
+    d = danger_of(body)
+    if d:  # first, before any network call or shared state
+        yield from danger_events(d, body.age, body.sessionId, offline, count=bool(safety.danger(body.message)))
         return
     lib = L.load(offline)
-    s = session(body.sessionId)
+    s = (body.sessionId and session(body.sessionId)) or {"disclaimed": False, "history": []}  # expired since the route checked: no memory
     text, lang = scrub(body.message), lang_of(body.message)
     ctx = {"who": body.who, "age": body.age, "gender": body.gender, "lang": lang,
            "legal": safety.legal_advice(body.message), "code": body.abuseCode}
@@ -272,6 +322,8 @@ def chat_events(body, offline: bool, classify):
         try:
             if offline or not llm.enabled():
                 raise llm.LLMUnavailable("off")
+            if limits.hit("llm_global", "all"):  # caps provider spend across all users; past it the template answers
+                raise llm.LLMUnavailable("global cap")
             reply, calls, results, _ = llm_agent(lib, ctx, text, s["history"])
             if not reply:
                 raise llm.LLMUnavailable("empty reply")
@@ -279,6 +331,7 @@ def chat_events(body, offline: bool, classify):
             reply, calls, results = template_agent(lib, ctx)
     # facts may only come from the library: a complaint draft carries the user's own words, so only its recipient counts
     facts = [r["sendTo"] if n == "complaint_draft" and "sendTo" in r else r for (n, _), r in zip(calls, results)]
+    facts.append(emergency(offline, body.age, True))  # 999, 109, 1098 are always allowed, tool call or not
     reply, _ = safety.guard(reply, json.dumps(facts, ensure_ascii=False), "bn" if lang == "bn" else "en")
     s["history"] = (s["history"] + [{"role": "user", "content": text}, {"role": "assistant", "content": reply}])[-12:]
     L.bump("chat_turn")

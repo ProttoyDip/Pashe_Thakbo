@@ -15,8 +15,11 @@ The frontend calls only this gateway. The gateway calls the ML service, the libr
 - **Privacy:**
   - No login.
   - Message text is never logged or stored.
-  - Chat sessions live in memory only, with a 30-minute TTL; `DELETE` wipes them.
+  - Chat sessions live in memory only, with a 30-minute TTL; `DELETE` wipes them. The server issues every session id (128 random bits); a missing or unknown id gets 404.
   - Anonymous counts are opt-in (`COUNTS=1`). They call the `bump(ev)` RPC with the anon key and an allowlisted event name. There is no text and no service key.
+- **Rate limits** (per minute, env): chat `RL_CHAT` 20 per IP and per session, classify `RL_CLASSIFY` 30, complaint `RL_COMPLAINT` 5, new session `RL_SESSION` 10 per IP. Whole-server caps: `RL_LLM_GLOBAL` 60 LLM turns (past it the template answers), `RL_BUMP_GLOBAL` 300 count writes per event. Over a limit: 429 with `Retry-After`. **A danger turn is never limited or refused**, and needs no session.
+- **Client IP behind a proxy:** `TRUST_PROXY=cloudflare` (CF-Connecting-IP) or `xff` (the last X-Forwarded-For hop). Leave it unset with no proxy, or clients can pick their own IP.
+- **Errors:** 404 `session_unknown`, 429 `rate_limited`, 422 `invalid_request`, all `{"detail": {"code", "message": Bi, "services"}}`. A chat body that fails validation but reads as a crisis still gets the danger stream.
 
 ## Run
 
@@ -49,6 +52,7 @@ docker compose up -d --build                  # ml + api; compose passes only th
 | GET | `/api/legal/services` | `LegalService[]` (plus `ageBand`) |
 | GET | `/api/legal/documents` | `[]`: the library has no documents table yet |
 | GET | `/api/legal/faq` | `[]`: the library has no FAQ table yet |
+| POST | `/api/session` | 201 `{sessionId}`: 32 hex chars, server-issued. Needed before chatting |
 | POST | `/api/chat` | An SSE stream of ChatEvents (below) |
 | POST | `/api/complaint/draft` | `{abuseCode, facts: {summary, platform, from, to, evidence, safety, service}}` → `{draft: Bi, sendTo: LegalService, note: Bi}` |
 | DELETE | `/api/session/{id}` | 204. Wipes the chat session. Call it on Clear and on quick exit |
@@ -63,7 +67,7 @@ docker compose up -d --build                  # ml + api; compose passes only th
 Request:
 
 ```json
-{"sessionId": "3f9c…", "who": "self", "age": "adult", "gender": "woman", "safety": "safe", "abuseCode": null,
+{"sessionId": "<from POST /api/session>", "who": "self", "age": "adult", "gender": "woman", "safety": "safe", "abuseCode": null,
  "message": "amar facebook account hack hoye geche, ki korbo?"}
 ```
 
@@ -75,6 +79,7 @@ The reply is `text/event-stream`. Each `data:` line is one event:
 | tool_call | `{type, name, args, tool: "evidence"\|"takedown"\|"complaint"\|"help"\|"library"\|"family"\|null}` |
 | token | `{type, text}`: the reply, in the user's language |
 | source | `{type, source: {authority, url}, checkedOn, title: Bi}`, one per library source used, after the reply |
+| error | `{type, message: Bi, services: LegalService[]}`: the server failed this turn; show a fallback and these emergency numbers. `done` follows |
 | done | `{type, sessionId, disclaimer: Bi\|null}`. The disclaimer ("This is information, not legal advice.") comes once per session |
 
 **Order of checks in one turn:**
@@ -101,7 +106,9 @@ The reply is `text/event-stream`. Each `data:` line is one event:
 
 | Status | When |
 |---|---|
-| 422 | The body fails validation: an unknown abuse code, an empty or too-long text, a `sessionId` that isn't `[A-Za-z0-9-]{8,64}`, … |
+| 422 | The body fails validation: an unknown abuse code, an empty or too-long text, a `sessionId` that isn't 32 hex chars, … |
+| 404 | `/api/chat` with an unknown or expired session: `{detail: {code: "session_unknown", message: Bi, services}}`. Get a new one and resend |
+| 429 | Rate limited: `{detail: {code: "rate_limited", message: Bi, services}}` plus `Retry-After` |
 | 503 | `/api/classify` only, when the ML service is down. The chat goes on without a code: the agent asks which card fits |
 
 ## Tests

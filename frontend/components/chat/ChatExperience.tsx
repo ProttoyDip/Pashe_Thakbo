@@ -2,7 +2,7 @@
 
 import {
   ArrowLeft, BookOpen, ClipboardList, Flag, HandHeart, HelpCircle, Layers, LibraryBig, MessageCircleHeart, Phone, Scale, Search, SendHorizontal,
-  ShieldCheck, Sparkles, Trash2, UsersRound, WifiOff, Wrench, X, type LucideIcon,
+  ShieldCheck, Trash2, UsersRound, WifiOff, Wrench, X, type LucideIcon,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import dynamic from "next/dynamic";
@@ -29,11 +29,14 @@ import { HowBondhuHelps, WriteTips } from "./SideCards";
 import { useChatData } from "./data";
 import { MessageList } from "./Messages";
 import { CrisisScreen, EndSession, PrivacyContent, Sheet } from "./Overlays";
-import { AnswersLine, ClassifyCard, PlanDashboard, StepIndicator } from "./Panels";
+import { AnswersLine, ClassifyCard, LawCards, PlanDashboard, StepIndicator } from "./Panels";
 import type { ToolProps } from "./tools/types";
+import { fetchLaws } from "@/lib/chat/laws";
 
 /** Optional ML service (ARCHITECTURE.md §6). When unset, everything runs on the device. */
 const CLASSIFIER_URL = process.env.NEXT_PUBLIC_CLASSIFIER_URL || "";
+/** Optional gateway for sourced law rows (/api/plan). When unset, no law card is shown. */
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 /* ------------------------------------------------------------------ lazy tools */
 
@@ -105,6 +108,13 @@ export function ChatExperience() {
   const [remindedId, setRemindedId] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const timers = useRef<number[]>([]);
+  // bumped per classification and on clear: a late remote answer for an older story is dropped
+  const classifyRun = useRef(0);
+  const lawsRun = useRef(0); // bumped on every confirm and on clear-all, so only the latest law answer lands
+  // "I just want to talk": no categorising, but the safety/who/age/gender questions still run first
+  const talkOnly = useRef(false);
+  // the person has seen the crisis screen and chosen to continue
+  const crisisSeen = useRef(false);
   const online = useOnline();
   const hdr = useHeaderHeight();
 
@@ -151,9 +161,13 @@ export function ChatExperience() {
   const classify = (scrubbed: string) => {
     dispatch({ type: "classifyStart" });
     if (CLASSIFIER_URL && navigator.onLine) {
+      const run = ++classifyRun.current;
       classifyRemote(CLASSIFIER_URL, scrubbed)
-        .then((result) => dispatch({ type: "classifyDone", result, now: now() }))
+        .then((result) => {
+          if (run === classifyRun.current) dispatch({ type: "classifyDone", result, now: now() });
+        })
         .catch((e) => {
+          if (run !== classifyRun.current) return;
           if (e instanceof ClassifyTimeout) dispatch({ type: "classifyFail", reason: "timeout", now: now() });
           else {
             const local = classifyLocal(scrubbed);
@@ -170,7 +184,20 @@ export function ChatExperience() {
     confirmNod();
     later(() => dispatch({ type: "bondhu", text: ui.recsTitle, card: "recs", now: now() }), 500);
     later(() => dispatch({ type: "bondhu", text: say.free, now: now() }), 900);
+    const run = ++lawsRun.current;
+    if (API_URL && types.length) {
+      fetchLaws(API_URL, types, state.ctx).then((laws) => {
+        if (run === lawsRun.current && laws.length) dispatch({ type: "bondhu", text: say.lawsIntro, card: "laws", laws, now: now() });
+      });
+    }
   };
+
+  useEffect(() => {
+    if (state.stage !== "understand" || !talkOnly.current) return;
+    talkOnly.current = false;
+    confirmTypes([]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on reaching "understand"; confirmTypes is recreated each render
+  }, [state.stage]);
 
   /* ---------- sending text */
   const send = (raw: string) => {
@@ -180,10 +207,13 @@ export function ChatExperience() {
     setStuck(false);
     dispatch({ type: "userText", text, now: now() });
     const crisis = detectCrisis(text);
-    if (crisis) {
+    // back from the crisis screen, a story describing the abuse ("he forced me…") must be able to move on instead of
+    // looping. Only "danger" wording is let through, once, at the story; self-harm always shows the crisis screen.
+    if (crisis && !(crisis === "danger" && crisisSeen.current && state.stage === "story")) {
       dispatch({ type: "crisis", kind: crisis });
       return;
     }
+    crisisSeen.current = false;
     const scrub = scrubPII(text);
     if (scrub.found.length) dispatch({ type: "bondhu", text: say.scrubbed, now: now() });
     else if (!remindedId && maybeIdentifier(text)) {
@@ -194,6 +224,7 @@ export function ChatExperience() {
     if (state.stage === "story") {
       dispatch({ type: "bondhu", text: say.thanks, now: now() });
       classify(scrub.text);
+      dispatch({ type: "storyDone", now: now() });
       return;
     }
     if (state.stage === "free") {
@@ -212,11 +243,13 @@ export function ChatExperience() {
     dispatch({ type: "userText", text, now: now() });
     dispatch({ type: "bondhu", text: say.thanks, now: now() });
     if (!s.type && !s.who) {
-      // "I just want to talk": no categorising, straight to a gentle general plan + open conversation
-      confirmTypes([]);
+      // "I just want to talk": no categorising; after the questions, straight to a gentle general plan + open conversation
+      talkOnly.current = true;
+      dispatch({ type: "storyDone", now: now() });
       return;
     }
     dispatch({ type: "classifyStart" });
+    dispatch({ type: "storyDone", now: now() });
     later(() => dispatch({ type: "classifyDone", result: s.type ? [{ type: s.type, score: 0.9 }] : [], now: now() }), 450);
   };
 
@@ -243,6 +276,10 @@ export function ChatExperience() {
   const clearAll = () => {
     timers.current.forEach(clearTimeout);
     timers.current = [];
+    classifyRun.current++;
+    lawsRun.current++;
+    talkOnly.current = false;
+    crisisSeen.current = false;
     setThinking(false);
     setDraft("");
     setTool(null);
@@ -295,18 +332,25 @@ export function ChatExperience() {
       );
     }
     if (state.stage === "story")
+      // Typing is the main path: chips sit in one swipeable row; the starters step aside while the user writes,
+      // the help toggle stays so focus never falls to <body>.
       return (
         <div className="space-y-2">
-          <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto pr-1 sm:max-h-none" data-lenis-prevent>
-            {starters.map((s) => (
-              <button key={s.text.en} type="button" onClick={() => pickStarter(s)} className="min-h-11 rounded-2xl border border-line bg-white px-3 py-1.5 text-left text-[13.5px] font-semibold leading-snug text-teal-dark shadow-soft transition hover:-translate-y-0.5 hover:border-teal/40 hover:bg-mint">
-                {tx(s.text, lang)}
-              </button>
-            ))}
-            <button type="button" onClick={() => setStuck((v) => !v)} aria-expanded={stuck} className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl bg-sun/60 px-3 text-[13.5px] font-bold text-teal-dark">
+          <div
+            role="group"
+            aria-label={lang === "bn" ? "শুরু করার উপায়" : "Ways to start"}
+            className="-mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 pb-1 [mask-image:linear-gradient(to_right,black_85%,transparent)] [scrollbar-width:thin] focus-within:[mask-image:none]"
+            data-lenis-prevent
+          >
+            <button type="button" onClick={() => setStuck((v) => !v)} aria-expanded={stuck} className="inline-flex min-h-10 shrink-0 snap-start items-center gap-1.5 rounded-full bg-sun/60 px-3 text-[13px] font-bold whitespace-nowrap text-teal-dark">
               <HelpCircle className="size-4" aria-hidden="true" />
               {tx(ui.stuck, lang)}
             </button>
+            {!draft.trim() && starters.map((s) => (
+              <button key={s.text.en} type="button" onClick={() => pickStarter(s)} className="min-h-10 shrink-0 snap-start rounded-full border border-line bg-white px-3 text-[13px] font-semibold whitespace-nowrap text-teal-dark transition hover:border-teal/40 hover:bg-mint">
+                {tx(s.text, lang)}
+              </button>
+            ))}
           </div>
           <AnimatePresence>
             {stuck && (
@@ -362,6 +406,7 @@ export function ChatExperience() {
           </button>
         </div>
       );
+    if (m.card === "laws" && m.laws?.length) return <LawCards laws={m.laws} />;
     if (m.card === "recs")
       return recs.length ? (
         <div className="grid gap-2 sm:grid-cols-2">
@@ -497,19 +542,21 @@ export function ChatExperience() {
 
   /* ---------- welcome (scrolls away with the conversation) */
   const welcome = (
-    <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="mx-auto mb-4 max-w-[720px]">
-      <div className="relative overflow-hidden rounded-3xl border border-line bg-linear-to-br from-mint via-cream-2 to-peach p-3.5 sm:px-4 sm:py-3.5">
-        <div className="grid items-center gap-3 sm:grid-cols-[1fr_7.5rem]">
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-[12px] font-bold text-teal">
-              <Sparkles className="size-3.5 text-coral" aria-hidden="true" />
-              {lang === "bn" ? "বন্ধুর সাথে কথা বলুন" : "Talk to Bondhu"}
-            </p>
-            <h1 className="mt-0.5 text-[clamp(1.1rem,2.1vw,1.4rem)] font-bold leading-snug text-heading">
+    <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="mx-auto mb-3 max-w-[720px]">
+      {/* compact: one strip so the conversation, not the banner, owns the panel */}
+      <div className="relative overflow-hidden rounded-2xl border border-line bg-linear-to-br from-mint via-cream-2 to-peach px-3 py-2.5">
+        <div className="flex items-start gap-3">
+          <div className="relative hidden w-12 shrink-0 sm:block" aria-hidden="true">
+            <div className="overflow-hidden rounded-xl border-2 border-white shadow-soft">
+              <Image src="/illustrations/resources/laptop.webp" alt="" width={759} height={822} sizes="48px" priority className="h-auto w-full" />
+            </div>
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[clamp(1rem,1.6vw,1.15rem)] font-bold leading-snug text-heading">
               {tx(ui.heroLead, lang)} <RotatingWords words={ui.heroWords.map((w) => tx(w, lang))} />
             </h1>
-            <details className="group mt-1.5">
-              <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-full bg-white px-3 text-[12.5px] font-semibold text-teal shadow-soft">
+            <details className="group mt-1">
+              <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded-full bg-white px-2.5 text-[12px] font-semibold text-teal shadow-soft">
                 <HelpCircle className="size-3.5" aria-hidden="true" />
                 {tx(ui.how, lang)}
               </summary>
@@ -522,18 +569,10 @@ export function ChatExperience() {
                 ))}
               </ol>
             </details>
-            <p className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-muted">
+            <p className="mt-1 flex items-center gap-1.5 text-[11.5px] text-muted">
               <ShieldCheck className="size-3.5 shrink-0 text-teal" aria-hidden="true" />
               {tx(privacy.items[0], lang)}
             </p>
-          </div>
-          <div className="relative mx-auto hidden w-28 sm:block" aria-hidden="true">
-            <div className="overflow-hidden rounded-2xl border-[3px] border-white shadow-lift rotate-3 transition-transform duration-500 hover:rotate-0">
-              <Image src="/illustrations/resources/laptop.webp" alt="" width={759} height={822} sizes="112px" priority className="h-auto w-full" />
-            </div>
-            <span className="absolute -bottom-2 -left-3 rounded-full bg-white p-0.5 shadow-lift">
-              <BondhuFace size={38} mood={mood} warm={warm} />
-            </span>
           </div>
         </div>
       </div>
@@ -544,7 +583,10 @@ export function ChatExperience() {
   if (state.crisis)
     return (
       <div className="min-h-[60dvh] bg-cream">
-        <CrisisScreen kind={state.crisis} onSafe={() => dispatch({ type: "safeAgain", now: now() })} />
+        <CrisisScreen kind={state.crisis} onSafe={() => {
+            crisisSeen.current = true;
+            dispatch({ type: "safeAgain", now: now() });
+          }} />
       </div>
     );
 
@@ -677,6 +719,8 @@ export function ChatExperience() {
             </form>
             <p id="chat-pii" className="text-[11.5px] text-muted">
               {tx(ui.piiNote, lang)}
+              {/* the story is the one message sent off the device: say so before it is sent */}
+              {CLASSIFIER_URL && online && state.stage === "story" && <> {tx(ui.remoteNote, lang)}</>}
             </p>
           </div>
         </div>

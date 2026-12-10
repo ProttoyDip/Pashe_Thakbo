@@ -49,6 +49,11 @@ export const ui = {
   stuckHint: b("এর কোনো একটি দিয়ে শুরু করতে পারেন — পাঠানোর আগে বদলাতে পারবেন।", "You could start with one of these — you can change it before sending."),
   noPressure: b("কিছু লিখতে না চাইলে সমস্যা নেই।", "It's fine not to write anything."),
   piiNote: b("ফোন নম্বর, ইমেইল বা লিংক লিখলে তা প্রক্রিয়ার আগে সরিয়ে ফেলা হয়।", "Phone numbers, emails or links are removed before processing."),
+  lawsTitle: b("আইন কী বলে", "What the law says"),
+  maxPenalty: b("সর্বোচ্চ শাস্তি", "Maximum penalty"),
+  penaltyEnOnly: b("(শাস্তির বিবরণ এখন শুধু ইংরেজিতে আছে)", ""),
+  lawNote: b("এটি সাধারণ তথ্য, আইনি পরামর্শ নয়। কোন ধারা প্রযোজ্য তা ঘটনার উপর নির্ভর করে — মামলার আগে আইনজীবী বা আইনি সহায়তা সংস্থার সাথে কথা বলুন।", "General information, not legal advice. Which section applies depends on the facts — talk to a lawyer or legal aid before filing a case."),
+  remoteNote: b("সমস্যাটি বুঝতে, ফোন নম্বর, ইমেইল ও লিংক সরানোর পর আপনার লেখা আমাদের শ্রেণিবিন্যাস সেবায় পাঠানো হয়।", "To understand the problem, your words are sent to our classification service after phone numbers, emails and links are removed."),
 
   copy: b("কপি করুন", "Copy"),
   copied: b("কপি হয়েছে", "Copied"),
