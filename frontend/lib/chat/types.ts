@@ -1,6 +1,7 @@
 /**
  * Talk to Bondhu — shared types. Pure module (type-only imports) so it can be unit-tested with Node.
  */
+import type { Law } from "./laws";
 
 export type Bi = { bn: string; en: string };
 
@@ -22,7 +23,7 @@ export type Context = {
 };
 
 /** Conversation stages, in order. The indicator shows them, but every optional one can be skipped. */
-export const stages = ["safety", "who", "age", "gender", "story", "understand", "plan"] as const;
+export const stages = ["story", "safety", "who", "age", "gender", "understand", "plan"] as const;
 export type Stage = (typeof stages)[number] | "free";
 
 /** Bondhu's face state. `crisis` is completely still. */
@@ -41,7 +42,9 @@ export type ChatMessage = {
   /** Verified library resources attached to a Bondhu answer (shown with source + date). */
   resIds?: string[];
   /** Small UI cards rendered under a Bondhu message. */
-  card?: "plan" | "recs" | "privacy-scrubbed" | "tool-result";
+  card?: "plan" | "recs" | "privacy-scrubbed" | "tool-result" | "laws";
+  /** For card "laws": sourced law rows (act, section, summary, maximum penalty). */
+  laws?: Law[];
   /** Short, factual result of a tool (e.g. "SHA-256 fingerprint created"). */
   note?: Bi;
   /** A tool Bondhu suggests opening. */

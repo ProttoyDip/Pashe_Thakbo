@@ -13,4 +13,5 @@ RUN useradd -m app && chown -R app /app
 USER app
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request;urllib.request.urlopen('http://localhost:8080/api/health')"
-CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]  # one worker: chat sessions live in this process's memory
+# one worker: chat sessions live in this process's memory (a trailing comment would break the exec-form CMD)
+CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]

@@ -37,7 +37,8 @@ export type Action =
   | { type: "edit"; key: EditKey | null }
   | { type: "setCtx"; ctx: Partial<Context> }
   | { type: "userText"; text: string; now: number }
-  | { type: "bondhu"; text: Bi; now: number; resIds?: string[]; card?: ChatMessage["card"]; note?: Bi; tool?: ChatMessage["tool"] }
+  | { type: "bondhu"; text: Bi; now: number; resIds?: string[]; card?: ChatMessage["card"]; note?: Bi; tool?: ChatMessage["tool"]; laws?: ChatMessage["laws"] }
+  | { type: "storyDone"; now: number }
   | { type: "classifyStart" }
   | { type: "classifyDone"; result: ClassifyResult; now: number }
   | { type: "classifyFail"; reason: "failed" | "timeout"; now: number }
@@ -60,7 +61,7 @@ const msg = (s: ChatState, from: ChatMessage["from"], text: Bi | string, now: nu
 
 export function initialState(now = 0): ChatState {
   let s: ChatState = {
-    stage: "safety",
+    stage: "story",
     messages: [],
     ctx: {},
     types: [],
@@ -76,18 +77,33 @@ export function initialState(now = 0): ChatState {
   };
   s = msg(s, "bondhu", say.welcome1, now);
   s = msg(s, "bondhu", say.welcome2, now);
-  s = msg(s, "bondhu", say.askSafety, now);
+  s = msg(s, "bondhu", say.askStory, now);
   return s;
 }
 
-/** After an optional answer, move to the next stage and ask its question. */
+/** Bondhu's line about the classifier result; null while it is still running. */
+function verdict(s: ChatState): Bi | null {
+  if (s.classify === "idle" || s.classify === "loading") return null;
+  if (s.classify === "timeout") return say.timeout;
+  return s.classify === "done" && s.suggestions.length ? say.understood : say.notSure;
+}
+
+/** After the story or an optional answer, move to the next stage and ask its question. */
 function advance(s: ChatState, now: number): ChatState {
-  const next: Partial<Record<Stage, Stage>> = { safety: "who", who: "age", age: "gender", gender: "story" };
+  const next: Partial<Record<Stage, Stage>> = { story: "safety", safety: "who", who: "age", age: "gender", gender: "understand" };
   const to = next[s.stage];
   if (!to) return s;
-  const q: Partial<Record<Stage, Bi>> = { who: say.askWho, age: s.ctx.who === "other" ? say.askAgeOther : say.askAge, gender: say.askGender, story: say.askStory };
+  // the story was classified in the background while the questions ran: show the result now (or when it lands)
+  if (to === "understand") {
+    const v = verdict(s);
+    const n = { ...s, stage: to };
+    return v ? msg(n, "bondhu", v, now) : n;
+  }
+  // a starter already said who it's for
+  if (to === "who" && s.ctx.who !== undefined) return advance({ ...s, stage: "who" }, now);
   // asking someone helping another person about *their own* gender isn't useful — skip that stage
   if (to === "gender" && s.ctx.who === "other") return advance({ ...s, stage: "gender" }, now);
+  const q: Partial<Record<Stage, Bi>> = { safety: say.askSafety, who: say.askWho, age: s.ctx.who === "other" ? say.askAgeOther : say.askAge, gender: say.askGender };
   return msg({ ...s, stage: to }, "bondhu", q[to]!, now);
 }
 
@@ -125,13 +141,17 @@ export function reducer(s: ChatState, a: Action): ChatState {
       return s.stage === "free" ? { ...n, turns: n.turns + 1 } : n;
     }
     case "bondhu":
-      return msg(s, "bondhu", a.text, a.now, { resIds: a.resIds, card: a.card, note: a.note, tool: a.tool });
+      return msg(s, "bondhu", a.text, a.now, { resIds: a.resIds, card: a.card, note: a.note, tool: a.tool, laws: a.laws });
+    case "storyDone":
+      return s.stage === "story" ? advance(s, a.now) : s;
     case "classifyStart":
-      return { ...s, stage: "understand", classify: "loading", suggestions: [] };
+      return { ...s, classify: "loading", suggestions: [] };
     case "classifyDone":
-      return msg({ ...s, classify: "done", suggestions: a.result }, "bondhu", a.result.length ? say.understood : say.notSure, a.now);
-    case "classifyFail":
-      return msg({ ...s, classify: a.reason, suggestions: [] }, "bondhu", a.reason === "timeout" ? say.timeout : say.notSure, a.now);
+    case "classifyFail": {
+      const n: ChatState = a.type === "classifyDone" ? { ...s, classify: "done", suggestions: a.result } : { ...s, classify: a.reason, suggestions: [] };
+      // still answering the questions: the result is announced on reaching "understand"
+      return s.stage === "understand" ? msg(n, "bondhu", verdict(n)!, a.now) : n;
+    }
     case "suggest":
       return { ...s, stage: "understand", classify: "done", suggestions: a.result };
     case "confirmTypes": {
