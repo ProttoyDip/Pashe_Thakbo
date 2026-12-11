@@ -338,6 +338,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/case/build": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Case Build
+         * @description Her case file from this session's story, her evidence log and facts: timeline, links, complaint drafts for
+         *     PCSW and the CID cyber police, and a report pack of platform pages checked on the platforms' own help sites.
+         *     Crisis check first on her words. Nothing is sent or stored.
+         */
+        post: operations["case_build_api_case_build_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/case/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Case Next
+         * @description Pure rules: the next step for where her case is, when to escalate (each legal claim backed by a library row),
+         *     and who to contact (from the library).
+         */
+        post: operations["case_next_api_case_next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/complaint/draft": {
         parameters: {
             query?: never;
@@ -451,6 +494,115 @@ export interface components {
             name: components["schemas"]["Bi"];
             /** Order */
             order: number;
+        };
+        /** CaseBuildIn */
+        CaseBuildIn: {
+            /** Sessionid */
+            sessionId: string;
+            /**
+             * Abusecode
+             * @description Default: the type found in this session's story
+             */
+            abuseCode?: ("sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing") | null;
+            /**
+             * Evidence
+             * @description The same items sent to /api/evidence/record
+             * @default []
+             */
+            evidence: components["schemas"]["EvidenceItem"][];
+            facts?: components["schemas"]["CaseFacts"] | null;
+            /**
+             * Ageband
+             * @default adult
+             * @enum {string}
+             */
+            ageBand: "adult" | "under18";
+        };
+        /**
+         * CaseBuildOut
+         * @description Either `questions` (ask them, then call again) or `caseFile`. `danger` set: crisis screen only.
+         */
+        CaseBuildOut: {
+            /** Questions */
+            questions?: components["schemas"]["CaseQuestion"][] | null;
+            caseFile?: components["schemas"]["CaseFile"] | null;
+            danger?: components["schemas"]["StoryDanger"] | null;
+        };
+        /** CaseDrafts */
+        CaseDrafts: {
+            pcsw: components["schemas"]["Bi"];
+            police: components["schemas"]["Bi"];
+        };
+        /** CaseFacts */
+        CaseFacts: {
+            /**
+             * Summary
+             * @description Her words: crisis-checked, used in the drafts, never stored
+             */
+            summary?: string | null;
+            /** From */
+            from?: string | null;
+            /** To */
+            to?: string | null;
+        };
+        /** CaseFile */
+        CaseFile: {
+            /**
+             * Abusecode
+             * @enum {string}
+             */
+            abuseCode: "sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing";
+            /** Timeline */
+            timeline: components["schemas"]["TimelineItem"][];
+            /** Platforms */
+            platforms: string[];
+            /** Links */
+            links: string[];
+            evidence?: components["schemas"]["EvidenceLog"] | null;
+            /** Actionsdone */
+            actionsDone: components["schemas"]["Bi"][];
+            complaintDrafts: components["schemas"]["CaseDrafts"];
+            /** Reportpack */
+            reportPack: components["schemas"]["ReportPackItem"][];
+            summary: components["schemas"]["Bi"];
+            legalNote: components["schemas"]["Bi"];
+        };
+        /** CaseNextIn */
+        CaseNextIn: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_started" | "evidence_saved" | "reported_platform" | "reported_police" | "police_refused" | "case_filed";
+            /** Dayssince */
+            daysSince: number;
+            /**
+             * Abusecode
+             * @enum {string}
+             */
+            abuseCode: "sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing";
+            /**
+             * Ageband
+             * @default adult
+             * @enum {string}
+             */
+            ageBand: "adult" | "under18";
+        };
+        /** CaseNextOut */
+        CaseNextOut: {
+            nextStep: components["schemas"]["Bi"];
+            escalate?: components["schemas"]["Escalate"] | null;
+            /** Contacts */
+            contacts: components["schemas"]["LegalService"][];
+        };
+        /** CaseQuestion */
+        CaseQuestion: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "abuseCode" | "facts";
+            text: components["schemas"]["Bi"];
         };
         /** ChatIn */
         ChatIn: {
@@ -597,6 +749,17 @@ export interface components {
             safety?: string | null;
             /** Service */
             service?: string | null;
+        };
+        /** Escalate */
+        Escalate: {
+            /**
+             * To
+             * @enum {string}
+             */
+            to: "pcsw" | "tribunal" | "legal_aid";
+            reason: components["schemas"]["Bi"];
+            /** @description The library row behind a legal claim (source, checked date) */
+            law?: components["schemas"]["Law"] | null;
         };
         /** EvidenceIn */
         EvidenceIn: {
@@ -1019,6 +1182,34 @@ export interface components {
             /** En */
             en?: string | null;
         };
+        /** ReportPackItem */
+        ReportPackItem: {
+            /** Platform */
+            platform: string;
+            /**
+             * Formurl
+             * @description null: report inside the app (see `how`)
+             */
+            formUrl?: string | null;
+            /**
+             * Sourceurl
+             * @description The platform's own help page
+             */
+            sourceUrl: string;
+            /**
+             * Checkedon
+             * @description null + status under_review: page not confirmed; say 'not yet verified'
+             */
+            checkedOn?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "general" | "under_review" | "outdated" | "missing_source";
+            how: components["schemas"]["Bi"];
+            /** @description For her to copy into the report; nothing is sent automatically */
+            reportText: components["schemas"]["Bi"];
+        };
         /** SayInstead */
         SayInstead: {
             insteadOf: components["schemas"]["Bi"];
@@ -1178,6 +1369,12 @@ export interface components {
             validation?: string | null;
             nextQuestion?: components["schemas"]["Question"] | null;
             danger?: components["schemas"]["StoryDanger"] | null;
+        };
+        /** TimelineItem */
+        TimelineItem: {
+            /** When */
+            when: string;
+            what: components["schemas"]["Bi"];
         };
         /** ValidationError */
         ValidationError: {
@@ -2048,6 +2245,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    case_build_api_case_build_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseBuildIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseBuildOut"];
+                };
+            };
+            /** @description Unknown, expired or missing session: POST /api/session, then retry */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    /** @description Seconds to wait */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    case_next_api_case_next_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseNextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseNextOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

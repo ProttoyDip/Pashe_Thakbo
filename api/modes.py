@@ -1,5 +1,4 @@
-"""The final's new modes: evidence log, self-check, device safety, case next step, bystander guidance, and the MOCK=1
-case-file fixture until it is built. Pure functions and data; the routes are in main.py.
+"""The final's new modes: evidence log, self-check, device safety, case next step, bystander guidance, and the case file. Pure functions and data; the routes are in main.py.
 
 Nothing here stores or logs what she sends: the evidence log is built from hashes and metadata computed on her
 phone, returned to her, and forgotten.
@@ -221,7 +220,17 @@ NEXT = {
 }
 
 
+ESC_LAW = {"tribunal": ("Cyber Security Act 2026", "s40(2)"), "legal_aid": ("Cyber Security Act 2026", "s32")}
+
+
+def law_card(lib, name: str, section: str) -> dict | None:
+    r = next((r for r in lib["laws"] if r["law_name"] == name and r.get("section") == section), None)
+    return L.law(lib, r) if r else None
+
+
 def case_next(lib, st: str, days: int, code: str, age: str) -> dict:
+    """Pure rules. Each legal claim in an escalation is backed by its library row (`law`: source, checked date);
+    without that row the escalation is not shown."""
     esc = None
     if st == "reported_platform" and days >= 2:
         esc = {"to": "pcsw", "reason": B("২ দিন বা বেশি হয়ে গেছে: কন্টেন্ট এখনও থাকলে PCSW-তে জানান।",
@@ -235,7 +244,12 @@ def case_next(lib, st: str, days: int, code: str, age: str) -> dict:
     elif st == "not_started" and code == "sextortion":
         esc = {"to": "pcsw", "reason": B("টাকা চাওয়া বা হুমকি থাকলে দেরি না করে PCSW-তে জানান।",
                                          "If there is a demand or a threat, tell PCSW without waiting.")}
-    want = ["01320000888", "109"] + (["1098"] if age == "under18" else [])
+    if esc and esc["to"] in ESC_LAW:
+        esc["law"] = law_card(lib, *ESC_LAW[esc["to"]])
+        if not esc["law"] or esc["law"]["status"] != "general":
+            esc = None  # no sourced row, no legal claim
+    want = ["01320000888", "109"] + (["1098"] if age == "under18" else []) + \
+        (["16699"] if esc and esc["to"] in ("tribunal", "legal_aid") else [])
     by = {r.get("contact"): r for r in lib["services"]}
     contacts = [L.service(lib, by[c]) for c in want if c in by]
     step = NEXT[st]
@@ -294,17 +308,90 @@ def bystander_reply(lib, situation: str, age: str, lang: str) -> tuple[str, list
     return "\n".join(f"- {x}" for x in lines), services
 
 
-# ---- MOCK=1 fixture for the case file until it is built ------------------------------------------------------------
-def mock_case_file(code: str = "sextortion") -> dict:
-    return {"questions": None, "caseFile": {
+# ---- case file (A9) --------------------------------------------------------------------------------------------------
+CHECKED = "2026-12-12"
+# Platform help pages opened and read on CHECKED (title and content confirmed). Instagram and TikTok help pages render
+# only with JavaScript, so their content could not be confirmed: they are listed as under_review, with no check date.
+REPORT = {
+    "facebook": [
+        {"for": ("fake_profile",), "formUrl": "https://www.facebook.com/help/contact/295309487309948/",
+         "sourceUrl": "https://www.facebook.com/help/174210519303259", "checked": True,
+         "how": B("প্রোফাইলের ⋯ মেনু থেকে 'Report profile' চাপুন; অ্যাকাউন্ট না থাকলে ফর্মটি ব্যবহার করুন।",
+                  "Use 'Report profile' in the profile's ⋯ menu; if you have no account or lost access, use the form.")},
+        {"for": ("hacked",), "formUrl": "https://www.facebook.com/hacked", "sourceUrl": "https://www.facebook.com/help/1216349518398524",
+         "checked": True, "how": B("হ্যাক হওয়া অ্যাকাউন্ট ফেরত পেতে লিংকটি খুলুন।", "Open the link to recover the hacked account.")}],
+    "whatsapp": [{"for": None, "formUrl": None, "sourceUrl": "https://faq.whatsapp.com/1142481766359885", "checked": True,
+                  "how": B("চ্যাটে নাম বা মেনু > Report চাপুন (শেষ ৫টি মেসেজ হোয়াটসঅ্যাপে যায়)। আগে স্ক্রিনশট রাখুন।",
+                           "In the chat, tap the name or menu > Report (the last 5 messages go to WhatsApp). Screenshot first.")}],
+    "youtube": [{"for": ("leaked_image", "sextortion", "deepfake"), "formUrl": None,
+                 "sourceUrl": "https://support.google.com/youtube/answer/17071740", "checked": True,
+                 "how": B("ভিডিওর ⋯ মেনু > Report; বা প্রাইভেসি অভিযোগের পথ ব্যবহার করুন।",
+                          "Use the video's ⋯ menu > Report, or the privacy complaint process.")},
+                {"for": None, "formUrl": None, "sourceUrl": "https://support.google.com/youtube/answer/2802027", "checked": True,
+                 "how": B("ভিডিও, কমেন্ট বা চ্যানেলের ⋯ মেনু > Report।", "Use the ⋯ menu > Report on the video, comment or channel.")}],
+    "instagram": [{"for": None, "formUrl": None, "sourceUrl": "https://help.instagram.com/192435014247952", "checked": False,
+                   "how": B("পোস্ট বা প্রোফাইলের ⋯ মেনু > Report।", "Use the ⋯ menu > Report on the post or profile.")}],
+    "tiktok": [{"for": None, "formUrl": None, "sourceUrl": "https://support.tiktok.com/en/safety-hc/report-a-problem/report-a-video",
+                "checked": False, "how": B("ভিডিওতে চেপে ধরে Report চাপুন।", "Press and hold the video, then tap Report.")}],
+}
+IMAGE_CODES = ("sextortion", "leaked_image", "deepfake")
+REPORT_TEXT = B("আমি এই কন্টেন্ট/অ্যাকাউন্টটি রিপোর্ট করছি: {type}। এটি আমার অনুমতি ছাড়া এবং আমার ক্ষতি করছে। লিংক: {links}। "
+                "দয়া করে দ্রুত সরিয়ে দিন।",
+                "I am reporting this content/account: {type}. It was done without my consent and is harming me. "
+                "Links: {links}. Please remove it quickly.")
+
+
+def report_pack(lib, code: str, platforms: list[str], links: list[str], age: str) -> list:
+    a = next((r for r in lib["abuse_types"] if r["code"] == code), {"name_en": code, "name_bn": code})
+    ls = ", ".join(links) or "-"
+    text = {"bn": REPORT_TEXT["bn"].format(type=a["name_bn"], links=ls), "en": REPORT_TEXT["en"].format(type=a["name_en"], links=ls)}
+    out = []
+    for p in platforms:
+        rows = [r for r in REPORT.get(p, []) if r["for"] is None or code in r["for"]]
+        for r in rows[:1]:  # the most specific page for this type
+            out.append({"platform": p, "formUrl": r["formUrl"], "sourceUrl": r["sourceUrl"],
+                        "checkedOn": CHECKED if r["checked"] else None, "status": "general" if r["checked"] else "under_review",
+                        "how": r["how"], "reportText": text})
+    if code in IMAGE_CODES:  # hash-matching services, from the library (sourced rows only)
+        host = "takeitdown" if age == "under18" else "stopncii"
+        svc = next((L.service(lib, r) for r in lib["services"] if host in (r.get("contact") or "")), None)
+        if svc and svc["status"] == "general":
+            out.append({"platform": svc["name"]["en"], "formUrl": svc["website"], "sourceUrl": svc["source"]["url"],
+                        "checkedOn": svc["checkedOn"], "status": "general",
+                        "how": B("ছবিটি ফোন থেকে না পাঠিয়েই এর ডিজিটাল ছাপ জমা দিন, যাতে অংশীদার প্ল্যাটফর্মগুলো তা আটকাতে পারে।",
+                                 "Submit the image's digital fingerprint without the image leaving your phone, so partner platforms can block it."),
+                        "reportText": text})
+    return out
+
+
+def case_file(lib, code: str, items: list[dict], facts: dict, age: str, complaint) -> dict:
+    """Everything she has, in one place, to copy, download or take to the police. Nothing is sent or stored."""
+    items = sorted(items, key=lambda x: x["capturedAt"])
+    log = evidence_log(items, lib) if items else None
+    platforms = sorted({x["platform"].strip().lower() for x in items})
+    links = [x["url"] for x in items if x.get("url")]
+    n = len(items)
+    period = [items[0]["capturedAt"][:10], items[-1]["capturedAt"][:10]] if items else [facts.get("from"), facts.get("to")]
+    f = {"summary": facts.get("summary") or "", "platform": ", ".join(platforms) or None, "from": period[0], "to": period[1],
+         "evidence": f"{n} items; evidence log SHA-256 {log['log']['logHash']}" if log else None}
+    a = next((r for r in lib["abuse_types"] if r["code"] == code), {"name_en": code, "name_bn": code})
+    return {
         "abuseCode": code,
-        "timeline": [{"when": "2026-12-10", "what": B("প্রথম হুমকির মেসেজ", "First threatening message")}],
-        "platforms": ["facebook"], "links": ["https://www.facebook.com/example.profile"], "evidence": [],
-        "actionsDone": [B("স্ক্রিনশট সংরক্ষণ", "Screenshots saved")],
-        "complaintDrafts": {"pcsw": B("(খসড়া)", "(draft)"), "police": B("(খসড়া)", "(draft)")},
-        "reportPack": [{"platform": "facebook", "formUrl": "https://www.facebook.com/help/contact/567360146613371",
-                        "sourceUrl": "https://www.facebook.com/help/", "checkedOn": None, "status": "under_review",
-                        "reportText": B("(রিপোর্টের লেখা)", "(report text)")}],
-        "summary": B("(সারসংক্ষেপ)", "(summary)")}}
+        "timeline": [{"when": x["capturedAt"], "what": B(f"{x['kind']} সংরক্ষণ ({x['platform']})", f"Saved {x['kind']} ({x['platform']})")}
+                     for x in items],
+        "platforms": platforms, "links": links, "evidence": log["log"] if log else None,
+        "actionsDone": [B(f"{n}টি প্রমাণ সংরক্ষণ ও তালিকাভুক্ত", f"{n} pieces of evidence saved and logged")] if n else [],
+        "complaintDrafts": {"pcsw": complaint(lib, code, f | {"service": "pcsw"})["draft"],
+                            "police": complaint(lib, code, f | {"service": "cid"})["draft"]},
+        "reportPack": report_pack(lib, code, platforms, links, age),
+        "summary": B(f"ধরন: {a['name_bn']}। {n}টি প্রমাণ" + (f", {', '.join(platforms)}" if platforms else "") + "। আপনি নিজে কপি করে পাঠাবেন; আমরা কিছু পাঠাই না বা রাখি না।",
+                     f"Type: {a['name_en']}. {n} pieces of evidence" + (f" from {', '.join(platforms)}" if platforms else "") +
+                     ". You copy and send these yourself; we send and keep nothing."),
+        "legalNote": LEGAL_NOTE}
 
 
+CASE_QUESTIONS = {
+    "abuseCode": {"id": "abuseCode", "text": B("কোন ধরনের হয়রানি হচ্ছে?", "What kind of abuse is it?")},
+    "facts": {"id": "facts", "text": B("কী ঘটেছে তা এক-দুই লাইনে লিখুন, অথবা প্রমাণ যোগ করুন।",
+                                       "Write a line or two about what happened, or add your evidence.")},
+}

@@ -25,7 +25,7 @@ from collections import deque
 
 WINDOW = 60
 SWEEP_EVERY = 30  # seconds between drops of idle keys
-DEFAULTS = {"chat": 20, "story": 20, "classify": 30, "complaint": 5, "session": 10, "voice": 10, "evidence": 20, "bystander": 20, "coach": 30, "llm_global": 60,
+DEFAULTS = {"chat": 20, "story": 20, "classify": 30, "complaint": 5, "session": 10, "voice": 10, "evidence": 20, "bystander": 20, "coach": 30, "case": 10, "llm_global": 60,
             "bump_global": 300}
 MESSAGE = {"bn": "অল্প সময়ে অনেকগুলো অনুরোধ এসেছে। এক মিনিট অপেক্ষা করে আবার চেষ্টা করুন। আপনি বিপদে থাকলে নিচের নম্বরে এখনই ফোন করুন।",
            "en": "Too many requests in a short time. Please wait a minute and try again. If you are in danger, call a number below now."}

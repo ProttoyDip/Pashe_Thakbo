@@ -279,3 +279,30 @@ The library v2 migration is approved but not applied yet. The API serves both th
   - `danger` comes first if a message shows the parent in crisis, or says the teen may harm herself. Show the crisis screen.
 - The teen persona is emotional only (template lines through a content filter). It never describes images or violence.
 - `MOCK=1` uses the same real templates.
+
+## Case file and next step (12 Dec 2026)
+
+**`POST /api/case/build {sessionId, abuseCode?, evidence[] (the same items as the evidence log), facts?{summary, from, to}, ageBand}`**
+- It returns one of three things:
+  - `{questions:[{id: abuseCode|facts, text}]}`: ask, then call again;
+  - `{caseFile}`;
+  - `{danger}`: the crisis screen only.
+- `caseFile` contains:
+  - `timeline[]`, `platforms[]`, `links[]`, `evidence` (log + logHash);
+  - `actionsDone[]`;
+  - `complaintDrafts{pcsw, police}` (police = the CID Cyber Police Centre), each with `{bn,en}` text to copy;
+  - `reportPack[{platform, formUrl?, sourceUrl, checkedOn?, status, how, reportText}]`;
+  - `summary`, `legalNote`.
+- The report pack:
+  - The Facebook, WhatsApp and YouTube help pages were read on the platforms' own sites on 2026-12-12 (`status: general`).
+  - Instagram and TikTok help pages couldn't be confirmed (`status: under_review`, `checkedOn: null`). Show "not yet verified".
+  - `formUrl: null` means she reports inside the app; show `how`.
+  - Image abuse adds StopNCII for adults or Take It Down for under-18s, from the library.
+- **Nothing is sent automatically.** She copies the text, downloads it, or opens the form herself.
+
+**`POST /api/case/next {status: not_started|evidence_saved|reported_platform|reported_police|police_refused|case_filed, daysSince, abuseCode, ageBand}`**
+- It returns `{nextStep{bn,en}, escalate?{to: pcsw|tribunal|legal_aid, reason, law?}, contacts[]}`.
+- These are pure rules. Escalations that make a legal claim carry the library law card:
+  - police refused → CSA 2026 s40(2);
+  - 90 days → CSA 2026 s32.
+- Contacts are PCSW and 109, plus 1098 for under-18s, plus 16699 for tribunal and legal-aid escalations.

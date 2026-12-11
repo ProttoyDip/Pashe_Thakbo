@@ -347,6 +347,79 @@ class DoneEvent(BaseModel):
 EVENT_MODELS = (DangerEvent, TokenEvent, ToolCallEvent, QuickRepliesEvent, SourceEvent, ErrorEvent, DoneEvent)  # ChatEvent in custom_openapi
 
 
+# ---- case file ----
+class CaseFacts(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+    summary: Optional[str] = Field(None, max_length=2000, description="Her words: crisis-checked, used in the drafts, never stored")
+    from_: Optional[str] = Field(None, alias="from", max_length=40)
+    to: Optional[str] = Field(None, max_length=40)
+
+
+class CaseBuildIn(BaseModel):
+    sessionId: str = Field(pattern=SID)
+    abuseCode: Optional[AbuseCode] = Field(None, description="Default: the type found in this session's story")
+    evidence: list[EvidenceItem] = Field([], max_length=200, description="The same items sent to /api/evidence/record")
+    facts: Optional[CaseFacts] = None
+    ageBand: AgeBand = "adult"
+
+
+class CaseQuestion(BaseModel):
+    id: Literal["abuseCode", "facts"]
+    text: Bi
+
+
+class TimelineItem(BaseModel):
+    when: str
+    what: Bi
+
+
+class ReportPackItem(BaseModel):
+    platform: str
+    formUrl: Optional[str] = Field(None, description="null: report inside the app (see `how`)")
+    sourceUrl: str = Field(description="The platform's own help page")
+    checkedOn: Optional[str] = Field(None, description="null + status under_review: page not confirmed; say 'not yet verified'")
+    status: Status
+    how: Bi
+    reportText: Bi = Field(description="For her to copy into the report; nothing is sent automatically")
+
+
+class CaseDrafts(BaseModel):
+    pcsw: Bi
+    police: Bi
+
+
+class CaseFile(BaseModel):
+    abuseCode: AbuseCode
+    timeline: list[TimelineItem]
+    platforms: list[str]
+    links: list[str]
+    evidence: Optional[EvidenceLog] = None
+    actionsDone: list[Bi]
+    complaintDrafts: CaseDrafts
+    reportPack: list[ReportPackItem]
+    summary: Bi
+    legalNote: Bi
+
+
+class CaseBuildOut(BaseModel):
+    """Either `questions` (ask them, then call again) or `caseFile`. `danger` set: crisis screen only."""
+    questions: Optional[list[CaseQuestion]] = None
+    caseFile: Optional[CaseFile] = None
+    danger: Optional[StoryDanger] = None
+
+
+class Escalate(BaseModel):
+    to: Literal["pcsw", "tribunal", "legal_aid"]
+    reason: Bi
+    law: Optional[Law] = Field(None, description="The library row behind a legal claim (source, checked date)")
+
+
+class CaseNextOut(BaseModel):
+    nextStep: Bi
+    escalate: Optional[Escalate] = None
+    contacts: list[LegalService]
+
+
 # ---- parent practice coach ----
 class CoachScenario(BaseModel):
     id: str
@@ -786,6 +859,42 @@ def coach_turn(body: CoachIn, request: Request):
     if not any(safety.danger(t) or coach.teen_at_risk(t) for t in body.turns):
         rate_limit("coach", limits.client_ip(request))
     return StreamingResponse(sse(coach_events(body)), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+CASE_404 = SESSION_GONE
+
+
+@app.post("/api/case/build", response_model=CaseBuildOut, responses={**REFUSALS})
+def case_build(body: CaseBuildIn, request: Request):
+    """Her case file from this session's story, her evidence log and facts: timeline, links, complaint drafts for
+    PCSW and the CID cyber police, and a report pack of platform pages checked on the platforms' own help sites.
+    Crisis check first on her words. Nothing is sent or stored."""
+    words = " \n ".join([(body.facts.summary if body.facts and body.facts.summary else "")] +
+                         [i.note for i in body.evidence if i.note])
+    d = safety.danger(words) if words.strip() else None
+    if d:
+        return {"danger": next(agent.danger_events(d, body.ageBand, body.sessionId, is_mock()))}
+    rate_limit("case", limits.client_ip(request), age=body.ageBand)
+    s = agent.session(body.sessionId)
+    if s is None:
+        raise HTTPException(404, refusal("session_unknown", CASE_404, body.ageBand))
+    code = body.abuseCode or (s.get("proto") or {}).get("code")
+    facts = body.facts.model_dump(by_alias=True) if body.facts else {}
+    qs = ([modes.CASE_QUESTIONS["abuseCode"]] if not code else []) + \
+         ([modes.CASE_QUESTIONS["facts"]] if not body.evidence and not facts.get("summary") else [])
+    if qs:
+        return {"questions": qs}
+    L.bump("case_built")
+    return {"caseFile": modes.case_file(lib(), code, [i.model_dump() for i in body.evidence], facts, body.ageBand,
+                                        agent.complaint)}
+
+
+@app.post("/api/case/next", response_model=CaseNextOut)
+def case_next(body: modes.CaseNextIn):
+    """Pure rules: the next step for where her case is, when to escalate (each legal claim backed by a library row),
+    and who to contact (from the library)."""
+    L.bump("next_step_shown")
+    return modes.case_next(lib(), body.status, body.daysSince, body.abuseCode, body.ageBand)
 
 
 @app.post("/api/complaint/draft", response_model=ComplaintOut, responses={429: REFUSALS[429]})

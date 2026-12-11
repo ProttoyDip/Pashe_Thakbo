@@ -489,6 +489,81 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/case/build:
+    post:
+      summary: Case Build
+      description: 'Her case file from this session''s story, her evidence log and
+        facts: timeline, links, complaint drafts for
+
+        PCSW and the CID cyber police, and a report pack of platform pages checked
+        on the platforms'' own help sites.
+
+        Crisis check first on her words. Nothing is sent or stored.'
+      operationId: case_build_api_case_build_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseBuildIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseBuildOut'
+        '404':
+          description: 'Unknown, expired or missing session: POST /api/session, then
+            retry'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          description: Rate limited
+          headers:
+            Retry-After:
+              description: Seconds to wait
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/case/next:
+    post:
+      summary: Case Next
+      description: 'Pure rules: the next step for where her case is, when to escalate
+        (each legal claim backed by a library row),
+
+        and who to contact (from the library).'
+      operationId: case_next_api_case_next_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseNextIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseNextOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/complaint/draft:
     post:
       summary: Complaint Draft
@@ -687,6 +762,241 @@ components:
       - name
       - order
       title: Card
+    CaseBuildIn:
+      properties:
+        sessionId:
+          type: string
+          pattern: ^[0-9a-f]{32}$
+          title: Sessionid
+        abuseCode:
+          anyOf:
+          - type: string
+            enum:
+            - sextortion
+            - leaked_image
+            - deepfake
+            - fake_profile
+            - hacked
+            - stalking
+            - threats
+            - doxxing
+          - type: 'null'
+          title: Abusecode
+          description: 'Default: the type found in this session''s story'
+        evidence:
+          items:
+            $ref: '#/components/schemas/EvidenceItem'
+          type: array
+          maxItems: 200
+          title: Evidence
+          description: The same items sent to /api/evidence/record
+          default: []
+        facts:
+          anyOf:
+          - $ref: '#/components/schemas/CaseFacts'
+          - type: 'null'
+        ageBand:
+          type: string
+          enum:
+          - adult
+          - under18
+          title: Ageband
+          default: adult
+      type: object
+      required:
+      - sessionId
+      title: CaseBuildIn
+    CaseBuildOut:
+      properties:
+        questions:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/CaseQuestion'
+            type: array
+          - type: 'null'
+          title: Questions
+        caseFile:
+          anyOf:
+          - $ref: '#/components/schemas/CaseFile'
+          - type: 'null'
+        danger:
+          anyOf:
+          - $ref: '#/components/schemas/StoryDanger'
+          - type: 'null'
+      type: object
+      title: CaseBuildOut
+      description: 'Either `questions` (ask them, then call again) or `caseFile`.
+        `danger` set: crisis screen only.'
+    CaseDrafts:
+      properties:
+        pcsw:
+          $ref: '#/components/schemas/Bi'
+        police:
+          $ref: '#/components/schemas/Bi'
+      type: object
+      required:
+      - pcsw
+      - police
+      title: CaseDrafts
+    CaseFacts:
+      properties:
+        summary:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Summary
+          description: 'Her words: crisis-checked, used in the drafts, never stored'
+        from:
+          anyOf:
+          - type: string
+            maxLength: 40
+          - type: 'null'
+          title: From
+        to:
+          anyOf:
+          - type: string
+            maxLength: 40
+          - type: 'null'
+          title: To
+      type: object
+      title: CaseFacts
+    CaseFile:
+      properties:
+        abuseCode:
+          type: string
+          enum:
+          - sextortion
+          - leaked_image
+          - deepfake
+          - fake_profile
+          - hacked
+          - stalking
+          - threats
+          - doxxing
+          title: Abusecode
+        timeline:
+          items:
+            $ref: '#/components/schemas/TimelineItem'
+          type: array
+          title: Timeline
+        platforms:
+          items:
+            type: string
+          type: array
+          title: Platforms
+        links:
+          items:
+            type: string
+          type: array
+          title: Links
+        evidence:
+          anyOf:
+          - $ref: '#/components/schemas/EvidenceLog'
+          - type: 'null'
+        actionsDone:
+          items:
+            $ref: '#/components/schemas/Bi'
+          type: array
+          title: Actionsdone
+        complaintDrafts:
+          $ref: '#/components/schemas/CaseDrafts'
+        reportPack:
+          items:
+            $ref: '#/components/schemas/ReportPackItem'
+          type: array
+          title: Reportpack
+        summary:
+          $ref: '#/components/schemas/Bi'
+        legalNote:
+          $ref: '#/components/schemas/Bi'
+      type: object
+      required:
+      - abuseCode
+      - timeline
+      - platforms
+      - links
+      - actionsDone
+      - complaintDrafts
+      - reportPack
+      - summary
+      - legalNote
+      title: CaseFile
+    CaseNextIn:
+      properties:
+        status:
+          type: string
+          enum:
+          - not_started
+          - evidence_saved
+          - reported_platform
+          - reported_police
+          - police_refused
+          - case_filed
+          title: Status
+        daysSince:
+          type: integer
+          maximum: 3650.0
+          minimum: 0.0
+          title: Dayssince
+        abuseCode:
+          type: string
+          enum:
+          - sextortion
+          - leaked_image
+          - deepfake
+          - fake_profile
+          - hacked
+          - stalking
+          - threats
+          - doxxing
+          title: Abusecode
+        ageBand:
+          type: string
+          enum:
+          - adult
+          - under18
+          title: Ageband
+          default: adult
+      type: object
+      required:
+      - status
+      - daysSince
+      - abuseCode
+      title: CaseNextIn
+    CaseNextOut:
+      properties:
+        nextStep:
+          $ref: '#/components/schemas/Bi'
+        escalate:
+          anyOf:
+          - $ref: '#/components/schemas/Escalate'
+          - type: 'null'
+        contacts:
+          items:
+            $ref: '#/components/schemas/LegalService'
+          type: array
+          title: Contacts
+      type: object
+      required:
+      - nextStep
+      - contacts
+      title: CaseNextOut
+    CaseQuestion:
+      properties:
+        id:
+          type: string
+          enum:
+          - abuseCode
+          - facts
+          title: Id
+        text:
+          $ref: '#/components/schemas/Bi'
+      type: object
+      required:
+      - id
+      - text
+      title: CaseQuestion
     ChatIn:
       properties:
         sessionId:
@@ -997,6 +1307,27 @@ components:
       title: DraftFacts
       description: Same fields as the frontend ComplaintDraft form; `from`/`to` are
         dates (ISO strings).
+    Escalate:
+      properties:
+        to:
+          type: string
+          enum:
+          - pcsw
+          - tribunal
+          - legal_aid
+          title: To
+        reason:
+          $ref: '#/components/schemas/Bi'
+        law:
+          anyOf:
+          - $ref: '#/components/schemas/Law'
+          - type: 'null'
+          description: The library row behind a legal claim (source, checked date)
+      type: object
+      required:
+      - to
+      - reason
+      title: Escalate
     EvidenceIn:
       properties:
         items:
@@ -1815,6 +2146,50 @@ components:
           title: En
       type: object
       title: Quote
+    ReportPackItem:
+      properties:
+        platform:
+          type: string
+          title: Platform
+        formUrl:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Formurl
+          description: 'null: report inside the app (see `how`)'
+        sourceUrl:
+          type: string
+          title: Sourceurl
+          description: The platform's own help page
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Checkedon
+          description: 'null + status under_review: page not confirmed; say ''not
+            yet verified'''
+        status:
+          type: string
+          enum:
+          - verified
+          - general
+          - under_review
+          - outdated
+          - missing_source
+          title: Status
+        how:
+          $ref: '#/components/schemas/Bi'
+        reportText:
+          $ref: '#/components/schemas/Bi'
+          description: For her to copy into the report; nothing is sent automatically
+      type: object
+      required:
+      - platform
+      - sourceUrl
+      - status
+      - how
+      - reportText
+      title: ReportPackItem
     SayInstead:
       properties:
         insteadOf:
@@ -2138,6 +2513,18 @@ components:
 
         bubbles, then `nextQuestion` with its options as buttons, and continue in
         /api/chat (send `quickReply`).'
+    TimelineItem:
+      properties:
+        when:
+          type: string
+          title: When
+        what:
+          $ref: '#/components/schemas/Bi'
+      type: object
+      required:
+      - when
+      - what
+      title: TimelineItem
     ValidationError:
       properties:
         loc:

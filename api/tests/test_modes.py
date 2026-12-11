@@ -198,3 +198,72 @@ def test_coach_rejects_bad_input(client):
     assert client.post("/api/coach", json={"scenarioId": "nope", "turns": ["hi"]}).status_code == 422
     assert client.post("/api/coach", json={"scenarioId": "fake_account", "turns": []}).status_code == 422
     assert client.post("/api/coach", json={"scenarioId": "fake_account", "turns": ["x"] * 7}).status_code == 422
+
+
+# ---- case file + next step ----
+from api import agent  # noqa: E402
+
+
+def sid_with(code=None):
+    sid = agent.new_session()
+    agent.SESSIONS[sid]["proto"] = {"stage": "done", "code": code, "pending": None, "lang": "en", "who": "self",
+                                    "age": "adult", "answers": {}}
+    return sid
+
+
+def test_case_build_full(client):
+    ev = [item(platform="Instagram", capturedAt="2026-12-11T09:00:00Z", url="https://instagram.com/p/x"),
+          item(platform="Facebook", capturedAt="2026-12-10T21:04:00+06:00", sha256="c" * 64)]
+    r = client.post("/api/case/build", json={"sessionId": sid_with("fake_profile"), "evidence": ev,
+                                             "facts": {"summary": "A fake account in my name"}})
+    cf = r.json()["caseFile"]
+    assert r.status_code == 200 and cf["abuseCode"] == "fake_profile" and cf["platforms"] == ["facebook", "instagram"]
+    assert [t["when"][:10] for t in cf["timeline"]] == ["2026-12-10", "2026-12-11"]
+    assert cf["evidence"]["logHash"] in cf["complaintDrafts"]["pcsw"]["en"] and "A fake account in my name" in cf["complaintDrafts"]["police"]["en"]
+    assert "PCSW" in cf["complaintDrafts"]["pcsw"]["en"] and "CID" in cf["complaintDrafts"]["police"]["en"]
+    fb = next(p for p in cf["reportPack"] if p["platform"] == "facebook")
+    assert fb["status"] == "general" and fb["checkedOn"] and fb["formUrl"].startswith("https://www.facebook.com/help/contact/")
+    ig = next(p for p in cf["reportPack"] if p["platform"] == "instagram")
+    assert ig["status"] == "under_review" and ig["checkedOn"] is None  # page not confirmed: shown as not yet verified
+    assert "send and keep nothing" in cf["summary"]["en"] and "lawyer" in cf["legalNote"]["en"]
+
+
+@pytest.mark.parametrize("age,svc", [("adult", "StopNCII"), ("under18", "Take It Down")])
+def test_case_build_image_abuse_adds_hash_service(client, age, svc):
+    j = client.post("/api/case/build", json={"sessionId": sid_with("leaked_image"), "evidence": [item()], "ageBand": age}).json()
+    assert any(svc in p["platform"] and p["status"] == "general" for p in j["caseFile"]["reportPack"])
+
+
+def test_case_build_questions_and_refusals(client):
+    assert [q["id"] for q in client.post("/api/case/build", json={"sessionId": sid_with()}).json()["questions"]] == ["abuseCode", "facts"]
+    assert [q["id"] for q in client.post("/api/case/build", json={"sessionId": sid_with("hacked")}).json()["questions"]] == ["facts"]
+    r = client.post("/api/case/build", json={"sessionId": "f" * 32, "evidence": [item()]})
+    assert r.status_code == 404 and r.json()["detail"]["services"]
+    d = client.post("/api/case/build", json={"sessionId": "f" * 32, "facts": {"summary": "ami nijeke sesh kore dibo"}}).json()
+    assert d["danger"]["kind"] == "selfharm"  # crisis first, even with no session
+
+
+def nxt(client, **kw):
+    return client.post("/api/case/next", json={"abuseCode": "threats", "daysSince": 0, **kw}).json()
+
+
+def test_case_next_rules(client):
+    assert nxt(client, status="reported_platform", daysSince=1)["escalate"] is None
+    assert nxt(client, status="reported_platform", daysSince=2)["escalate"]["to"] == "pcsw"
+    t = nxt(client, status="police_refused")
+    assert t["escalate"]["to"] == "tribunal" and t["escalate"]["law"]["section"] == "s40(2)" and t["escalate"]["law"]["source"]["url"]
+    assert "16699" in [c["phone"] for c in t["contacts"]]
+    la = nxt(client, status="reported_police", daysSince=90)
+    assert la["escalate"]["to"] == "legal_aid" and la["escalate"]["law"]["section"] == "s32"
+    assert nxt(client, status="reported_police", daysSince=89)["escalate"] is None
+    assert nxt(client, status="not_started", abuseCode="sextortion")["escalate"]["to"] == "pcsw"
+    u = nxt(client, status="evidence_saved", ageBand="under18")
+    assert "1098" in [c["phone"] for c in u["contacts"]] and "trusted adult" in u["nextStep"]["en"]
+    assert "1098" not in [c["phone"] for c in nxt(client, status="evidence_saved")["contacts"]]
+
+
+def test_case_next_drops_a_legal_claim_without_its_row():
+    from api import library as L
+    lb = L.load(offline=True)
+    no_row = {**lb, "laws": [r for r in lb["laws"] if r.get("section") != "s40(2)"]}
+    assert modes.case_next(no_row, "police_refused", 0, "threats", "adult")["escalate"] is None
