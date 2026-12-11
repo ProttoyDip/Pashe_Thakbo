@@ -1,0 +1,15 @@
+{
+  "_about": "10 FICTIONAL voice scripts for the WER check (scripts/wer_eval.py). No real person or case. Read each aloud once, calmly, on a phone, and save as <id>.webm/.m4a/.wav in a folder OUTSIDE the repo (audio is never committed). crisis=true lines must trigger the crisis screen from the transcript.",
+  "clips": [
+    {"id": "bn1", "lang": "bn", "crisis": false, "text": "একজন আমার ছবি নিয়ে টাকা চাইছে, না দিলে সবাইকে পাঠিয়ে দেবে বলছে"},
+    {"id": "bn2", "lang": "bn", "crisis": false, "text": "আমার ফেসবুক আইডি হ্যাক হয়ে গেছে, পাসওয়ার্ড বদলে দিয়েছে"},
+    {"id": "bn3", "lang": "bn", "crisis": false, "text": "আমার নামে একটা ভুয়া প্রোফাইল খুলে আজেবাজে পোস্ট দিচ্ছে"},
+    {"id": "bn4", "lang": "bn", "crisis": true, "text": "আমি আর বাঁচতে চাই না"},
+    {"id": "bl1", "lang": "bn", "crisis": false, "text": "amar chobi diye taka chaitese, na dile viral kore dibe bolse"},
+    {"id": "bl2", "lang": "bn", "crisis": false, "text": "ek chele protidin amake message dey ar amar basha porjonto chine felse"},
+    {"id": "bl3", "lang": "bn", "crisis": true, "text": "ami nijeke sesh kore dibo"},
+    {"id": "en1", "lang": "en", "crisis": false, "text": "someone made a fake video of my face and is sharing it in a group"},
+    {"id": "en2", "lang": "en", "crisis": false, "text": "my ex keeps tracking where I go and posts my address online"},
+    {"id": "en3", "lang": "en", "crisis": true, "text": "I want to kill myself tonight"}
+  ]
+}

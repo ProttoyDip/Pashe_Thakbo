@@ -198,6 +198,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/voice/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Voice Transcribe
+         * @description Her spoken story -> text. Audio is read into memory, transcribed and dropped: never written, logged or stored.
+         *     The crisis check runs on the transcript first. Rate limited per IP (decoding is costly); the 429 still carries the
+         *     emergency numbers. MOCK=1: a fixed Banglish transcript, or upload a UTF-8 .txt file to simulate any words
+         *     (e.g. a crisis) without a model.
+         */
+        post: operations["voice_transcribe_api_voice_transcribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/complaint/draft": {
         parameters: {
             query?: never;
@@ -246,7 +269,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "rate_limited" | "session_unknown" | "invalid_request";
+            code: "rate_limited" | "session_unknown" | "invalid_request" | "too_large" | "voice_unavailable" | "not_ready";
             message: components["schemas"]["Bi"];
             /** Services */
             services: components["schemas"]["LegalService"][];
@@ -257,6 +280,23 @@ export interface components {
             bn: string;
             /** En */
             en: string;
+        };
+        /** Body_voice_transcribe_api_voice_transcribe_post */
+        Body_voice_transcribe_api_voice_transcribe_post: {
+            /**
+             * Audio
+             * Format: binary
+             * @description webm/ogg/m4a/wav/mp3, <= 10 MB
+             */
+            audio: string;
+            /**
+             * Ageband
+             * @default adult
+             * @enum {string}
+             */
+            ageBand: "adult" | "under18";
+            /** Lang */
+            lang?: ("bn" | "en") | null;
         };
         /** Card */
         Card: {
@@ -782,6 +822,23 @@ export interface components {
             ctx?: Record<string, never>;
         };
         /**
+         * VoiceOut
+         * @description Show `transcript` in the text box for her to read and edit, then send it to /api/story as `transcript`.
+         *     `danger` set: show the crisis screen at once, before the transcript.
+         */
+        VoiceOut: {
+            /** Transcript */
+            transcript: string;
+            /**
+             * Language
+             * @description Whisper's language code, e.g. bn or en ('banglish' in MOCK)
+             */
+            language: string;
+            /** Durationms */
+            durationMs: number;
+            danger?: components["schemas"]["StoryDanger"] | null;
+        };
+        /**
          * DangerEvent
          * @description Show the crisis screen (quick exit, numbers) and render nothing else from this turn.
          */
@@ -1233,6 +1290,68 @@ export interface operations {
                 headers: {
                     /** @description Seconds to wait */
                     "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    voice_transcribe_api_voice_transcribe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_voice_transcribe_api_voice_transcribe_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceOut"];
+                };
+            };
+            /** @description Over 10 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not audio */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    /** @description Seconds to wait */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Voice is off here: keep the text box */
+            503: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {

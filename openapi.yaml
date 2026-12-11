@@ -252,6 +252,62 @@ paths:
                 $ref: '#/components/schemas/ApiError'
         '422':
           description: Neither text nor transcript
+  /api/voice/transcribe:
+    post:
+      summary: Voice Transcribe
+      description: 'Her spoken story -> text. Audio is read into memory, transcribed
+        and dropped: never written, logged or stored.
+
+        The crisis check runs on the transcript first. Rate limited per IP (decoding
+        is costly); the 429 still carries the
+
+        emergency numbers. MOCK=1: a fixed Banglish transcript, or upload a UTF-8
+        .txt file to simulate any words
+
+        (e.g. a crisis) without a model.'
+      operationId: voice_transcribe_api_voice_transcribe_post
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_voice_transcribe_api_voice_transcribe_post'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoiceOut'
+        '429':
+          description: Rate limited
+          headers:
+            Retry-After:
+              description: Seconds to wait
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '413':
+          description: Over 10 MB
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Not audio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: 'Voice is off here: keep the text box'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
   /api/complaint/draft:
     post:
       summary: Complaint Draft
@@ -325,6 +381,9 @@ components:
           - rate_limited
           - session_unknown
           - invalid_request
+          - too_large
+          - voice_unavailable
+          - not_ready
           title: Code
         message:
           $ref: '#/components/schemas/Bi'
@@ -352,6 +411,33 @@ components:
       - en
       title: Bi
       type: object
+    Body_voice_transcribe_api_voice_transcribe_post:
+      properties:
+        audio:
+          type: string
+          format: binary
+          contentMediaType: application/octet-stream
+          title: Audio
+          description: webm/ogg/m4a/wav/mp3, <= 10 MB
+        ageBand:
+          type: string
+          enum:
+          - adult
+          - under18
+          title: Ageband
+          default: adult
+        lang:
+          anyOf:
+          - type: string
+            enum:
+            - bn
+            - en
+          - type: 'null'
+          title: Lang
+      type: object
+      required:
+      - audio
+      title: Body_voice_transcribe_api_voice_transcribe_post
     Card:
       properties:
         code:
@@ -1429,6 +1515,32 @@ components:
       - msg
       - type
       title: ValidationError
+    VoiceOut:
+      properties:
+        transcript:
+          type: string
+          title: Transcript
+        language:
+          type: string
+          title: Language
+          description: Whisper's language code, e.g. bn or en ('banglish' in MOCK)
+        durationMs:
+          type: integer
+          title: Durationms
+        danger:
+          anyOf:
+          - $ref: '#/components/schemas/StoryDanger'
+          - type: 'null'
+      type: object
+      required:
+      - transcript
+      - language
+      - durationMs
+      title: VoiceOut
+      description: 'Show `transcript` in the text box for her to read and edit, then
+        send it to /api/story as `transcript`.
+
+        `danger` set: show the crisis screen at once, before the transcript.'
     DangerEvent:
       description: Show the crisis screen (quick exit, numbers) and render nothing
         else from this turn.

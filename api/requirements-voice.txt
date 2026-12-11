@@ -1,0 +1,4 @@
+# Optional: local speech-to-text for /api/voice/transcribe. Without it the route answers 503 and the app keeps the text box.
+# Weights are fetched once (scripts/demo_local.ps1) into WHISPER_DIR, outside the repo; never commit them.
+faster-whisper==1.2.1
+av==15.1.0  # PyAV 16+ dropped open(metadata_errors=...), which faster-whisper 1.2.1 still passes

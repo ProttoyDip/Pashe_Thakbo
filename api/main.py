@@ -11,7 +11,7 @@ from typing import Literal, Optional
 import httpx
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Path, Request, Response
+from fastapi import FastAPI, File, Form, HTTPException, Path, Request, Response, UploadFile
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,7 +19,7 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from api import agent, limits, llm, mock, safety
+from api import agent, limits, llm, mock, safety, voice
 from api import library as L
 
 AbuseCode = Literal["sextortion", "leaked_image", "deepfake", "fake_profile", "hacked", "stalking", "threats", "doxxing"]
@@ -220,6 +220,15 @@ class StoryOut(BaseModel):
     danger: Optional[StoryDanger] = None
 
 
+class VoiceOut(BaseModel):
+    """Show `transcript` in the text box for her to read and edit, then send it to /api/story as `transcript`.
+    `danger` set: show the crisis screen at once, before the transcript."""
+    transcript: str
+    language: str = Field(description="Whisper's language code, e.g. bn or en ('banglish' in MOCK)")
+    durationMs: int
+    danger: Optional[StoryDanger] = None
+
+
 class DangerEvent(BaseModel):
     """Show the crisis screen (quick exit, numbers) and render nothing else from this turn."""
     type: Literal["danger"] = "danger"
@@ -299,7 +308,7 @@ class SessionOut(BaseModel):
 
 
 class ApiErrorDetail(BaseModel):
-    code: Literal["rate_limited", "session_unknown", "invalid_request"]
+    code: Literal["rate_limited", "session_unknown", "invalid_request", "too_large", "voice_unavailable", "not_ready"]
     message: Bi
     services: list[LegalService]  # emergency numbers, so a refusal never leaves someone without help
 
@@ -496,6 +505,46 @@ def story(body: StoryIn, request: Request):
         if not body.sessionId or agent.session(body.sessionId) is None:
             raise HTTPException(404, refusal("session_unknown", SESSION_GONE, body.ageBand))
     return agent.story(body, is_mock(), classify_raw)
+
+
+VOICE_TOO_LARGE = {"bn": "রেকর্ডিংটি অনেক বড়। ছোট করে আবার বলুন, বা লিখে জানান।",
+                   "en": "This recording is too large. Please record a shorter one, or type instead."}
+VOICE_OFF = {"bn": "এখন ভয়েস চালু নেই। দয়া করে লিখে জানান। জরুরি হলে নিচের নম্বরে ফোন করুন।",
+             "en": "Voice input is not available right now. Please type instead. If it is urgent, call a number below."}
+VOICE_BAD = {"bn": "রেকর্ডিংটি শোনা গেল না। আবার চেষ্টা করুন, বা লিখে জানান।",
+             "en": "This recording could not be played. Please try again, or type instead."}
+
+
+@app.post("/api/voice/transcribe", response_model=VoiceOut, responses={
+    429: REFUSALS[429], 413: {"model": ApiError, "description": "Over 10 MB"},
+    422: {"model": ApiError, "description": "Not audio"}, 503: {"model": ApiError, "description": "Voice is off here: keep the text box"}})
+def voice_transcribe(request: Request, audio: UploadFile = File(..., description="webm/ogg/m4a/wav/mp3, <= 10 MB"),
+                     ageBand: AgeBand = Form("adult"), lang: Optional[Literal["bn", "en"]] = Form(None)):
+    """Her spoken story -> text. Audio is read into memory, transcribed and dropped: never written, logged or stored.
+    The crisis check runs on the transcript first. Rate limited per IP (decoding is costly); the 429 still carries the
+    emergency numbers. MOCK=1: a fixed Banglish transcript, or upload a UTF-8 .txt file to simulate any words
+    (e.g. a crisis) without a model."""
+    rate_limit("voice", limits.client_ip(request), age=ageBand)
+    data = audio.file.read(voice.MAX_BYTES + 1)
+    if len(data) > voice.MAX_BYTES:
+        raise HTTPException(413, refusal("too_large", VOICE_TOO_LARGE, ageBand))
+    try:
+        if is_mock():
+            fake = data.decode("utf-8", "strict").strip() if (audio.content_type or "").startswith("text/") else ""
+            out = {**voice.MOCK, "transcript": fake[:2000]} if fake else dict(voice.MOCK)
+        else:
+            out = voice.transcribe(data, lang)
+    except voice.Unavailable:
+        raise HTTPException(503, refusal("voice_unavailable", VOICE_OFF, ageBand))
+    except (ValueError, UnicodeDecodeError):
+        raise HTTPException(422, refusal("invalid_request", VOICE_BAD, ageBand))
+    finally:
+        del data  # the audio leaves memory with this request
+    d = safety.danger(out["transcript"])
+    if d:
+        out["danger"] = next(agent.danger_events(d, ageBand, None, is_mock()))
+    L.bump("voice_transcribed")
+    return out
 
 
 @app.post("/api/complaint/draft", response_model=ComplaintOut, responses={429: REFUSALS[429]})

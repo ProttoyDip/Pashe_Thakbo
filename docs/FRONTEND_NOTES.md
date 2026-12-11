@@ -208,3 +208,23 @@ The library v2 migration is approved but not applied yet. The API serves both th
 - `reviewStatus` is on every Step, Law and Service. When it is `needs_human_review`, show "confirm with a lawyer / not yet verified".
 - A step with no source but `needs_human_review` comes back as `status: under_review`. Show it behind the review notice; don't hide it.
 - Helplines in the library: NLASO **16699**, CID Cyber Police Centre 01320010146 (also 01320010147, 01320010148, cyber@police.gov.bd), DMP cyber 01320046470 and PCSW 01320000888. All are sourced and checked on 2026-12-12.
+
+## Voice input: `POST /api/voice/transcribe` (12 Dec 2026)
+
+- Send `multipart/form-data` with these fields:
+  - `audio`: the MediaRecorder blob (webm, ogg, m4a, wav or mp3, at most 10 MB);
+  - `ageBand`;
+  - `lang`: `bn` or `en`, optional.
+- The response is `{transcript, language, durationMs, danger?}`.
+- **If `danger` is set, show the crisis screen at once**, before the transcript, exactly as for `DangerEvent`.
+- Otherwise, put `transcript` in the text box so she can read and fix it. Then send it to `POST /api/story` as `transcript`. Never send it on automatically.
+- The audio is transcribed in server memory and dropped. Nothing is stored or logged. Don't keep the blob on the device after the upload.
+- Errors are `ApiError` with emergency numbers:
+  - `413 too_large`;
+  - `422 invalid_request` (not audio);
+  - `503 voice_unavailable`: hide the mic and keep the text box;
+  - `429`.
+- `MOCK=1` returns a fixed Banglish transcript. Upload a UTF-8 `text/plain` file to simulate any words, such as `ami nijeke sesh kore dibo` for the crisis path.
+- Server setup:
+  - `pip install -r api/requirements-voice.txt`, with weights in `WHISPER_DIR`. `scripts/demo_local.ps1` fetches them once.
+  - In Docker, build with `--build-arg VOICE=1`.

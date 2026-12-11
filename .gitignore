@@ -16,3 +16,11 @@ __pycache__/
 *.pyc
 results/cpu/
 results/v2/int8/
+
+# audio (recordings, test clips): never commit
+*.wav
+*.webm
+*.m4a
+*.mp3
+*.ogg
+*.flac
