@@ -98,7 +98,7 @@ HARMS = {
                  r"কেন পাঠ", r"কেন দিলে", r"তোমার দোষ" + NEG),
               B("দোষ দেওয়া বা 'কেন' প্রশ্নে সে চুপ হয়ে যেতে পারে।", "Blame, or asking 'why did you', can make her go silent."),
               B("তুমি আমাকে বলেছ, আমি খুশি। এটা তোমার দোষ না।", "I'm glad you told me. This is not your fault.")),
-    "shame": (rx(r"shame", r"lojja", r"besharam", r"what will people say", r"lok ki bolbe", r"লজ্জা", r"বেশরম", r"লোকে কী বলবে"),
+    "shame": (rx(r"shame on you", r"such (a )?shame", r"no shame", r"shameful", r"ashamed of you", r"lojja (lage na|nai|nei|kore na)", r"besharam", r"what will people say", r"lok ki bolbe", r"লজ্জা (লাগে না|নেই|করে না)", r"লজ্জার কথা", r"বেশরম", r"লোকে কী বলবে"),
               B("লজ্জা দেওয়া তাকে আরও একা করে দেয়।", "Shaming makes her feel more alone."),
               B("যে ছবি ছড়িয়েছে, লজ্জা তার, তোমার না।", "The shame belongs to the person who did this, not to you.")),
     "punish": (rx(r"no (more )?phone", r"take (your|the) phone", r"grounded", r"\bbeat\b", r"phone niye nibo", r"marbo", r"ফোন নিয়ে নেব", r"মারব"),

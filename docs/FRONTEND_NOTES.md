@@ -317,3 +317,7 @@ The library v2 migration is approved but not applied yet. The API serves both th
   - Facebook Help Centre for a hacked Facebook account.
 - All pages were read on 2026-12-12.
 - `reviewStatus: needs_human_review`: show "not yet reviewed by an advocate".
+
+## Reply eval (12 Dec 2026)
+
+The API contract is unchanged. `scripts/eval_replies.py` drives `/api/story`, `/api/bystander` and `/api/coach` with MOCK=1. One coach behaviour changed: a parent who says "the shame belongs to him" / "লজ্জা তার" now gets no `shame` entry in `harms`. See [EVAL.md](EVAL.md).

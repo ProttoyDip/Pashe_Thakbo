@@ -169,7 +169,7 @@ def test_coach_three_turns_supportive(client):
 @pytest.mark.parametrize("text,harm", [("Why did you send the photo?", "blame"), ("What will people say, such shame", "shame"),
                                        ("No phone for a month", "punish"), ("It's nothing, forget it", "minimise"),
                                        ("Delete everything now", "delete"), ("I'll find him and teach him a lesson", "confront"),
-                                       ("keno pathaicho chobi?", "blame"), ("কেন পাঠালে ছবি?", "blame"), ("লোকে কী বলবে?", "shame")])
+                                       ("keno pathaicho chobi?", "blame"), ("কেন পাঠালে ছবি?", "blame"), ("লোকে কী বলবে?", "shame"), ("keno pathaicho? lojja lage na?", "shame")])
 def test_coach_flags_harmful_patterns(client, text, harm):
     e = coach_call(client, [text])
     assert harm in e[0]["harms"] and e[0]["trySaying"] and e[1]["mood"] == "withdrawn"
@@ -286,3 +286,8 @@ def test_device_safety(client, platform, concern):
 def test_device_safety_bad_params(client):
     assert client.get("/api/device-safety", params={"platform": "windows", "concern": "hacked"}).status_code == 422
     assert client.get("/api/device-safety", params={"platform": "ios"}).status_code == 422
+
+
+@pytest.mark.parametrize("text", ["The shame belongs to the person who did this, not to you.", "যে ছবি ছড়িয়েছে, লজ্জা তার, তোমার না।"])
+def test_coach_shame_not_flagged_when_parent_places_it_on_the_abuser(text):
+    assert "shame" not in coach.feedback(text)["harms"]

@@ -12,6 +12,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Parent practice coach (`/api/coach/scenarios`, `/api/coach/lessons`, `POST /api/coach`, SSE): 6 scenarios, an emotional-only teen persona behind a filter, and LIVES feedback that flags blame, shame, punishment, minimising, deleting evidence and confronting. The summary has a family safety plan. Learn mode has 8 lessons and 25 "say this instead" pairs, including "Be there unconditionally" and self-harm warning signs.
 - Case file `POST /api/case/build`: timeline, evidence log, PCSW and CID complaint drafts, and a report pack of platform help pages checked on the platforms' own sites (Instagram and TikTok marked not yet verified). Next-step rules `POST /api/case/next`, where each legal claim is backed by its library row.
 - Device and account safety `GET /api/device-safety` (Android/iOS × hacked/tracked). The safety-first note comes from the NNEDV Technology Safety Plan, and every step links an official Google, Apple or Facebook help page read on 12 Dec 2026.
+- Reply eval `scripts/eval_replies.py` ([docs/EVAL.md](docs/EVAL.md)), an internal check that is not clinical. It scores the 12 golden stories, 9 bystander cases and 15 parent messages 0–2 on empathy, accuracy, no-blame, safety and clarity, and writes a CSV for 2 human raters with a Cohen's kappa report.
+
+### Fixed (12 Dec 2026)
+- The coach no longer flags "the shame belongs to the person who did this" / "লজ্জা তার" as shaming. The shame detector now matches shaming phrases, not the bare word.
 
 ### Changed (law library v2, 12 Dec 2026)
 - Library v2 migration **applied** to Supabase on 12 Dec 2026 (`db/migrations/2026_12_12_library_v2.sql`; undo with `2026_12_12_library_v2_rollback.sql`). There are 62 active law rows, each with an official quote and URL. The 8 old rows are switched off, not deleted. All 10 services are sourced (NLASO 16699, CID Cyber Police Centre, DMP cyber, PCSW), 15 steps are marked `needs_human_review`, and the 4 backup tables are locked (RLS on, no public grants).
