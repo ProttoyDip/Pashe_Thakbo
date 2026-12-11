@@ -54,3 +54,52 @@ def test_seed_emergency_rows_never_hidden():
     for r in lb["steps"]:
         if any(k in r["text_en"] for k in ("PCSW", "01320000888", "999", "109", "1098")):
             assert L.step(lb, r)["status"] != "missing_source", r["id"]
+
+
+def test_bump_allowlist_matches_count_events():
+    import re
+    from pathlib import Path
+    sql = (Path(__file__).resolve().parents[2] / "db" / "migrations" / "20261208_bump_allowlist.sql").read_text("utf-8")
+    body = sql.split("commit;")[0]  # ignore the commented rollback
+    lists = re.findall(r"in \(([^)]*)\)", body)
+    assert len(lists) == 2
+    for x in lists:
+        assert set(re.findall(r"'(\w+)'", x)) == L.COUNT_EVENTS | {"visit"}
+    assert all(len(e) <= 32 for e in L.COUNT_EVENTS)
+
+
+def test_approve_rows_sql():
+    import sys
+    from pathlib import Path
+    import pytest
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    import approve_rows as A
+    lb = A.seed()
+    law, step = lb["laws"][0]["id"], lb["steps"][0]["id"]
+    sql = A.build_sql([{"id": law, "decision": "rejected", "reviewer": "R", "note": "quote\nwrong; drop table x"},
+                       {"id": step, "decision": "Approved", "reviewer": "R", "note": ""},
+                       {"id": "", "decision": "", "reviewer": "", "note": ""}], lb, "2026_12_14")
+    assert f"update public.laws set review_status = 'rejected', is_active = false where id in ('{law}');" in sql
+    assert f"update public.steps set review_status = 'approved' where id in ('{step}');" in sql
+    assert sql.count("begin;") == 1 and sql.rstrip().endswith("commit;")
+    assert "-- " + law + " rejected by R: quote wrong; drop table x" in sql  # notes stay inside one comment line
+    for bad in ({"id": "x'; drop", "decision": "approved", "reviewer": "R"},
+                {"id": law, "decision": "maybe", "reviewer": "R"},
+                {"id": law, "decision": "rejected", "reviewer": "R", "note": ""},
+                {"id": law, "decision": "approved", "reviewer": ""}):
+        with pytest.raises(ValueError):
+            A.build_sql([bad], lb, "2026_12_14")
+    with pytest.raises(ValueError):  # the same id twice
+        A.build_sql([{"id": law, "decision": "approved", "reviewer": "R"}] * 2, lb, "2026_12_14")
+
+
+def test_rejected_rows_hidden(tmp_path, monkeypatch):
+    import json
+    data = lib([dict(old_law("l1", "hacked"), review_status="rejected"), old_law("l2", "hacked")],
+               [dict(STEP, review_status="rejected"), dict(STEP, id="st2")])
+    for t in L.TABLES:
+        (tmp_path / f"{t}.json").write_text(json.dumps(data[t]), "utf-8")
+    monkeypatch.setattr(L, "SEED", tmp_path)
+    monkeypatch.setattr(L, "_cache", {})
+    lb = L.load(offline=True)
+    assert [r["id"] for r in lb["laws"]] == ["l2"] and [r["id"] for r in lb["steps"]] == ["st2"]

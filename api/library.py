@@ -21,7 +21,9 @@ TABLES = {"abuse_types": "card_order", "sources": "id", "steps": "abuse_code,ste
 TTL = 600
 GAPS = ["legal_documents: no documents table in the library, /api/legal/documents returns []",
         "legal_faq: no FAQ table in the library, /api/legal/faq returns []"]
-COUNT_EVENTS = {"chat_turn", "danger_shown", "plan_shown", "complaint_drafted"}
+# event names only, never user text; db/migrations/20261208_bump_allowlist.sql must list exactly these (+ legacy 'visit')
+COUNT_EVENTS = {"chat_turn", "danger_shown", "plan_shown", "complaint_drafted", "voice_transcribed", "evidence_logged",
+                "bystander_turn", "selfcheck_done", "coach_turn", "case_built", "next_step_shown", "device_safety_shown"}
 _cache: dict = {}
 # one pooled client for every outbound call (Supabase, ml, LLM); thread-safe, keeps TLS connections alive
 HTTP = httpx.Client(limits=httpx.Limits(max_connections=50, max_keepalive_connections=20))
@@ -53,7 +55,7 @@ def peek(offline: bool = False) -> dict | None:
 
 
 def load(offline: bool = False) -> dict:
-    """All library tables, active rows only. `origin` is "supabase" or "seed"."""
+    """All library tables, active and not rejected rows only. `origin` is "supabase" or "seed"."""
     hit = _cache.get(offline)
     if hit and time.time() < hit["until"]:
         return hit["lib"]
@@ -78,7 +80,9 @@ def load(offline: bool = False) -> dict:
             origin = "supabase" if data else "seed"
         if data is None:
             data = {t: json.loads((SEED / f"{t}.json").read_text("utf-8")) for t in TABLES}
-        lib = {t: [r for r in rows if r.get("is_active", True)] for t, rows in data.items()}
+        # rejected by the reviewer = hidden, also on steps (no is_active column)
+        lib = {t: [r for r in rows if r.get("is_active", True) and r.get("review_status") != "rejected"]
+               for t, rows in data.items()}
         lib["origin"] = origin
         # a live failure retries in 60 s instead of pinning the seed for the full TTL
         ttl = 60 if origin == "seed" and not offline and env("SUPABASE_URL") else TTL
