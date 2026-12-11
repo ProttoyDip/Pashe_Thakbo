@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added (final build, 12 Dec 2026)
 - Voice input `POST /api/voice/transcribe`: local faster-whisper, audio in memory only, with the crisis check on the transcript. The WER harness is in `scripts/wer_eval.py`.
 - Evidence log `POST /api/evidence/record`: a hashed log of what she saved, with the exact Evidence Act s65B(1) and (4) words and a certificate guide. It never claims the log is enough for court.
+- "Is this abuse?" self-check (`GET`/`POST /api/selfcheck`) and bystander mode (`POST /api/bystander`, SSE), with 9 golden bystander tests (3 situations × 3 languages).
 
 ### Changed (law library v2, 12 Dec 2026)
 - Library v2 migration **applied** to Supabase on 12 Dec 2026 (`db/migrations/2026_12_12_library_v2.sql`; undo with `2026_12_12_library_v2_rollback.sql`). There are 62 active law rows, each with an official quote and URL. The 8 old rows are switched off, not deleted. All 10 services are sourced (NLASO 16699, CID Cyber Police Centre, DMP cyber, PCSW), 15 steps are marked `needs_human_review`, and the 4 backup tables are locked (RLS on, no public grants).

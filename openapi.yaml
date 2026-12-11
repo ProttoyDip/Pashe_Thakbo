@@ -346,6 +346,83 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/selfcheck:
+    get:
+      summary: Selfcheck Questions
+      description: '''Is this abuse?'': 8 yes/no questions, one per type. Show an
+        ''Are you in danger right now?'' toggle first.'
+      operationId: selfcheck_questions_api_selfcheck_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/SelfQuestion'
+                type: array
+                title: Response Selfcheck Questions Api Selfcheck Get
+    post:
+      summary: Selfcheck
+      operationId: selfcheck_api_selfcheck_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SelfCheckIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SelfCheckOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/bystander:
+    post:
+      summary: Bystander
+      description: 'Someone who saw abuse happen to another person: what to do (and
+        not do). Crisis check first; never limited
+
+        when it fires.'
+      operationId: bystander_api_bystander_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BystanderIn'
+        required: true
+      responses:
+        '200':
+          description: 'Server-sent events, the same ChatEvent types as /api/chat:
+            danger | token | tool_call | source | done.'
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/ChatEvent'
+        '429':
+          description: Rate limited
+          headers:
+            Retry-After:
+              description: Seconds to wait
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/complaint/draft:
     post:
       summary: Complaint Draft
@@ -476,6 +553,49 @@ components:
       required:
       - audio
       title: Body_voice_transcribe_api_voice_transcribe_post
+    BystanderIn:
+      properties:
+        sessionId:
+          anyOf:
+          - type: string
+            pattern: ^[0-9a-f]{32}$
+          - type: 'null'
+          title: Sessionid
+        situation:
+          type: string
+          enum:
+          - leaked_photo
+          - deepfake
+          - harassment
+          title: Situation
+        ageBand:
+          type: string
+          enum:
+          - adult
+          - under18
+          title: Ageband
+          default: adult
+        text:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Text
+          description: 'What they saw, optional: crisis-checked, never stored'
+        lang:
+          anyOf:
+          - type: string
+            enum:
+            - bn
+            - banglish
+            - en
+          - type: 'null'
+          title: Lang
+          description: 'Default: detected from text, else bn'
+      type: object
+      required:
+      - situation
+      title: BystanderIn
     Card:
       properties:
         code:
@@ -1519,6 +1639,116 @@ components:
           title: En
       type: object
       title: Quote
+    SelfAnswer:
+      properties:
+        id:
+          type: string
+          enum:
+          - q1
+          - q2
+          - q3
+          - q4
+          - q5
+          - q6
+          - q7
+          - q8
+          title: Id
+        'yes':
+          type: boolean
+          title: 'Yes'
+      type: object
+      required:
+      - id
+      - 'yes'
+      title: SelfAnswer
+    SelfCheckIn:
+      properties:
+        answers:
+          items:
+            $ref: '#/components/schemas/SelfAnswer'
+          type: array
+          maxItems: 8
+          title: Answers
+        inDanger:
+          type: boolean
+          title: Indanger
+          description: 'The ''Are you in danger right now?'' toggle: true -> crisis
+            screen'
+          default: false
+        ageBand:
+          type: string
+          enum:
+          - adult
+          - under18
+          title: Ageband
+          default: adult
+      type: object
+      required:
+      - answers
+      title: SelfCheckIn
+    SelfCheckOut:
+      properties:
+        isLikelyAbuse:
+          type: boolean
+          title: Islikelyabuse
+        types:
+          items:
+            type: string
+            enum:
+            - sextortion
+            - leaked_image
+            - deepfake
+            - fake_profile
+            - hacked
+            - stalking
+            - threats
+            - doxxing
+          type: array
+          title: Types
+        message:
+          $ref: '#/components/schemas/Bi'
+        next:
+          type: string
+          const: story
+          title: Next
+          default: story
+        danger:
+          anyOf:
+          - $ref: '#/components/schemas/StoryDanger'
+          - type: 'null'
+      type: object
+      required:
+      - isLikelyAbuse
+      - types
+      - message
+      title: SelfCheckOut
+      description: 'Not a diagnosis. Show `message`, then offer the story box (`next:
+        story`). `danger` set: crisis screen only.'
+    SelfQuestion:
+      properties:
+        id:
+          type: string
+          title: Id
+        abuseCode:
+          type: string
+          enum:
+          - sextortion
+          - leaked_image
+          - deepfake
+          - fake_profile
+          - hacked
+          - stalking
+          - threats
+          - doxxing
+          title: Abusecode
+        text:
+          $ref: '#/components/schemas/Bi'
+      type: object
+      required:
+      - id
+      - abuseCode
+      - text
+      title: SelfQuestion
     SessionOut:
       properties:
         sessionId:

@@ -281,6 +281,21 @@ class EvidenceOut(BaseModel):
     danger: Optional[StoryDanger] = Field(None, description="Set when a note needs the crisis screen: show it first")
 
 
+class SelfQuestion(BaseModel):
+    id: str
+    abuseCode: AbuseCode
+    text: Bi
+
+
+class SelfCheckOut(BaseModel):
+    """Not a diagnosis. Show `message`, then offer the story box (`next: story`). `danger` set: crisis screen only."""
+    isLikelyAbuse: bool
+    types: list[AbuseCode]
+    message: Bi
+    next: Literal["story"] = "story"
+    danger: Optional[StoryDanger] = None
+
+
 class DangerEvent(BaseModel):
     """Show the crisis screen (quick exit, numbers) and render nothing else from this turn."""
     type: Literal["danger"] = "danger"
@@ -612,6 +627,53 @@ def evidence_record(body: EvidenceIn, request: Request):
         out["danger"] = next(agent.danger_events(d, body.ageBand, None, is_mock()))
     L.bump("evidence_logged")
     return out
+
+
+@app.get("/api/selfcheck", response_model=list[SelfQuestion])
+def selfcheck_questions():
+    """'Is this abuse?': 8 yes/no questions, one per type. Show an 'Are you in danger right now?' toggle first."""
+    return modes.selfcheck_questions()
+
+
+@app.post("/api/selfcheck", response_model=SelfCheckOut)
+def selfcheck(body: modes.SelfCheckIn):
+    out = modes.selfcheck([a.model_dump() for a in body.answers])
+    if body.inDanger:
+        out["danger"] = next(agent.danger_events(("danger", False), body.ageBand, None, is_mock(), count=False))
+    L.bump("selfcheck_done")
+    return out
+
+
+def bystander_events(body: modes.BystanderIn):
+    """Crisis check first on what they typed; then the guidance (template, library numbers), sources, done."""
+    d = safety.danger(body.text) if body.text else None
+    if d:
+        yield from agent.danger_events(d, body.ageBand, body.sessionId, is_mock())
+        return
+    lang = body.lang or (agent.lang_of(body.text) if body.text else "bn")
+    text, services = modes.bystander_reply(lib(), body.situation, body.ageBand, lang)
+    yield {"type": "token", "text": text}
+    yield {"type": "tool_call", "name": "show_help", "args": {"audience": "bystander", "age_band": body.ageBand},
+           "tool": "help"}
+    seen = set()
+    for s in services:
+        if s["status"] == "general" and s["source"]["url"] not in seen:
+            seen.add(s["source"]["url"])
+            yield {"type": "source", "source": s["source"], "checkedOn": s["checkedOn"],
+                   "title": s["name"]}
+    L.bump("bystander_turn")
+    yield {"type": "done", "sessionId": body.sessionId, "disclaimer": None}
+
+
+@app.post("/api/bystander", response_class=StreamingResponse, responses={200: {
+    "description": "Server-sent events, the same ChatEvent types as /api/chat: danger | token | tool_call | source | done.",
+    "content": {"text/event-stream": {"schema": {"$ref": "#/components/schemas/ChatEvent"}}}}, 429: REFUSALS[429]})
+def bystander(body: modes.BystanderIn, request: Request):
+    """Someone who saw abuse happen to another person: what to do (and not do). Crisis check first; never limited
+    when it fires."""
+    if not (body.text and safety.danger(body.text)):
+        rate_limit("bystander", limits.client_ip(request), age=body.ageBand)
+    return StreamingResponse(sse(bystander_events(body)), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
 @app.post("/api/complaint/draft", response_model=ComplaintOut, responses={429: REFUSALS[429]})

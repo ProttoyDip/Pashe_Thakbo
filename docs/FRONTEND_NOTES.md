@@ -246,3 +246,22 @@ The library v2 migration is approved but not applied yet. The API serves both th
 - Never word it as "court-ready" or "proof". The note says a lawyer or the investigating officer decides that.
 - `danger` is set when a note trips the crisis check. Show the crisis screen first.
 - `MOCK=1` uses the same real rules, since nothing is external.
+
+## "Is this abuse?" self-check and bystander mode (12 Dec 2026)
+
+**Self-check**
+- `GET /api/selfcheck` returns 8 questions: `[{id, abuseCode, text{bn,en}}]`, one per type.
+- Show an "Are you in danger right now?" toggle first.
+- `POST /api/selfcheck {answers:[{id, yes}], inDanger, ageBand}` returns `{isLikelyAbuse, types[], message{bn,en}, next:"story", danger?}`.
+- It is **not a diagnosis**. Show `message`, then open the story box. `danger` means the crisis screen only.
+
+**Bystander mode**
+- `POST /api/bystander {situation: leaked_photo|deepfake|harassment, text?, lang?: bn|banglish|en, ageBand, sessionId?}`.
+- It streams SSE with the same `ChatEvent`s as `/api/chat`: `danger | token | tool_call(help) | source | done`.
+- No session is needed. `text` is crisis-checked first and never stored.
+- The advice: don't share or download, report it on the platform, and tell the person gently.
+  - Harassment adds a screenshot tip.
+  - Deepfake adds "don't debate whether it's real".
+  - Leaked photo adds StopNCII for adults or Take It Down for under-18s, both taken from the library.
+  - Under-18 adds 1098, also from the library.
+- `MOCK=1` uses the same real templates.

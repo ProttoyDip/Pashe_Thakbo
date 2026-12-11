@@ -109,10 +109,10 @@ SELFCHECK = [
     ("q8", "doxxing", B("কেউ কি ক্ষতি করার জন্য আপনার ফোন নম্বর, ঠিকানা বা অন্য ব্যক্তিগত তথ্য প্রকাশ করেছে?",
                       "Has someone posted your phone number, address or other personal details to harm you?")),
 ]
-SELFCHECK_YES = B("আপনি যা বলছেন তা অনলাইন নির্যাতনের একটি ধরন। এতে আপনার কোনো দোষ নেই। অনেক নারী লজ্জায় এটি কাউকে বলেন না; "
-                  "আপনি সাহায্য পাওয়ার যোগ্য। চাইলে কী হয়েছে তা আমাদের বলুন।",
-                  "What you describe is a form of online abuse. It's not your fault. Most women who face this don't report it "
-                  "out of shame; you deserve help. If you like, tell us what happened.")
+SELFCHECK_YES = B("আপনি যা বলছেন তা অনলাইন নির্যাতনের মতো শোনাচ্ছে। এতে আপনার কোনো দোষ নেই, এবং আপনি সাহায্য পাওয়ার যোগ্য। "
+                  "এটি কোনো রায় বা রোগনির্ণয় নয়। চাইলে নিজের ভাষায় বলুন কী হয়েছে, আমরা একসাথে পরের ধাপ দেখব।",
+                  "What you describe sounds like online abuse. It's not your fault, and you deserve help. This is not a verdict "
+                  "or a diagnosis. If you like, tell us in your own words what happened, and we'll look at next steps together.")
 SELFCHECK_NO = B("আপনার উত্তর এই তালিকার কোনোটির সাথে মেলেনি, তবে অনলাইনে কিছু যদি আপনাকে অনিরাপদ বোধ করায়, সেটাও গুরুত্বপূর্ণ। "
                  "চাইলে নিজের ভাষায় বলুন কী হয়েছে।",
                  "Your answers did not match this list, but if something online makes you feel unsafe, it still matters. "
@@ -126,10 +126,12 @@ class SelfAnswer(BaseModel):
 
 class SelfCheckIn(BaseModel):
     answers: list[SelfAnswer] = Field(max_length=8)
+    inDanger: bool = Field(False, description="The 'Are you in danger right now?' toggle: true -> crisis screen")
+    ageBand: Literal["adult", "under18"] = "adult"
 
 
 def selfcheck_questions() -> list:
-    return [{"id": i, "text": t} for i, _, t in SELFCHECK]
+    return [{"id": i, "abuseCode": c, "text": t} for i, c, t in SELFCHECK]
 
 
 def selfcheck(answers: list[dict]) -> dict:
@@ -257,6 +259,12 @@ BYSTANDER = {
     "harass": {"bn": "হয়রানির স্ক্রিনশট রাখতে পারেন, তবে তা শুধু তাকেই দিন, অন্য কাউকে নয়।",
                "banglish": "Harassment-er screenshot rakhte paren, kintu shudhu takei din, onno karo ke na.",
                "en": "You can keep screenshots of the harassment, but give them only to that person, no one else."},
+    "fake": {"bn": "এটি এআই দিয়ে বানানো হতে পারে। 'আসল কিনা' জিজ্ঞেস করবেন না বা আলোচনা করবেন না; বলুন, যেটা ছড়ানো হচ্ছে তাতে তার দোষ নেই।",
+             "banglish": "Eta AI diye banano hote pare. 'Ashol kina' jiggesh korben na ba alochona korben na; bolun, ja chorano hocche tate tar dosh nei.",
+             "en": "It may be AI-made. Don't ask or debate whether it's real; tell them that what is being spread is not their fault."},
+    "ncii": {"bn": "তাকে জানাতে পারেন: {name} ({url}) দিয়ে ছবিটি আরও ছড়ানো আটকানোর চেষ্টা করা যায়, ছবি নিজের ফোন থেকে না পাঠিয়েই।",
+             "banglish": "Take janate paren: {name} ({url}) diye chobi-ta aro chorano atkanor cheshta kora jay, chobi nijer phone theke na pathiyei.",
+             "en": "You can tell them: {name} ({url}) can help stop the image spreading further, without the image leaving their phone."},
     "child": {"bn": "সে ১৮ বছরের কম হলে একজন বিশ্বস্ত বড় মানুষকে জানান; শিশু হেল্পলাইন {n}-এ কল করা যায়।",
               "banglish": "Se 18 bochorer kom hole ekjon bishwasto boro manush-ke janan; child helpline {n}-e call kora jay.",
               "en": "If they are under 18, tell a trusted adult; you can also call the Child Helpline {n}."},
@@ -267,12 +275,18 @@ class BystanderIn(BaseModel):
     sessionId: Optional[str] = Field(None, pattern=r"^[0-9a-f]{32}$")
     situation: Situation
     ageBand: Literal["adult", "under18"] = "adult"
-    text: Optional[str] = Field(None, max_length=4000)
+    text: Optional[str] = Field(None, max_length=4000, description="What they saw, optional: crisis-checked, never stored")
+    lang: Optional[Literal["bn", "banglish", "en"]] = Field(None, description="Default: detected from text, else bn")
 
 
 def bystander_reply(lib, situation: str, age: str, lang: str) -> tuple[str, list]:
-    keys = ["dont", "report", "tell"] + (["harass"] if situation == "harassment" else [])
+    keys = ["dont", "report", "tell"] + {"harassment": ["harass"], "deepfake": ["fake"]}.get(situation, [])
     lines = [P.say(BYSTANDER[k], lang) for k in keys]
+    if situation == "leaked_photo":  # the hash-matching service for her age, only if the library has it (sourced)
+        host = "takeitdown" if age == "under18" else "stopncii"
+        svc = next((L.service(lib, r) for r in lib["services"] if host in (r.get("contact") or "")), None)
+        if svc and svc["status"] == "general":
+            lines.append(P.say(BYSTANDER["ncii"], lang).format(name=svc["name"]["en"], url=svc["website"]))
     services = L.danger_services(lib, age, child=age == "under18")
     n = next((s["phone"] for s in services if s.get("phone") == "1098"), None)
     if age == "under18" and n:

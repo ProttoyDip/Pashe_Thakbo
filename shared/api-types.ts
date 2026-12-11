@@ -242,6 +242,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/selfcheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Selfcheck Questions
+         * @description 'Is this abuse?': 8 yes/no questions, one per type. Show an 'Are you in danger right now?' toggle first.
+         */
+        get: operations["selfcheck_questions_api_selfcheck_get"];
+        put?: never;
+        /** Selfcheck */
+        post: operations["selfcheck_api_selfcheck_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bystander": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bystander
+         * @description Someone who saw abuse happen to another person: what to do (and not do). Crisis check first; never limited
+         *     when it fires.
+         */
+        post: operations["bystander_api_bystander_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/complaint/draft": {
         parameters: {
             query?: never;
@@ -318,6 +360,32 @@ export interface components {
             ageBand: "adult" | "under18";
             /** Lang */
             lang?: ("bn" | "en") | null;
+        };
+        /** BystanderIn */
+        BystanderIn: {
+            /** Sessionid */
+            sessionId?: string | null;
+            /**
+             * Situation
+             * @enum {string}
+             */
+            situation: "leaked_photo" | "deepfake" | "harassment";
+            /**
+             * Ageband
+             * @default adult
+             * @enum {string}
+             */
+            ageBand: "adult" | "under18";
+            /**
+             * Text
+             * @description What they saw, optional: crisis-checked, never stored
+             */
+            text?: string | null;
+            /**
+             * Lang
+             * @description Default: detected from text, else bn
+             */
+            lang?: ("bn" | "banglish" | "en") | null;
         };
         /** Card */
         Card: {
@@ -835,6 +903,62 @@ export interface components {
             bn?: string | null;
             /** En */
             en?: string | null;
+        };
+        /** SelfAnswer */
+        SelfAnswer: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "q1" | "q2" | "q3" | "q4" | "q5" | "q6" | "q7" | "q8";
+            /** Yes */
+            yes: boolean;
+        };
+        /** SelfCheckIn */
+        SelfCheckIn: {
+            /** Answers */
+            answers: components["schemas"]["SelfAnswer"][];
+            /**
+             * Indanger
+             * @description The 'Are you in danger right now?' toggle: true -> crisis screen
+             * @default false
+             */
+            inDanger: boolean;
+            /**
+             * Ageband
+             * @default adult
+             * @enum {string}
+             */
+            ageBand: "adult" | "under18";
+        };
+        /**
+         * SelfCheckOut
+         * @description Not a diagnosis. Show `message`, then offer the story box (`next: story`). `danger` set: crisis screen only.
+         */
+        SelfCheckOut: {
+            /** Islikelyabuse */
+            isLikelyAbuse: boolean;
+            /** Types */
+            types: ("sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing")[];
+            message: components["schemas"]["Bi"];
+            /**
+             * Next
+             * @default story
+             * @constant
+             */
+            next: "story";
+            danger?: components["schemas"]["StoryDanger"] | null;
+        };
+        /** SelfQuestion */
+        SelfQuestion: {
+            /** Id */
+            id: string;
+            /**
+             * Abusecode
+             * @enum {string}
+             */
+            abuseCode: "sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing";
+            text: components["schemas"]["Bi"];
         };
         /** SessionOut */
         SessionOut: {
@@ -1507,6 +1631,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvidenceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    /** @description Seconds to wait */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    selfcheck_questions_api_selfcheck_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfQuestion"][];
+                };
+            };
+        };
+    };
+    selfcheck_api_selfcheck_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelfCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bystander_api_bystander_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BystanderIn"];
+            };
+        };
+        responses: {
+            /** @description Server-sent events, the same ChatEvent types as /api/chat: danger | token | tool_call | source | done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ChatEvent"];
                 };
             };
             /** @description Validation Error */
