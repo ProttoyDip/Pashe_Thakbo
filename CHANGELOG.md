@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed (law library v2, 12 Dec 2026)
+- Library v2 migration **applied** to Supabase on 12 Dec 2026 (`db/migrations/2026_12_12_library_v2.sql`; undo with `2026_12_12_library_v2_rollback.sql`). There are 62 active law rows, each with an official quote and URL. The 8 old rows are switched off, not deleted. All 10 services are sourced (NLASO 16699, CID Cyber Police Centre, DMP cyber, PCSW), 15 steps are marked `needs_human_review`, and the 4 backup tables are locked (RLS on, no public grants).
+- Review workflow: `scripts/approve_rows.py` turns the reviewer's CSV into a review migration (draft only), and [REVIEW_GUIDE.md](docs/REVIEW_GUIDE.md) is the reviewer's one-page guide. Rows the reviewer rejects are hidden by the gateway on every table.
+- Event counter allowlist draft (`20261208_bump_allowlist.sql`) now matches the gateway's 12 event names exactly. It is not applied yet.
+
 ### Changed (classifier v2, 7 Dec 2026)
 - The served classifier is now **V2B_text_raw_s42**: XLM-R large with temperature scaling (T = 0.7329). It was chosen on val_v2 by the pre-registered rule (PREREG_v2 §4 + A8) and locked in a commit before the test was opened ([SELECTION.md](results/v2/SELECTION.md)).
 - On test_v2 (n = 540, unseen writer, evaluated once): macro-F1 **0.985** (95% CI 0.974–0.995), accuracy 0.985, `unclear` F1 0.966, ECE 0.006, p95 336.6 ms at 2 threads. All 7 pre-registered targets are met. The data is synthetic; see the [model card](docs/MODEL_CARD.md) limitations.
