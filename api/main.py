@@ -144,6 +144,15 @@ class PlanOut(BaseModel):
     services: list[LegalService]
 
 
+QuestionId = Literal["safe", "deadline", "evidence", "type", "complaint"]
+
+
+class QuickReplyIn(BaseModel):
+    """The quick-reply button she tapped (send its label as `message` too, for the history)."""
+    question: QuestionId
+    option: str = Field(pattern=r"^[a-z_]{1,32}$")
+
+
 class ChatIn(BaseModel):
     # optional and loosely checked on purpose: a danger turn is answered with no session or a stale one
     sessionId: Optional[str] = Field(None, max_length=64, pattern=r"^[A-Za-z0-9-]+$",
@@ -154,6 +163,47 @@ class ChatIn(BaseModel):
     safety: Optional[Literal["safe", "unsure", "danger"]] = None
     abuseCode: Optional[AbuseCode] = None
     message: str = Field(min_length=1, max_length=2000)
+    quickReply: Optional[QuickReplyIn] = None
+
+
+class QuickOption(BaseModel):
+    id: str
+    label: Bi
+
+
+class Question(BaseModel):
+    """One protocol question: `text` is in her language (bn, Banglish or en); show `options` as buttons."""
+    id: QuestionId
+    text: str
+    options: list[QuickOption]
+
+
+class StoryIn(BaseModel):
+    sessionId: Optional[str] = Field(None, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
+    who: Who = "self"
+    ageBand: AgeBand
+    text: Optional[str] = Field(None, min_length=1, max_length=2000)
+    transcript: Optional[str] = Field(None, min_length=1, max_length=2000, description="From /api/voice/transcribe, after she edited it")
+
+
+class StoryDanger(BaseModel):
+    type: Literal["danger"] = "danger"
+    kind: Literal["danger", "selfharm"]
+    message: Bi
+    services: list[LegalService]
+
+
+class StoryOut(BaseModel):
+    """`danger` set: show the crisis screen and nothing else. Otherwise show `reflection` and `validation` as Bondhu
+    bubbles, then `nextQuestion` with its options as buttons, and continue in /api/chat (send `quickReply`)."""
+    label: Optional[Label] = None
+    confidence: Optional[float] = None
+    action: Optional[Literal["confirm_with_user", "ask_or_show_cards"]] = None
+    top3: list[LabelP] = []
+    reflection: Optional[str] = None
+    validation: Optional[str] = None
+    nextQuestion: Optional[Question] = None
+    danger: Optional[StoryDanger] = None
 
 
 class DangerEvent(BaseModel):
@@ -183,6 +233,13 @@ class SourceEvent(BaseModel):
     title: Bi
 
 
+class QuickRepliesEvent(BaseModel):
+    """Buttons for the question just asked in the tokens. Send the tapped one back as `quickReply`."""
+    type: Literal["quick_replies"] = "quick_replies"
+    question: QuestionId
+    options: list[QuickOption]
+
+
 class ErrorEvent(BaseModel):
     """The turn failed on the server. Show `message` (or the app's own fallback) and these emergency numbers;
     `done` follows."""
@@ -197,7 +254,7 @@ class DoneEvent(BaseModel):
     disclaimer: Optional[Bi] = None  # set once per session
 
 
-EVENT_MODELS = (DangerEvent, TokenEvent, ToolCallEvent, SourceEvent, ErrorEvent, DoneEvent)  # ChatEvent in custom_openapi
+EVENT_MODELS = (DangerEvent, TokenEvent, ToolCallEvent, QuickRepliesEvent, SourceEvent, ErrorEvent, DoneEvent)  # ChatEvent in custom_openapi
 
 
 class DraftFacts(BaseModel):
@@ -411,6 +468,20 @@ def chat(body: ChatIn, request: Request):
         rate_limit("chat", "s:" + body.sessionId, age=body.age)  # counted only for live sessions
     return StreamingResponse(sse(agent.chat_stream(body, is_mock(), classify_code)),
                              media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+@app.post("/api/story", response_model=StoryOut, responses={**REFUSALS, 422: {"description": "Neither text nor transcript"}})
+def story(body: StoryIn, request: Request):
+    """Story first: her own words (typed, or a transcript she edited). Crisis check first, then classify, then a
+    reflection, a validation and the first protocol question. A danger story is never limited or refused."""
+    raw = body.text or body.transcript
+    if not raw:
+        raise HTTPException(422, refusal("invalid_request", INVALID, body.ageBand))
+    if not safety.danger(raw):
+        rate_limit("story", limits.client_ip(request), age=body.ageBand)
+        if not body.sessionId or agent.session(body.sessionId) is None:
+            raise HTTPException(404, refusal("session_unknown", SESSION_GONE, body.ageBand))
+    return agent.story(body, is_mock(), classify_raw)
 
 
 @app.post("/api/complaint/draft", response_model=ComplaintOut, responses={429: REFUSALS[429]})

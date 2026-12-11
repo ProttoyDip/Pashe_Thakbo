@@ -1,5 +1,7 @@
 # data, weights, keys: never commit
-data/
+data/*
+!data/legal/
+# data/guides/ (WHO PDFs) stays ignored: download them, see docs/GUIDANCE_PROTOCOL.md
 build/
 results/kaggle/
 ml/model/

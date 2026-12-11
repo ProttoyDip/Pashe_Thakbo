@@ -210,6 +210,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/story:
+    post:
+      summary: Story
+      description: 'Story first: her own words (typed, or a transcript she edited).
+        Crisis check first, then classify, then a
+
+        reflection, a validation and the first protocol question. A danger story is
+        never limited or refused.'
+      operationId: story_api_story_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoryIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StoryOut'
+        '404':
+          description: 'Unknown, expired or missing session: POST /api/session, then
+            retry'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          description: Rate limited
+          headers:
+            Retry-After:
+              description: Seconds to wait
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Neither text nor transcript
   /api/complaint/draft:
     post:
       summary: Complaint Draft
@@ -395,6 +437,10 @@ components:
           maxLength: 2000
           minLength: 1
           title: Message
+        quickReply:
+          anyOf:
+          - $ref: '#/components/schemas/QuickReplyIn'
+          - type: 'null'
       type: object
       required:
       - age
@@ -973,6 +1019,67 @@ components:
       - laws
       - services
       title: PlanOut
+    Question:
+      properties:
+        id:
+          type: string
+          enum:
+          - safe
+          - deadline
+          - evidence
+          - type
+          - complaint
+          title: Id
+        text:
+          type: string
+          title: Text
+        options:
+          items:
+            $ref: '#/components/schemas/QuickOption'
+          type: array
+          title: Options
+      type: object
+      required:
+      - id
+      - text
+      - options
+      title: Question
+      description: 'One protocol question: `text` is in her language (bn, Banglish
+        or en); show `options` as buttons.'
+    QuickOption:
+      properties:
+        id:
+          title: Id
+          type: string
+        label:
+          $ref: '#/components/schemas/Bi'
+      required:
+      - id
+      - label
+      title: QuickOption
+      type: object
+    QuickReplyIn:
+      properties:
+        question:
+          type: string
+          enum:
+          - safe
+          - deadline
+          - evidence
+          - type
+          - complaint
+          title: Question
+        option:
+          type: string
+          pattern: ^[a-z_]{1,32}$
+          title: Option
+      type: object
+      required:
+      - question
+      - option
+      title: QuickReplyIn
+      description: The quick-reply button she tapped (send its label as `message`
+        too, for the history).
     SessionOut:
       properties:
         sessionId:
@@ -1036,6 +1143,134 @@ components:
       - order
       - text
       title: Step
+    StoryDanger:
+      properties:
+        type:
+          type: string
+          const: danger
+          title: Type
+          default: danger
+        kind:
+          type: string
+          enum:
+          - danger
+          - selfharm
+          title: Kind
+        message:
+          $ref: '#/components/schemas/Bi'
+        services:
+          items:
+            $ref: '#/components/schemas/LegalService'
+          type: array
+          title: Services
+      type: object
+      required:
+      - kind
+      - message
+      - services
+      title: StoryDanger
+    StoryIn:
+      properties:
+        sessionId:
+          anyOf:
+          - type: string
+            maxLength: 64
+            pattern: ^[A-Za-z0-9-]+$
+          - type: 'null'
+          title: Sessionid
+        who:
+          type: string
+          enum:
+          - self
+          - other
+          title: Who
+          default: self
+        ageBand:
+          type: string
+          enum:
+          - adult
+          - under18
+          title: Ageband
+        text:
+          anyOf:
+          - type: string
+            maxLength: 2000
+            minLength: 1
+          - type: 'null'
+          title: Text
+        transcript:
+          anyOf:
+          - type: string
+            maxLength: 2000
+            minLength: 1
+          - type: 'null'
+          title: Transcript
+          description: From /api/voice/transcribe, after she edited it
+      type: object
+      required:
+      - ageBand
+      title: StoryIn
+    StoryOut:
+      properties:
+        label:
+          anyOf:
+          - type: string
+            enum:
+            - sextortion
+            - leaked_image
+            - deepfake
+            - fake_profile
+            - hacked
+            - stalking
+            - threats
+            - doxxing
+            - unclear
+          - type: 'null'
+          title: Label
+        confidence:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Confidence
+        action:
+          anyOf:
+          - type: string
+            enum:
+            - confirm_with_user
+            - ask_or_show_cards
+          - type: 'null'
+          title: Action
+        top3:
+          items:
+            $ref: '#/components/schemas/LabelP'
+          type: array
+          title: Top3
+          default: []
+        reflection:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reflection
+        validation:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Validation
+        nextQuestion:
+          anyOf:
+          - $ref: '#/components/schemas/Question'
+          - type: 'null'
+        danger:
+          anyOf:
+          - $ref: '#/components/schemas/StoryDanger'
+          - type: 'null'
+      type: object
+      title: StoryOut
+      description: '`danger` set: show the crisis screen and nothing else. Otherwise
+        show `reflection` and `validation` as Bondhu
+
+        bubbles, then `nextQuestion` with its options as buttons, and continue in
+        /api/chat (send `quickReply`).'
     ValidationError:
       properties:
         loc:
@@ -1136,6 +1371,34 @@ components:
       - args
       title: ToolCallEvent
       type: object
+    QuickRepliesEvent:
+      description: Buttons for the question just asked in the tokens. Send the tapped
+        one back as `quickReply`.
+      properties:
+        type:
+          const: quick_replies
+          default: quick_replies
+          title: Type
+          type: string
+        question:
+          enum:
+          - safe
+          - deadline
+          - evidence
+          - type
+          - complaint
+          title: Question
+          type: string
+        options:
+          items:
+            $ref: '#/components/schemas/QuickOption'
+          title: Options
+          type: array
+      required:
+      - question
+      - options
+      title: QuickRepliesEvent
+      type: object
     SourceEvent:
       properties:
         type:
@@ -1206,6 +1469,7 @@ components:
       - $ref: '#/components/schemas/DangerEvent'
       - $ref: '#/components/schemas/TokenEvent'
       - $ref: '#/components/schemas/ToolCallEvent'
+      - $ref: '#/components/schemas/QuickRepliesEvent'
       - $ref: '#/components/schemas/SourceEvent'
       - $ref: '#/components/schemas/ErrorEvent'
       - $ref: '#/components/schemas/DoneEvent'
@@ -1215,6 +1479,7 @@ components:
           danger: '#/components/schemas/DangerEvent'
           token: '#/components/schemas/TokenEvent'
           tool_call: '#/components/schemas/ToolCallEvent'
+          quick_replies: '#/components/schemas/QuickRepliesEvent'
           source: '#/components/schemas/SourceEvent'
           error: '#/components/schemas/ErrorEvent'
           done: '#/components/schemas/DoneEvent'

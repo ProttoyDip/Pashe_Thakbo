@@ -157,6 +157,12 @@ def plan(lib, code: str, who: str, age: str) -> dict:
             "services": services_for(lib, age)}
 
 
+def procedure(lib) -> list:
+    """"How to file" rows shown for every abuse type (laws with abuse_code "procedure", library v2), sourced only.
+    [] until those rows are approved into the library."""
+    return [x for x in (law(lib, r) for r in lib["laws"] if r["abuse_code"] == "procedure") if x["status"] == "general"]
+
+
 def danger_services(lib, age: str, child: bool = False) -> list:
     """999 first, then 109, 1098 (under 18 or a child at risk), and Kaan Pete Roi; all from the services table."""
     want = ["999", "109"] + (["1098"] if age == "under18" or child else [])

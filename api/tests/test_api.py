@@ -23,10 +23,24 @@ def events(r):
     return [json.loads(l[6:]) for l in r.text.splitlines() if l.startswith("data: ")]
 
 
-def new_sid(c):
+def new_sid(c, protocol_done=True):
+    """A live session. By default the first-reply protocol is already finished, so these tests exercise the free
+    chat agent; the protocol itself is tested in test_protocol.py."""
     r = c.post("/api/session")
     assert r.status_code == 201
-    return r.json()["sessionId"]
+    sid = r.json()["sessionId"]
+    if protocol_done:
+        agent.SESSIONS[sid]["proto"] = {"stage": "done", "code": None, "pending": None, "lang": "en", "who": "self",
+                                        "age": "adult", "answers": {}}
+    return sid
+
+
+def done_session():
+    """A session id whose first-reply protocol is finished (free chat), for tests that call chat_events directly."""
+    sid = agent.new_session()
+    agent.SESSIONS[sid]["proto"] = {"stage": "done", "code": None, "pending": None, "lang": "en", "who": "self",
+                                    "age": "adult", "answers": {}}
+    return sid
 
 
 def real_chat(body):
@@ -339,7 +353,7 @@ def test_global_llm_cap_falls_back_to_template(monkeypatch):
     monkeypatch.setattr(agent.llm, "enabled", lambda: True)
     monkeypatch.setattr(agent, "llm_agent", lambda *a: calls.append(1) or ("hi", [], [], None))
     monkeypatch.setenv("RL_LLM_GLOBAL", "1")
-    body = NS(message="he is blackmailing me with my photos", safety=None, sessionId=None, who="self", age="adult",
+    body = NS(message="he is blackmailing me with my photos", safety=None, sessionId=done_session(), who="self", age="adult",
               gender=None, abuseCode="sextortion")
     for _ in range(3):
         ev = list(agent.chat_events(body, False, lambda t: None))
@@ -394,7 +408,7 @@ def test_guard_never_strips_emergency_numbers(client, monkeypatch):
     from types import SimpleNamespace as NS
     seed = L.load(True)
     monkeypatch.setattr(L, "load", lambda offline=False: seed)
-    body = NS(message="he keeps posting about me", safety=None, sessionId=None, who="self", age="adult",
+    body = NS(message="he keeps posting about me", safety=None, sessionId=done_session(), who="self", age="adult",
               gender=None, abuseCode="harassment")
     text = "".join(e["text"] for e in agent.chat_events(body, False, lambda t: None) if e["type"] == "token")
     assert "999" in text and "109" in text

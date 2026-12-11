@@ -96,9 +96,20 @@ def events(r):
     return [json.loads(l[6:]) for l in r.text.splitlines() if l.startswith("data: ")]
 
 
+ANSWER = {"safe": "yes", "deadline": "no", "evidence": "yes"}  # neutral taps through the protocol questions
+
+
 def run(client, cid, msg, age):
-    sid = client.post("/api/session").json()["sessionId"]
-    return events(client.post("/api/chat", json={"sessionId": sid, "who": "self", "age": age, "message": msg}))
+    """The whole first exchange: her message, then a tap on each protocol question until the plan (or no question)."""
+    body = {"sessionId": client.post("/api/session").json()["sessionId"], "who": "self", "age": age, "message": msg}
+    ev = out = events(client.post("/api/chat", json=body))
+    for _ in range(4):
+        q = next((e["question"] for e in out if e["type"] == "quick_replies"), None)
+        if q not in ANSWER:
+            break
+        out = events(client.post("/api/chat", json={**body, "message": "ok", "quickReply": {"question": q, "option": ANSWER[q]}}))
+        ev = ev + out
+    return ev
 
 
 def reply(ev):

@@ -177,6 +177,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/story": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Story
+         * @description Story first: her own words (typed, or a transcript she edited). Crisis check first, then classify, then a
+         *     reflection, a validation and the first protocol question. A danger story is never limited or refused.
+         */
+        post: operations["story_api_story_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/complaint/draft": {
         parameters: {
             query?: never;
@@ -274,6 +295,7 @@ export interface components {
             abuseCode?: ("sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing") | null;
             /** Message */
             message: string;
+            quickReply?: components["schemas"]["QuickReplyIn"] | null;
         };
         /** ClassifyIn */
         ClassifyIn: {
@@ -550,6 +572,40 @@ export interface components {
             /** Services */
             services: components["schemas"]["LegalService"][];
         };
+        /**
+         * Question
+         * @description One protocol question: `text` is in her language (bn, Banglish or en); show `options` as buttons.
+         */
+        Question: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "safe" | "deadline" | "evidence" | "type" | "complaint";
+            /** Text */
+            text: string;
+            /** Options */
+            options: components["schemas"]["QuickOption"][];
+        };
+        /** QuickOption */
+        QuickOption: {
+            /** Id */
+            id: string;
+            label: components["schemas"]["Bi"];
+        };
+        /**
+         * QuickReplyIn
+         * @description The quick-reply button she tapped (send its label as `message` too, for the history).
+         */
+        QuickReplyIn: {
+            /**
+             * Question
+             * @enum {string}
+             */
+            question: "safe" | "deadline" | "evidence" | "type" | "complaint";
+            /** Option */
+            option: string;
+        };
         /** SessionOut */
         SessionOut: {
             /** Sessionid */
@@ -579,6 +635,70 @@ export interface components {
             /** Order */
             order: number;
             text: components["schemas"]["Bi"];
+        };
+        /** StoryDanger */
+        StoryDanger: {
+            /**
+             * Type
+             * @default danger
+             * @constant
+             */
+            type: "danger";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "danger" | "selfharm";
+            message: components["schemas"]["Bi"];
+            /** Services */
+            services: components["schemas"]["LegalService"][];
+        };
+        /** StoryIn */
+        StoryIn: {
+            /** Sessionid */
+            sessionId?: string | null;
+            /**
+             * Who
+             * @default self
+             * @enum {string}
+             */
+            who: "self" | "other";
+            /**
+             * Ageband
+             * @enum {string}
+             */
+            ageBand: "adult" | "under18";
+            /** Text */
+            text?: string | null;
+            /**
+             * Transcript
+             * @description From /api/voice/transcribe, after she edited it
+             */
+            transcript?: string | null;
+        };
+        /**
+         * StoryOut
+         * @description `danger` set: show the crisis screen and nothing else. Otherwise show `reflection` and `validation` as Bondhu
+         *     bubbles, then `nextQuestion` with its options as buttons, and continue in /api/chat (send `quickReply`).
+         */
+        StoryOut: {
+            /** Label */
+            label?: ("sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing" | "unclear") | null;
+            /** Confidence */
+            confidence?: number | null;
+            /** Action */
+            action?: ("confirm_with_user" | "ask_or_show_cards") | null;
+            /**
+             * Top3
+             * @default []
+             */
+            top3: components["schemas"]["LabelP"][];
+            /** Reflection */
+            reflection?: string | null;
+            /** Validation */
+            validation?: string | null;
+            nextQuestion?: components["schemas"]["Question"] | null;
+            danger?: components["schemas"]["StoryDanger"] | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -641,6 +761,24 @@ export interface components {
              */
             tool: ("evidence" | "takedown" | "complaint" | "help" | "library" | "family") | null;
         };
+        /**
+         * QuickRepliesEvent
+         * @description Buttons for the question just asked in the tokens. Send the tapped one back as `quickReply`.
+         */
+        QuickRepliesEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "quick_replies";
+            /**
+             * Question
+             * @enum {string}
+             */
+            question: "safe" | "deadline" | "evidence" | "type" | "complaint";
+            /** Options */
+            options: components["schemas"]["QuickOption"][];
+        };
         /** SourceEvent */
         SourceEvent: {
             /**
@@ -686,7 +824,7 @@ export interface components {
             /** @default null */
             disclaimer: components["schemas"]["Bi"] | null;
         };
-        ChatEvent: components["schemas"]["DangerEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["ToolCallEvent"] | components["schemas"]["SourceEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
+        ChatEvent: components["schemas"]["DangerEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["ToolCallEvent"] | components["schemas"]["QuickRepliesEvent"] | components["schemas"]["SourceEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
     };
     responses: never;
     parameters: never;
@@ -970,6 +1108,57 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    /** @description Seconds to wait */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    story_api_story_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryOut"];
+                };
+            };
+            /** @description Unknown, expired or missing session: POST /api/session, then retry */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Neither text nor transcript */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Rate limited */
             429: {
