@@ -308,6 +308,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /api/evidence/record:
+    post:
+      summary: Evidence Record
+      description: 'Her evidence list -> a numbered log with one hash over it, the
+        s65B notes and capture tips. Nothing is stored:
+
+        the log comes back to her to download. Her notes get the crisis check first.'
+      operationId: evidence_record_api_evidence_record_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvidenceIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceOut'
+        '429':
+          description: Rate limited
+          headers:
+            Retry-After:
+              description: Seconds to wait
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/complaint/draft:
     post:
       summary: Complaint Draft
@@ -663,6 +701,181 @@ components:
       title: DraftFacts
       description: Same fields as the frontend ComplaintDraft form; `from`/`to` are
         dates (ISO strings).
+    EvidenceIn:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/EvidenceItem'
+          type: array
+          maxItems: 200
+          minItems: 1
+          title: Items
+        ageBand:
+          type: string
+          enum:
+          - adult
+          - under18
+          title: Ageband
+          default: adult
+      type: object
+      required:
+      - items
+      title: EvidenceIn
+    EvidenceItem:
+      properties:
+        kind:
+          type: string
+          enum:
+          - screenshot
+          - link
+          - message
+          - profile
+          title: Kind
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          title: Sha256
+          description: SHA-256 of the file, computed on the phone
+        capturedAt:
+          type: string
+          maxLength: 40
+          pattern: ^\d{4}-\d{2}-\d{2}T[0-9:.]+(Z|[+-]\d{2}:?\d{2})?$
+          title: Capturedat
+          description: ISO 8601, from the phone's clock
+        capturedHow:
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
+        platform:
+          type: string
+          maxLength: 40
+          minLength: 1
+          title: Platform
+        url:
+          anyOf:
+          - type: string
+            maxLength: 500
+            pattern: ^https?://\S+$
+          - type: 'null'
+          title: Url
+        note:
+          anyOf:
+          - type: string
+            maxLength: 300
+          - type: 'null'
+          title: Note
+          description: 'Her words: crisis-checked, returned, never stored'
+      type: object
+      required:
+      - kind
+      - sha256
+      - capturedAt
+      - platform
+      title: EvidenceItem
+      description: 'Metadata of one piece of evidence. The file itself never leaves
+        her phone: the app hashes it there.'
+    EvidenceLog:
+      properties:
+        rows:
+          items:
+            $ref: '#/components/schemas/EvidenceRow'
+          type: array
+          title: Rows
+        logHash:
+          type: string
+          title: Loghash
+          description: 'SHA-256 of the canonical JSON of rows: changes if any row
+            or the order changes'
+      type: object
+      required:
+      - rows
+      - logHash
+      title: EvidenceLog
+    EvidenceOut:
+      properties:
+        log:
+          $ref: '#/components/schemas/EvidenceLog'
+        legalNote:
+          $ref: '#/components/schemas/Bi'
+        certificateGuide:
+          $ref: '#/components/schemas/Bi'
+        quotes:
+          items:
+            $ref: '#/components/schemas/LawQuote'
+          type: array
+          title: Quotes
+        law:
+          anyOf:
+          - $ref: '#/components/schemas/Law'
+          - type: 'null'
+          description: The library's Evidence Act s65A–65B row (source, checked date)
+        captureTips:
+          items:
+            $ref: '#/components/schemas/Bi'
+          type: array
+          title: Capturetips
+        reviewStatus:
+          type: string
+          const: needs_human_review
+          title: Reviewstatus
+          default: needs_human_review
+        danger:
+          anyOf:
+          - $ref: '#/components/schemas/StoryDanger'
+          - type: 'null'
+          description: 'Set when a note needs the crisis screen: show it first'
+      type: object
+      required:
+      - log
+      - legalNote
+      - certificateGuide
+      - quotes
+      - captureTips
+      title: EvidenceOut
+      description: 'Show the log as a table with its logHash, then legalNote, the
+        quotes (with the law card''s source and date) and
+
+        certificateGuide. Never present it as proof that is enough for court; legalNote
+        says who decides that.'
+    EvidenceRow:
+      properties:
+        n:
+          type: integer
+          title: N
+        kind:
+          type: string
+          title: Kind
+        platform:
+          type: string
+          title: Platform
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Url
+        capturedAt:
+          type: string
+          title: Capturedat
+        capturedHow:
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
+        sha256:
+          type: string
+          title: Sha256
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+      type: object
+      required:
+      - n
+      - kind
+      - platform
+      - capturedAt
+      - sha256
+      title: EvidenceRow
     FaqAnswer:
       properties:
         status:
@@ -905,6 +1118,25 @@ components:
       - name
       - summary
       title: Law
+    LawQuote:
+      properties:
+        section:
+          type: string
+          title: Section
+        url:
+          type: string
+          title: Url
+        text:
+          type: string
+          title: Text
+          description: Exact words of the Evidence Act 1872 (official text); … marks
+            a cut
+      type: object
+      required:
+      - section
+      - url
+      - text
+      title: LawQuote
     LegalDocument:
       properties:
         status:

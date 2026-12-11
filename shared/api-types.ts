@@ -221,6 +221,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/evidence/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Evidence Record
+         * @description Her evidence list -> a numbered log with one hash over it, the s65B notes and capture tips. Nothing is stored:
+         *     the log comes back to her to download. Her notes get the crisis check first.
+         */
+        post: operations["evidence_record_api_evidence_record_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/complaint/draft": {
         parameters: {
             query?: never;
@@ -394,6 +415,100 @@ export interface components {
             /** Service */
             service?: string | null;
         };
+        /** EvidenceIn */
+        EvidenceIn: {
+            /** Items */
+            items: components["schemas"]["EvidenceItem"][];
+            /**
+             * Ageband
+             * @default adult
+             * @enum {string}
+             */
+            ageBand: "adult" | "under18";
+        };
+        /**
+         * EvidenceItem
+         * @description Metadata of one piece of evidence. The file itself never leaves her phone: the app hashes it there.
+         */
+        EvidenceItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "screenshot" | "link" | "message" | "profile";
+            /**
+             * Sha256
+             * @description SHA-256 of the file, computed on the phone
+             */
+            sha256: string;
+            /**
+             * Capturedat
+             * @description ISO 8601, from the phone's clock
+             */
+            capturedAt: string;
+            capturedHow?: components["schemas"]["Bi"] | null;
+            /** Platform */
+            platform: string;
+            /** Url */
+            url?: string | null;
+            /**
+             * Note
+             * @description Her words: crisis-checked, returned, never stored
+             */
+            note?: string | null;
+        };
+        /** EvidenceLog */
+        EvidenceLog: {
+            /** Rows */
+            rows: components["schemas"]["EvidenceRow"][];
+            /**
+             * Loghash
+             * @description SHA-256 of the canonical JSON of rows: changes if any row or the order changes
+             */
+            logHash: string;
+        };
+        /**
+         * EvidenceOut
+         * @description Show the log as a table with its logHash, then legalNote, the quotes (with the law card's source and date) and
+         *     certificateGuide. Never present it as proof that is enough for court; legalNote says who decides that.
+         */
+        EvidenceOut: {
+            log: components["schemas"]["EvidenceLog"];
+            legalNote: components["schemas"]["Bi"];
+            certificateGuide: components["schemas"]["Bi"];
+            /** Quotes */
+            quotes: components["schemas"]["LawQuote"][];
+            /** @description The library's Evidence Act s65A–65B row (source, checked date) */
+            law?: components["schemas"]["Law"] | null;
+            /** Capturetips */
+            captureTips: components["schemas"]["Bi"][];
+            /**
+             * Reviewstatus
+             * @default needs_human_review
+             * @constant
+             */
+            reviewStatus: "needs_human_review";
+            /** @description Set when a note needs the crisis screen: show it first */
+            danger?: components["schemas"]["StoryDanger"] | null;
+        };
+        /** EvidenceRow */
+        EvidenceRow: {
+            /** N */
+            n: number;
+            /** Kind */
+            kind: string;
+            /** Platform */
+            platform: string;
+            /** Url */
+            url?: string | null;
+            /** Capturedat */
+            capturedAt: string;
+            capturedHow?: components["schemas"]["Bi"] | null;
+            /** Sha256 */
+            sha256: string;
+            /** Note */
+            note?: string | null;
+        };
         /** FaqAnswer */
         FaqAnswer: {
             /**
@@ -512,6 +627,18 @@ export interface components {
             quote?: components["schemas"]["Quote"] | null;
             /** Sourceurl */
             sourceUrl?: string | null;
+        };
+        /** LawQuote */
+        LawQuote: {
+            /** Section */
+            section: string;
+            /** Url */
+            url: string;
+            /**
+             * Text
+             * @description Exact words of the Evidence Act 1872 (official text); … marks a cut
+             */
+            text: string;
         };
         /** LegalDocument */
         LegalDocument: {
@@ -1352,6 +1479,50 @@ export interface operations {
             /** @description Voice is off here: keep the text box */
             503: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    evidence_record_api_evidence_record_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvidenceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    /** @description Seconds to wait */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {

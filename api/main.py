@@ -19,7 +19,7 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from api import agent, limits, llm, mock, safety, voice
+from api import agent, limits, llm, mock, modes, safety, voice
 from api import library as L
 
 AbuseCode = Literal["sextortion", "leaked_image", "deepfake", "fake_profile", "hacked", "stalking", "threats", "doxxing"]
@@ -227,6 +227,58 @@ class VoiceOut(BaseModel):
     language: str = Field(description="Whisper's language code, e.g. bn or en ('banglish' in MOCK)")
     durationMs: int
     danger: Optional[StoryDanger] = None
+
+
+class EvidenceItem(BaseModel):
+    """Metadata of one piece of evidence. The file itself never leaves her phone: the app hashes it there."""
+    kind: Literal["screenshot", "link", "message", "profile"]
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$", description="SHA-256 of the file, computed on the phone")
+    capturedAt: str = Field(max_length=40, pattern=r"^\d{4}-\d{2}-\d{2}T[0-9:.]+(Z|[+-]\d{2}:?\d{2})?$",
+                            description="ISO 8601, from the phone's clock")
+    capturedHow: Optional[Bi] = None
+    platform: str = Field(min_length=1, max_length=40)
+    url: Optional[str] = Field(None, max_length=500, pattern=r"^https?://\S+$")
+    note: Optional[str] = Field(None, max_length=300, description="Her words: crisis-checked, returned, never stored")
+
+
+class EvidenceIn(BaseModel):
+    items: list[EvidenceItem] = Field(min_length=1, max_length=200)
+    ageBand: AgeBand = "adult"
+
+
+class EvidenceRow(BaseModel):
+    n: int
+    kind: str
+    platform: str
+    url: Optional[str] = None
+    capturedAt: str
+    capturedHow: Optional[Bi] = None
+    sha256: str
+    note: Optional[str] = None
+
+
+class EvidenceLog(BaseModel):
+    rows: list[EvidenceRow]
+    logHash: str = Field(description="SHA-256 of the canonical JSON of rows: changes if any row or the order changes")
+
+
+class LawQuote(BaseModel):
+    section: str
+    url: str
+    text: str = Field(description="Exact words of the Evidence Act 1872 (official text); … marks a cut")
+
+
+class EvidenceOut(BaseModel):
+    """Show the log as a table with its logHash, then legalNote, the quotes (with the law card's source and date) and
+    certificateGuide. Never present it as proof that is enough for court; legalNote says who decides that."""
+    log: EvidenceLog
+    legalNote: Bi
+    certificateGuide: Bi
+    quotes: list[LawQuote]
+    law: Optional[Law] = Field(None, description="The library's Evidence Act s65A–65B row (source, checked date)")
+    captureTips: list[Bi]
+    reviewStatus: Literal["needs_human_review"] = "needs_human_review"
+    danger: Optional[StoryDanger] = Field(None, description="Set when a note needs the crisis screen: show it first")
 
 
 class DangerEvent(BaseModel):
@@ -544,6 +596,21 @@ def voice_transcribe(request: Request, audio: UploadFile = File(..., description
     if d:
         out["danger"] = next(agent.danger_events(d, ageBand, None, is_mock()))
     L.bump("voice_transcribed")
+    return out
+
+
+@app.post("/api/evidence/record", response_model=EvidenceOut, responses={429: REFUSALS[429]})
+def evidence_record(body: EvidenceIn, request: Request):
+    """Her evidence list -> a numbered log with one hash over it, the s65B notes and capture tips. Nothing is stored:
+    the log comes back to her to download. Her notes get the crisis check first."""
+    notes = " \n ".join(i.note for i in body.items if i.note)
+    d = safety.danger(notes) if notes else None
+    if not d:
+        rate_limit("evidence", limits.client_ip(request), age=body.ageBand)
+    out = modes.evidence_log([i.model_dump() for i in body.items], lib())
+    if d:
+        out["danger"] = next(agent.danger_events(d, body.ageBand, None, is_mock()))
+    L.bump("evidence_logged")
     return out
 
 

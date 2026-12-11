@@ -228,3 +228,21 @@ The library v2 migration is approved but not applied yet. The API serves both th
 - Server setup:
   - `pip install -r api/requirements-voice.txt`, with weights in `WHISPER_DIR`. `scripts/demo_local.ps1` fetches them once.
   - In Docker, build with `--build-arg VOICE=1`.
+
+## Evidence log: `POST /api/evidence/record` (12 Dec 2026)
+
+- **Hash each file on the phone** with `crypto.subtle.digest('SHA-256', …)`. Send only metadata:
+  - `{items:[{kind, sha256, capturedAt (ISO, phone clock), capturedHow?{bn,en}, platform, url?, note?}], ageBand}`.
+- The file never leaves the phone, and the server stores nothing.
+- The response is:
+  - `log{rows[{n, kind, platform, url, capturedAt, capturedHow, sha256, note}], logHash}`;
+  - `legalNote{bn,en}` and `certificateGuide{bn,en}`;
+  - `quotes[{section, url, text}]`: the exact Evidence Act 1872 s65B(1) and (4) words;
+  - `law`: the library's s65A–65B card, with its source and checked date;
+  - `captureTips[]`, with platform tips added for Facebook, WhatsApp, Instagram and TikTok;
+  - `reviewStatus: needs_human_review`;
+  - `danger?`.
+- Let her download the log (PDF or CSV) with `logHash` printed on it. Show `legalNote` next to it.
+- Never word it as "court-ready" or "proof". The note says a lawyer or the investigating officer decides that.
+- `danger` is set when a note trips the crisis check. Show the crisis screen first.
+- `MOCK=1` uses the same real rules, since nothing is external.
