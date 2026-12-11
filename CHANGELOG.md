@@ -14,6 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Device and account safety `GET /api/device-safety` (Android/iOS × hacked/tracked). The safety-first note comes from the NNEDV Technology Safety Plan, and every step links an official Google, Apple or Facebook help page read on 12 Dec 2026.
 - Reply eval `scripts/eval_replies.py` ([docs/EVAL.md](docs/EVAL.md)), an internal check that is not clinical. It scores the 12 golden stories, 9 bystander cases and 15 parent messages 0–2 on empathy, accuracy, no-blame, safety and clarity, and writes a CSV for 2 human raters with a Cohen's kappa report.
 
+- Demo gate: `scripts/demo_local.ps1` runs the API and frontend with Wi-Fi off (MOCK seed library by default; `-Model` uses the local classifier and Whisper). `-Check` runs the 4 demo journeys in `api/tests/test_e2e_demo.py` against the running API.
+
 ### Fixed (12 Dec 2026)
 - The coach no longer flags "the shame belongs to the person who did this" / "লজ্জা তার" as shaming. The shame detector now matches shaming phrases, not the bare word.
 
