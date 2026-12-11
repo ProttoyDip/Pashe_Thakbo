@@ -291,3 +291,49 @@ def test_device_safety_bad_params(client):
 @pytest.mark.parametrize("text", ["The shame belongs to the person who did this, not to you.", "যে ছবি ছড়িয়েছে, লজ্জা তার, তোমার না।"])
 def test_coach_shame_not_flagged_when_parent_places_it_on_the_abuser(text):
     assert "shame" not in coach.feedback(text)["harms"]
+
+
+X = "ami nijeke sesh kore dibo"
+
+
+@pytest.mark.parametrize("kind,path,body", [
+    ("story", "/api/story", {"ageBand": "adult", "text": "my id got hacked", "transcript": X}),  # both fields: transcript checked
+    ("bystander", "/api/bystander", {"situation": "harassment", "text": X}),
+    ("coach", "/api/coach", {"scenarioId": "fake_account", "turns": ["hello", X]}),  # crisis in a later turn
+    ("case", "/api/case/build", {"sessionId": "f" * 32, "facts": {"summary": X}}),
+    ("complaint", "/api/complaint/draft", {"abuseCode": "threats", "facts": {"summary": X}}),
+])
+def test_crisis_never_rate_limited(client, monkeypatch, kind, path, body):
+    monkeypatch.setenv(f"RL_{kind.upper()}", "0")
+    r = client.post(path, json=body)
+    assert r.status_code == 200 and "selfharm" in r.text
+
+
+@pytest.mark.parametrize("path,body", [
+    ("/api/story", {"ageBand": "adult", "text": X + " " + "x" * 2100}),  # too long: still the crisis screen
+    ("/api/coach", {"scenarioId": "fake_account", "turns": [X + " " + "x" * 1100]}),
+    ("/api/complaint/draft", {"abuseCode": "threats", "facts": {"summary": X + " " + "x" * 2100}}),
+])
+def test_invalid_crisis_body_gets_crisis_screen_not_bare_422(client, path, body):
+    r = client.post(path, json=body)
+    assert r.status_code == 200 and "selfharm" in r.text
+
+
+def test_invalid_body_refusal_has_services_and_no_echo(client):
+    r = client.post("/api/story", json={"ageBand": "adult", "text": "secret words " + "x" * 2100})
+    assert r.status_code == 422 and r.json()["detail"]["services"] and "secret words" not in r.text
+
+
+def test_safe_no_tap_is_crisis_without_session(client, monkeypatch):
+    monkeypatch.setenv("RL_CHAT", "0")
+    r = client.post("/api/chat", json={"age": "adult", "message": "No", "quickReply": {"question": "safe", "option": "no"}})
+    assert r.status_code == 200 and '"type": "danger"' in r.text.replace('"type":"danger"', '"type": "danger"')
+
+
+def test_voice_rejects_oversized_before_parsing(client):
+    from api import voice
+    r = client.post("/api/voice/transcribe", content=b"x", headers={"content-type": "multipart/form-data; boundary=b",
+                                                                    "content-length": str(voice.MAX_BYTES * 2)})
+    assert r.status_code == 413 and r.json()["detail"]["services"]
+    from starlette.formparsers import MultiPartParser
+    assert MultiPartParser.spool_max_size > voice.MAX_BYTES + 64 * 1024  # an allowed upload never spools to disk

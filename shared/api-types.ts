@@ -745,11 +745,15 @@ export interface components {
             abuseCode: "sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing";
             facts: components["schemas"]["DraftFacts"];
         };
-        /** ComplaintOut */
+        /**
+         * ComplaintOut
+         * @description `danger` set: show the crisis screen and nothing else (her words matched the crisis check).
+         */
         ComplaintOut: {
-            draft: components["schemas"]["Bi"];
-            sendTo: components["schemas"]["LegalService"];
-            note: components["schemas"]["Bi"];
+            draft?: components["schemas"]["Bi"] | null;
+            sendTo?: components["schemas"]["LegalService"] | null;
+            note?: components["schemas"]["Bi"] | null;
+            danger?: components["schemas"]["StoryDanger"] | null;
         };
         /**
          * DeviceSafetyOut

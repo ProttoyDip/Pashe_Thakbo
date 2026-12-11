@@ -1288,17 +1288,25 @@ components:
     ComplaintOut:
       properties:
         draft:
-          $ref: '#/components/schemas/Bi'
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
         sendTo:
-          $ref: '#/components/schemas/LegalService'
+          anyOf:
+          - $ref: '#/components/schemas/LegalService'
+          - type: 'null'
         note:
-          $ref: '#/components/schemas/Bi'
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
+        danger:
+          anyOf:
+          - $ref: '#/components/schemas/StoryDanger'
+          - type: 'null'
       type: object
-      required:
-      - draft
-      - sendTo
-      - note
       title: ComplaintOut
+      description: '`danger` set: show the crisis screen and nothing else (her words
+        matched the crisis check).'
     DeviceSafetyOut:
       properties:
         platform:

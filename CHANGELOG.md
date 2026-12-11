@@ -17,6 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Demo gate: `scripts/demo_local.ps1` runs the API and frontend with Wi-Fi off (MOCK seed library by default; `-Model` uses the local classifier and Whisper). `-Check` runs the 4 demo journeys in `api/tests/test_e2e_demo.py` against the running API.
 
 ### Fixed (12 Dec 2026)
+- Voice audio could be written to disk: Starlette spools multipart files over 1 MB to a temp file. Uploads now need a Content-Length within the cap and are rejected (413) before parsing, and file parts stay in memory.
+- Crisis-first gaps: a too-long or invalid body on any route now gets the crisis check (crisis screen, or a refusal with the numbers that never echoes her words) instead of a bare 422. `/api/complaint/draft` checks her words first. `/api/story` checks the text and the transcript when both are sent. The "No, I'm in danger" tap goes to the crisis screen without a session or a rate limit.
 - The coach no longer flags "the shame belongs to the person who did this" / "লজ্জা তার" as shaming. The shame detector now matches shaming phrases, not the bare word.
 
 ### Changed (law library v2, 12 Dec 2026)

@@ -305,7 +305,9 @@ def sources_in(lib, results) -> list:
 
 def danger_of(body):
     """(kind, child) when this turn must get the crisis screen: rules on the message, or the user said "danger"."""
-    return safety.danger(body.message) or (("danger", False) if body.safety == "danger" else None)
+    qr = getattr(body, "quickReply", None)
+    said = body.safety == "danger" or (qr is not None and qr.question == "safe" and qr.option == "no")  # "No, in danger" tap
+    return safety.danger(body.message) or (("danger", False) if said else None)
 
 
 def chat_stream(body, offline: bool, classify):
@@ -469,7 +471,7 @@ def protocol_turn(lib, s: dict, ctx: dict, body, text: str, offline: bool, class
 def story(body, offline: bool, classify_full) -> dict:
     """POST /api/story: crisis check first, then classify, then Listen + Validate + the first question. The route
     has checked the session; the protocol state is stored in it so /api/chat continues from here."""
-    raw = body.text or body.transcript or ""
+    raw = "\n".join(x for x in (body.text, body.transcript) if x)
     d = safety.danger(raw)
     out = {"label": None, "confidence": None, "action": None, "top3": [], "reflection": None, "validation": None,
            "nextQuestion": None, "danger": None}

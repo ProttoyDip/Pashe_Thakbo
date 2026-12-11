@@ -17,6 +17,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, StreamingResponse
+from starlette.formparsers import MultiPartParser
 from pydantic import BaseModel, ConfigDict, Field
 
 from api import agent, coach, limits, llm, mock, modes, safety, voice
@@ -538,9 +539,11 @@ class ComplaintIn(BaseModel):
 
 
 class ComplaintOut(BaseModel):
-    draft: Bi
-    sendTo: LegalService
-    note: Bi
+    """`danger` set: show the crisis screen and nothing else (her words matched the crisis check)."""
+    draft: Optional[Bi] = None
+    sendTo: Optional[LegalService] = None
+    note: Optional[Bi] = None
+    danger: Optional[StoryDanger] = None
 
 
 class SessionOut(BaseModel):
@@ -577,6 +580,22 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Pashe Thakbo API", version="0.2.0", lifespan=lifespan)
+# Starlette spools multipart file parts over 1 MB to a temp file; audio must stay in memory. With the body capped
+# below, a part can never reach this size, so nothing is written to disk.
+MultiPartParser.spool_max_size = voice.MAX_BYTES + 128 * 1024
+
+
+@app.middleware("http")
+async def voice_body_cap(request: Request, call_next):
+    """Audio must never touch disk and never be parsed past the cap: require Content-Length and reject over the
+    cap before Starlette reads the multipart body (uvicorn/h11 enforces that the body matches Content-Length)."""
+    if request.url.path == "/api/voice/transcribe" and request.method == "POST":
+        n = request.headers.get("content-length", "")
+        if not n.isdigit() or int(n) > voice.MAX_BYTES + 64 * 1024:
+            return JSONResponse({"detail": refusal("too_large", VOICE_TOO_LARGE)}, status_code=413)
+    return await call_next(request)
+
+
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST", "DELETE"],
                    allow_headers=["Content-Type"])
 
@@ -649,21 +668,42 @@ def rate_limit(kind: str, *keys: str, age: str = "adult") -> None:
         raise HTTPException(429, refusal("rate_limited", limits.MESSAGE, age), headers={"Retry-After": str(wait)})
 
 
+SSE_PATHS = ("/api/chat", "/api/coach", "/api/bystander")
+
+
+def _texts(x, out=None) -> list:
+    """Every string in a JSON body, for the crisis check (bounded: a body is at most a few MB)."""
+    out = [] if out is None else out
+    if isinstance(x, str):
+        out.append(x)
+    elif isinstance(x, dict):
+        for v in x.values():
+            _texts(v, out)
+    elif isinstance(x, list):
+        for v in x:
+            _texts(v, out)
+    return out
+
+
 @app.exception_handler(RequestValidationError)
 async def invalid_request(request: Request, exc: RequestValidationError):
-    """A chat body that fails validation (too long, a bad field) still gets the danger check and the numbers.
-    Other routes keep FastAPI's standard 422."""
-    if request.url.path != "/api/chat":
+    """A body that fails validation (too long, a bad field) on any route still gets the crisis check first, and the
+    refusal carries the numbers and never echoes her words. SSE routes answer a crisis as a stream, others as JSON."""
+    if not request.url.path.startswith("/api/"):
         return await request_validation_exception_handler(request, exc)
     body = exc.body if isinstance(exc.body, dict) else {}
-    age = body.get("age") if body.get("age") in ("adult", "under18") else "adult"
-    msg = body.get("message") if isinstance(body.get("message"), str) else ""
+    a = body.get("age") or body.get("ageBand")
+    age = a if a in ("adult", "under18") else "adult"
     if isinstance(exc.body, (bytes, str)):  # malformed JSON or a wrong content type: check the raw text
         msg = exc.body.decode("utf-8", "ignore") if isinstance(exc.body, bytes) else exc.body
-    d = safety.danger(msg[:4000]) or (("danger", False) if body.get("safety") == "danger" else None)
+    else:
+        msg = "\n".join(_texts(body))
+    d = safety.danger(msg[:8000]) or (("danger", False) if body.get("safety") == "danger" else None)
     if d:
-        return StreamingResponse(sse(agent.danger_events(d, age, None, is_mock(), count=False)), media_type="text/event-stream",
-                                 headers={"Cache-Control": "no-cache"})
+        ev = agent.danger_events(d, age, None, is_mock(), count=False)
+        if request.url.path in SSE_PATHS:
+            return StreamingResponse(sse(ev), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+        return JSONResponse({"danger": next(ev)})
     errors = [{"loc": list(e.get("loc", ())), "msg": e.get("msg", "")} for e in exc.errors()]  # never the input text
     return JSONResponse({"detail": {**refusal("invalid_request", INVALID, age), "errors": errors}}, status_code=422)
 
@@ -737,7 +777,7 @@ def chat(body: ChatIn, request: Request):
 def story(body: StoryIn, request: Request):
     """Story first: her own words (typed, or a transcript she edited). Crisis check first, then classify, then a
     reflection, a validation and the first protocol question. A danger story is never limited or refused."""
-    raw = body.text or body.transcript
+    raw = "\n".join(x for x in (body.text, body.transcript) if x)  # both, if she sent both: neither escapes the check
     if not raw:
         raise HTTPException(422, refusal("invalid_request", INVALID, body.ageBand))
     if not safety.danger(raw):
@@ -932,6 +972,10 @@ def case_next(body: modes.CaseNextIn):
 
 @app.post("/api/complaint/draft", response_model=ComplaintOut, responses={429: REFUSALS[429]})
 def complaint_draft(body: ComplaintIn, request: Request):
+    f = body.facts
+    d = safety.danger("\n".join(x for x in (f.summary, f.evidence, f.safety, f.platform) if x))
+    if d:  # crisis first: never limited or refused
+        return {"danger": next(agent.danger_events(d, "adult", None, is_mock()))}
     rate_limit("complaint", limits.client_ip(request))
     L.bump("complaint_drafted")
     return agent.complaint(lib(), body.abuseCode, body.facts.model_dump(by_alias=True))

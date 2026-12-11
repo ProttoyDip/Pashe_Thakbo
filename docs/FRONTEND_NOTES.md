@@ -321,3 +321,9 @@ The library v2 migration is approved but not applied yet. The API serves both th
 ## Reply eval (12 Dec 2026)
 
 The API contract is unchanged. `scripts/eval_replies.py` drives `/api/story`, `/api/bystander` and `/api/coach` with MOCK=1. One coach behaviour changed: a parent who says "the shame belongs to him" / "লজ্জা তার" now gets no `shame` entry in `harms`. See [EVAL.md](EVAL.md).
+
+## Review fixes (12 Dec 2026)
+
+- `POST /api/complaint/draft` may now return `{danger}` (the crisis screen, as in `/api/story`). `draft`, `sendTo` and `note` are optional in the type.
+- Any 422 on `/api/*` is `{detail: {code: "invalid_request", message, services, errors}}`. A crisis in an invalid body comes back as the danger reply: SSE on chat, coach and bystander, `{danger}` JSON elsewhere.
+- Voice uploads must send Content-Length (a browser `fetch` with `FormData` always does). Over 10 MB gets a 413 before upload parsing.
