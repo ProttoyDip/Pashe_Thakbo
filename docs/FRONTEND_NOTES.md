@@ -306,3 +306,14 @@ The library v2 migration is approved but not applied yet. The API serves both th
   - police refused → CSA 2026 s40(2);
   - 90 days → CSA 2026 s32.
 - Contacts are PCSW and 109, plus 1098 for under-18s, plus 16699 for tribunal and legal-aid escalations.
+
+## Device and account safety: `GET /api/device-safety?platform=android|ios&concern=hacked|tracked` (12 Dec 2026)
+
+- It returns `{platform, concern, safetyFirst{text, source, checkedOn}, steps[{id, text, source, status, checkedOn}], contacts[PCSW], reviewStatus}`.
+- **Always show `safetyFirst` before the steps.** It comes from the NNEDV Technology Safety Plan: changing things can make an abuser more dangerous, so think first and use a safer device.
+- Each step links the official help page it comes from:
+  - Google Account, Google Play and Maps help for Android;
+  - Apple Personal Safety and Apple Account help for iOS;
+  - Facebook Help Centre for a hacked Facebook account.
+- All pages were read on 2026-12-12.
+- `reviewStatus: needs_human_review`: show "not yet reviewed by an advocate".

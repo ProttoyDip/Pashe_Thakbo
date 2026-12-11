@@ -284,6 +284,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/device-safety": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Device Safety
+         * @description Account and device safety for a hacked or tracked phone. Safety first (NNEDV): changes can make an abuser
+         *     more dangerous, so think before changing things. Every step links the official help page it comes from.
+         */
+        get: operations["device_safety_api_device_safety_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/coach/scenarios": {
         parameters: {
             query?: never;
@@ -729,6 +750,33 @@ export interface components {
             draft: components["schemas"]["Bi"];
             sendTo: components["schemas"]["LegalService"];
             note: components["schemas"]["Bi"];
+        };
+        /**
+         * DeviceSafetyOut
+         * @description Show `safetyFirst` before any step, then the steps with their source links, then the PCSW contact.
+         */
+        DeviceSafetyOut: {
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "android" | "ios";
+            /**
+             * Concern
+             * @enum {string}
+             */
+            concern: "hacked" | "tracked";
+            safetyFirst: components["schemas"]["SafetyFirst"];
+            /** Steps */
+            steps: components["schemas"]["SafetyStep"][];
+            /** Contacts */
+            contacts: components["schemas"]["LegalService"][];
+            /**
+             * Reviewstatus
+             * @default needs_human_review
+             * @constant
+             */
+            reviewStatus: "needs_human_review";
         };
         /**
          * DraftFacts
@@ -1209,6 +1257,27 @@ export interface components {
             how: components["schemas"]["Bi"];
             /** @description For her to copy into the report; nothing is sent automatically */
             reportText: components["schemas"]["Bi"];
+        };
+        /** SafetyFirst */
+        SafetyFirst: {
+            text: components["schemas"]["Bi"];
+            source: components["schemas"]["SourceRef"];
+            /** Checkedon */
+            checkedOn?: string | null;
+        };
+        /** SafetyStep */
+        SafetyStep: {
+            /** Id */
+            id: string;
+            text: components["schemas"]["Bi"];
+            source: components["schemas"]["SourceRef"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "general" | "under_review" | "outdated" | "missing_source";
+            /** Checkedon */
+            checkedOn?: string | null;
         };
         /** SayInstead */
         SayInstead: {
@@ -2161,6 +2230,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    device_safety_api_device_safety_get: {
+        parameters: {
+            query: {
+                platform: "android" | "ios";
+                concern: "hacked" | "tracked";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceSafetyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

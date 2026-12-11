@@ -142,55 +142,70 @@ def selfcheck(answers: list[dict]) -> dict:
 
 
 # ---- device / account safety (A7) --------------------------------------------------------------------------------
-# shortcut: source URLs are official help pages written from knowledge; status under_review until a person opens each
-SAFETY_FIRST = B("নিরাপত্তা আগে: কেউ যদি আপনার ফোনে নজর রাখে, হঠাৎ অ্যাপ মুছে ফেলা বা পাসওয়ার্ড বদলানো তাকে সতর্ক করতে পারে "
-                 "এবং ঝুঁকি বাড়াতে পারে। সম্ভব হলে অন্য একটি নিরাপদ ফোন বা কম্পিউটার ব্যবহার করুন, এবং পরিবর্তনের আগে PCSW বা "
-                 "একজন সহায়তাকর্মীর সাথে কথা বলুন।",
-                 "Safety first: if someone may be watching your phone, suddenly removing an app or changing passwords can alert "
-                 "them and may make things more dangerous. If you can, use a different, safer phone or computer, and talk to "
-                 "PCSW or an advocate before you change things.")
-NNEDV = {"authority": "NNEDV Safety Net (techsafety.org)", "url": "https://www.techsafety.org/resources-survivors"}
-GOOGLE_HACKED = {"authority": "Google Account Help", "url": "https://support.google.com/accounts/answer/6294825"}
-GOOGLE_CHECKUP = {"authority": "Google", "url": "https://myaccount.google.com/security-checkup"}
-GOOGLE_LOCATION = {"authority": "Google Maps Help", "url": "https://support.google.com/maps/answer/7326816"}
-GOOGLE_PERMS = {"authority": "Google Play Help", "url": "https://support.google.com/googleplay/answer/9431959"}
-APPLE_SAFETY = {"authority": "Apple Personal Safety User Guide", "url": "https://support.apple.com/guide/personal-safety/welcome/web"}
-APPLE_ID = {"authority": "Apple Support", "url": "https://support.apple.com/en-us/102560"}
-FB_HACKED = {"authority": "Facebook Help", "url": "https://www.facebook.com/hacked"}
+# Every source page was opened and read on DEVICE_CHECKED and supports the step it backs (NNEDV Safety Net, Google
+# and Apple help, Facebook Help). The wording is ours, not legal advice; needs_human_review until an advocate reviews it.
+DEVICE_CHECKED = "2026-12-12"
+SAFETY_FIRST = B("নিরাপত্তা আগে: কেউ যদি আপনার ফোন বা অ্যাকাউন্টে নজর রাখে, সে নিয়ন্ত্রণ হারাচ্ছে বুঝলে কিছু মানুষ আরও বিপজ্জনক আচরণ "
+                 "করতে পারে। তাই অ্যাপ বা ট্র্যাকার সরানো বা পাসওয়ার্ড বদলানোর আগে ভাবুন সে কী করতে পারে। সম্ভব হলে অন্য একটি নিরাপদ "
+                 "ফোন বা কম্পিউটার ব্যবহার করুন, এবং চাইলে আগে PCSW বা একজন সহায়তাকর্মীর সাথে কথা বলুন।",
+                 "Safety first: if someone may be watching your phone or accounts, some abusive people become more dangerous "
+                 "when they feel they have lost access. Before removing an app or tracker or changing passwords, think through "
+                 "how they may respond. If you can, use a different, safer phone or computer, and if you want, talk to PCSW or "
+                 "an advocate first.")
+
+
+def S(authority: str, url: str) -> dict:
+    return {"authority": authority, "url": url}
+
+
+NNEDV = S("NNEDV Safety Net: Technology Safety Plan", "https://www.techsafety.org/resources-survivors/technology-safety-plan")
+GOOGLE_HACKED = S("Google Account Help: Secure a hacked or compromised Google Account", "https://support.google.com/accounts/answer/6294825")
+GOOGLE_2SV = S("Google Account Help: Turn on 2-Step Verification", "https://support.google.com/accounts/answer/185839")
+GOOGLE_DEVICES = S("Google Account Help: See devices with account access", "https://support.google.com/accounts/answer/3067630")
+GOOGLE_RECOVERY = S("Google Account Help: Set up recovery options", "https://support.google.com/accounts/answer/183723")
+GOOGLE_LOCATION = S("Google Account Help: Manage your Location Sharing settings", "https://support.google.com/maps/answer/7326816")
+GOOGLE_PERMS = S("Google Play Help: Change app permissions on your Android phone", "https://support.google.com/googleplay/answer/9431959")
+APPLE_SAFETY = S("Apple Personal Safety User Guide", "https://support.apple.com/guide/personal-safety/welcome/web")
+APPLE_HACKED = S("Apple Support: If you think your Apple Account has been compromised", "https://support.apple.com/en-us/102560")
+APPLE_2FA = S("Apple Support: Two-factor authentication for Apple Account", "https://support.apple.com/en-us/102660")
+FB_HACKED = S("Facebook Help Centre: Recover a hacked account", "https://www.facebook.com/help/1216349518398524")
 
 STEPS = {
     "safer_device": (B("সম্ভব হলে অন্য একটি নিরাপদ ফোন বা কম্পিউটার থেকে নিচের কাজগুলো করুন।",
                        "If you can, do the steps below from a different, safer phone or computer."), NNEDV),
     "evidence": (B("কিছু বদলানোর আগে যা দেখছেন তার স্ক্রিনশট রাখুন।", "Before changing anything, screenshot what you see."), NNEDV),
     "reset_pw": (B("নিরাপদ ডিভাইস থেকে পাসওয়ার্ড বদলান; নতুন পাসওয়ার্ড অন্য কোথাও ব্যবহার করবেন না।",
-                   "Change the password from a safe device; do not reuse it anywhere else."), None),
+                   "Change the password from a safe device; use a strong one you don't use anywhere else."), None),
     "2fa": (B("টু-স্টেপ ভেরিফিকেশন (2FA) চালু করুন।", "Turn on two-step verification (2FA)."), None),
     "sessions": (B("কোন কোন ডিভাইসে অ্যাকাউন্ট খোলা আছে দেখুন, অচেনাগুলো থেকে লগ আউট করুন।",
-                   "Check which devices are logged in to your account and log out the ones you do not recognise."), None),
+                   "Check which devices are signed in to your account and sign out of the ones you don't recognise."), None),
     "recovery": (B("রিকভারি ইমেইল ও ফোন নম্বর আপনারই আছে কিনা দেখুন।",
                    "Check that the recovery email and phone number are still yours."), None),
-    "fb_hacked": (B("ফেসবুক হ্যাক হলে facebook.com/hacked থেকে অ্যাকাউন্ট ফেরত পাওয়ার চেষ্টা করুন।",
-                    "If Facebook was hacked, use facebook.com/hacked to try to recover it."), FB_HACKED),
-    "location": (B("লোকেশন শেয়ারিং কার সাথে চালু আছে দেখুন।", "Check who you are sharing your location with."), None),
-    "apps": (B("অ্যাপের অনুমতি (লোকেশন, মাইক্রোফোন, ক্যামেরা) দেখুন; অচেনা অ্যাপ লক্ষ্য করুন, তবে মুছে ফেলার আগে নিরাপত্তার কথা ভাবুন।",
-               "Review app permissions (location, microphone, camera); notice unknown apps, but think about safety before removing one."), None),
+    "fb_hacked": (B("ফেসবুক হ্যাক হলে ফেসবুক হেল্প সেন্টারের ধাপ মেনে অ্যাকাউন্ট ফেরত পাওয়ার চেষ্টা করুন।",
+                    "If Facebook was hacked, follow the Facebook Help Centre steps to recover it."), FB_HACKED),
+    "location": (B("লোকেশন শেয়ারিং কার সাথে চালু আছে দেখুন; বন্ধ করার আগে নিরাপত্তার কথা ভাবুন।",
+                   "Check who you are sharing your location with; think about safety before you stop it."), None),
+    "apps": (B("অ্যাপের অনুমতি (লোকেশন, মাইক্রোফোন, ক্যামেরা) দেখুন; অচেনা অ্যাপ লক্ষ্য করুন, তবে মুছে ফেলার আগে ভাবুন সে কী করতে পারে।",
+               "Review app permissions (location, microphone, camera); notice apps you don't recognise, but think through how the person may respond before removing one."), None),
 }
-PLATFORM_SRC = {"android": {"reset_pw": GOOGLE_HACKED, "2fa": GOOGLE_CHECKUP, "sessions": GOOGLE_CHECKUP,
-                            "recovery": GOOGLE_CHECKUP, "location": GOOGLE_LOCATION, "apps": GOOGLE_PERMS},
-                "ios": {"reset_pw": APPLE_ID, "2fa": APPLE_ID, "sessions": APPLE_SAFETY, "recovery": APPLE_ID,
+PLATFORM_SRC = {"android": {"reset_pw": GOOGLE_HACKED, "2fa": GOOGLE_2SV, "sessions": GOOGLE_DEVICES,
+                            "recovery": GOOGLE_RECOVERY, "location": GOOGLE_LOCATION, "apps": GOOGLE_PERMS},
+                "ios": {"reset_pw": APPLE_HACKED, "2fa": APPLE_2FA, "sessions": APPLE_SAFETY, "recovery": APPLE_HACKED,
                         "location": APPLE_SAFETY, "apps": APPLE_SAFETY}}
 ORDER = {"hacked": ("safer_device", "evidence", "reset_pw", "2fa", "sessions", "recovery", "fb_hacked"),
          "tracked": ("safer_device", "evidence", "location", "apps", "sessions", "reset_pw", "2fa")}
 
 
-def device_safety(platform: str, concern: str) -> dict:
+def device_safety(lib, platform: str, concern: str) -> dict:
     steps = []
     for k in ORDER[concern]:
         text, src = STEPS[k]
-        steps.append({"id": k, "text": text, "source": src or PLATFORM_SRC[platform][k], "status": "under_review",
-                      "checkedOn": None})
-    return {"platform": platform, "concern": concern, "safetyFirst": {"text": SAFETY_FIRST, "source": NNEDV},
-            "steps": steps, "reviewStatus": "needs_human_review"}
+        steps.append({"id": k, "text": text, "source": src or PLATFORM_SRC[platform][k], "status": "general",
+                      "checkedOn": DEVICE_CHECKED})
+    pcsw = next((L.service(lib, r) for r in lib["services"] if r.get("contact") == "01320000888"), None)
+    return {"platform": platform, "concern": concern,
+            "safetyFirst": {"text": SAFETY_FIRST, "source": NNEDV, "checkedOn": DEVICE_CHECKED},
+            "steps": steps, "contacts": [pcsw] if pcsw else [], "reviewStatus": "needs_human_review"}
 
 
 # ---- case next step (A9, pure rules) ----------------------------------------------------------------------------

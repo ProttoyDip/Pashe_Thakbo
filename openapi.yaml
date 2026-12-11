@@ -423,6 +423,47 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/device-safety:
+    get:
+      summary: Device Safety
+      description: 'Account and device safety for a hacked or tracked phone. Safety
+        first (NNEDV): changes can make an abuser
+
+        more dangerous, so think before changing things. Every step links the official
+        help page it comes from.'
+      operationId: device_safety_api_device_safety_get
+      parameters:
+      - name: platform
+        in: query
+        required: true
+        schema:
+          enum:
+          - android
+          - ios
+          type: string
+          title: Platform
+      - name: concern
+        in: query
+        required: true
+        schema:
+          enum:
+          - hacked
+          - tracked
+          type: string
+          title: Concern
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceSafetyOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/coach/scenarios:
     get:
       summary: Coach Scenarios
@@ -1258,6 +1299,47 @@ components:
       - sendTo
       - note
       title: ComplaintOut
+    DeviceSafetyOut:
+      properties:
+        platform:
+          type: string
+          enum:
+          - android
+          - ios
+          title: Platform
+        concern:
+          type: string
+          enum:
+          - hacked
+          - tracked
+          title: Concern
+        safetyFirst:
+          $ref: '#/components/schemas/SafetyFirst'
+        steps:
+          items:
+            $ref: '#/components/schemas/SafetyStep'
+          type: array
+          title: Steps
+        contacts:
+          items:
+            $ref: '#/components/schemas/LegalService'
+          type: array
+          title: Contacts
+        reviewStatus:
+          type: string
+          const: needs_human_review
+          title: Reviewstatus
+          default: needs_human_review
+      type: object
+      required:
+      - platform
+      - concern
+      - safetyFirst
+      - steps
+      - contacts
+      title: DeviceSafetyOut
+      description: Show `safetyFirst` before any step, then the steps with their source
+        links, then the PCSW contact.
     DraftFacts:
       properties:
         summary:
@@ -2190,6 +2272,52 @@ components:
       - how
       - reportText
       title: ReportPackItem
+    SafetyFirst:
+      properties:
+        text:
+          $ref: '#/components/schemas/Bi'
+        source:
+          $ref: '#/components/schemas/SourceRef'
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Checkedon
+      type: object
+      required:
+      - text
+      - source
+      title: SafetyFirst
+    SafetyStep:
+      properties:
+        id:
+          type: string
+          title: Id
+        text:
+          $ref: '#/components/schemas/Bi'
+        source:
+          $ref: '#/components/schemas/SourceRef'
+        status:
+          type: string
+          enum:
+          - verified
+          - general
+          - under_review
+          - outdated
+          - missing_source
+          title: Status
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Checkedon
+      type: object
+      required:
+      - id
+      - text
+      - source
+      - status
+      title: SafetyStep
     SayInstead:
       properties:
         insteadOf:

@@ -267,3 +267,22 @@ def test_case_next_drops_a_legal_claim_without_its_row():
     lb = L.load(offline=True)
     no_row = {**lb, "laws": [r for r in lb["laws"] if r.get("section") != "s40(2)"]}
     assert modes.case_next(no_row, "police_refused", 0, "threats", "adult")["escalate"] is None
+
+
+# ---- device / account safety ----
+@pytest.mark.parametrize("platform", ["android", "ios"])
+@pytest.mark.parametrize("concern", ["hacked", "tracked"])
+def test_device_safety(client, platform, concern):
+    j = client.get("/api/device-safety", params={"platform": platform, "concern": concern}).json()
+    assert j["safetyFirst"]["source"]["url"].startswith("https://www.techsafety.org/")
+    assert "think through" in j["safetyFirst"]["text"]["en"] and j["steps"][0]["id"] == "safer_device"
+    assert all(s["source"]["url"].startswith("https://") and s["checkedOn"] and s["status"] == "general" for s in j["steps"])
+    host = "support.google.com" if platform == "android" else "support.apple.com"
+    assert any(host in s["source"]["url"] for s in j["steps"])
+    assert ("fb_hacked" in [s["id"] for s in j["steps"]]) == (concern == "hacked")
+    assert j["contacts"][0]["phone"] == "01320000888" and j["reviewStatus"] == "needs_human_review"
+
+
+def test_device_safety_bad_params(client):
+    assert client.get("/api/device-safety", params={"platform": "windows", "concern": "hacked"}).status_code == 422
+    assert client.get("/api/device-safety", params={"platform": "ios"}).status_code == 422

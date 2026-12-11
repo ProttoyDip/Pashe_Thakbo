@@ -11,7 +11,7 @@ from typing import Annotated, Literal, Optional
 import httpx
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, File, Form, HTTPException, Path, Request, Response, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Path, Query, Request, Response, UploadFile
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -420,6 +420,31 @@ class CaseNextOut(BaseModel):
     contacts: list[LegalService]
 
 
+# ---- device / account safety ----
+class SafetyStep(BaseModel):
+    id: str
+    text: Bi
+    source: SourceRef
+    status: Status
+    checkedOn: Optional[str] = None
+
+
+class SafetyFirst(BaseModel):
+    text: Bi
+    source: SourceRef
+    checkedOn: Optional[str] = None
+
+
+class DeviceSafetyOut(BaseModel):
+    """Show `safetyFirst` before any step, then the steps with their source links, then the PCSW contact."""
+    platform: Literal["android", "ios"]
+    concern: Literal["hacked", "tracked"]
+    safetyFirst: SafetyFirst
+    steps: list[SafetyStep]
+    contacts: list[LegalService]
+    reviewStatus: Literal["needs_human_review"] = "needs_human_review"
+
+
 # ---- parent practice coach ----
 class CoachScenario(BaseModel):
     id: str
@@ -822,6 +847,14 @@ def bystander(body: modes.BystanderIn, request: Request):
     if not (body.text and safety.danger(body.text)):
         rate_limit("bystander", limits.client_ip(request), age=body.ageBand)
     return StreamingResponse(sse(bystander_events(body)), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/device-safety", response_model=DeviceSafetyOut)
+def device_safety(platform: Literal["android", "ios"] = Query(...), concern: Literal["hacked", "tracked"] = Query(...)):
+    """Account and device safety for a hacked or tracked phone. Safety first (NNEDV): changes can make an abuser
+    more dangerous, so think before changing things. Every step links the official help page it comes from."""
+    L.bump("device_safety_shown")
+    return modes.device_safety(lib(), platform, concern)
 
 
 @app.get("/api/coach/scenarios", response_model=list[CoachScenario])
