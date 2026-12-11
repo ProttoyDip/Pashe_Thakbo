@@ -9,7 +9,7 @@
 | A child (under 18) is at risk | **1098** (Child Helpline) | 24/7 |
 | Online harassment of women | **Police Cyber Support for Women (PCSW): 01320-000888** | Check the official PCSW page |
 | Emotional support | **Kaan Pete Roi** · see [findahelpline.com/countries/bd](https://findahelpline.com/countries/bd) | 3pm–3am |
-| Free legal aid | **NLASO** (national legal aid helpline 16430) · **BLAST** | Office hours |
+| Free legal aid | **NLASO** (national legal aid helpline 16699) · **BLAST** | Office hours |
 | Remove intimate images (18+) | [StopNCII.org](https://stopncii.org) | Online |
 | Remove images of someone under 18 | [Take It Down](https://takeitdown.ncmec.org) | Online |
 

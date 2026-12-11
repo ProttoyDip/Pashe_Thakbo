@@ -56,6 +56,14 @@ class Verified(BaseModel):
     source: Optional[SourceRef] = None
     checkedOn: Optional[str] = None
     reviewedBy: Optional[str] = None
+    reviewStatus: Optional[Literal["needs_human_review", "approved", "rejected"]] = Field(
+        None, description="Library v2: needs_human_review = show 'confirm with a lawyer / not yet verified'. "
+                          "null on rows from before library v2.")
+
+
+class Quote(BaseModel):
+    bn: Optional[str] = None
+    en: Optional[str] = None
 
 
 class Step(Verified):
@@ -69,7 +77,12 @@ class Law(Verified):
     name: str
     section: Optional[str] = None
     summary: Bi
-    maxPenalty: Optional[str] = None
+    maxPenalty: Optional[str] = Field(None, description="Copied from the official text (its language), or null")
+    abuseCode: Optional[AbuseCode] = Field(None, description="null for procedure and referral rows (every type)")
+    kind: Literal["offence", "definition", "remedy", "procedure", "referral", "note"] = "offence"
+    ageBand: Literal["any", "under18"] = "any"
+    quote: Optional[Quote] = Field(None, description="Exact words of the law (<= 40 words, … where cut); bn or en")
+    sourceUrl: Optional[str] = None
 
 
 class LegalService(Verified):
@@ -141,6 +154,7 @@ class PlanOut(BaseModel):
     abuseCode: AbuseCode
     steps: list[Step]
     laws: list[Law]
+    procedure: list[Law] = Field([], description="How to file: the same rows for every type (library v2)")
     services: list[LegalService]
 
 

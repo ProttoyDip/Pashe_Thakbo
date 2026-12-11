@@ -86,7 +86,7 @@ Notes:
 
 The core of it is one line: ``fetch(`${url}/rest/v1/${view}?select=*`, …)`` becomes ``fetch(`${api}/api/legal/${view}`)``. Library rows without a source come back as `status: "missing_source"`, and your `isPublishable` already hides them.
 
-**Seed vs library:** [SEED_RECONCILE.md](SEED_RECONCILE.md) checks every law, claim, phone number and URL in your seed against the live library. Two laws conflict: CSO 2025 vs CSA 2026, and PDPO 2025 vs PDP Act 2026. Several numbers are not in the library yet: 16699, BLAST, ASK, 333, CIRT and Kaan Pete Roi's phone.
+**Seed vs library:** [SEED_RECONCILE.md](SEED_RECONCILE.md) checks every law, claim, phone number and URL in your seed against the live library. Two laws conflict: CSO 2025 vs CSA 2026, and PDPO 2025 vs PDP Act 2026. Library v2 adds NLASO 16699, the CID Cyber Police Centre (01320010146/47/48) and DMP cyber 01320046470, all sourced and checked 2026-12-12. Still not in the library: BLAST, ASK, 333, CIRT and Kaan Pete Roi's phone.
 
 The gateway will also serve library rows for the chat flow:
 
@@ -195,3 +195,16 @@ The backend does this for every crisis pattern and input, and tests each crisis 
 - Quick exit: the header button (`QuickExitButton`) plus the Esc shortcut. It clears `sessionStorage` and uses `location.replace`.
 - The crisis check runs before scrubbing and classification (`ChatExperience.tsx:182`). There is also the safety-check "danger" answer, the still emergency page (`/emergency`), and static numbers in `lib/emergency.ts` that work offline.
 - No login. The one-tap Clear sheet in the chat. Bangla by default with an English switch.
+
+## Library v2 fields (12 Dec 2026)
+
+The library v2 migration is approved but not applied yet. The API serves both the old and the new schema, so code written against these fields works before and after the switch.
+
+- `Law.kind`: `offence | definition | remedy | procedure | referral | note`. `plan.laws` holds only offence, definition and remedy rows for the chosen type.
+- `plan.procedure`: the "how to file" rows. They are the same for every type, so show them under every plan.
+- `Law.abuseCode` is null on procedure and referral rows.
+- `Law.ageBand` is `any | under18`. Under-18 rows appear only when `age = under18`.
+- `Law.quote {bn?, en?}`: the exact words of the law, at most 40 words, with … where text is cut. Show it as a quote and link `sourceUrl`.
+- `reviewStatus` is on every Step, Law and Service. When it is `needs_human_review`, show "confirm with a lawyer / not yet verified".
+- A step with no source but `needs_human_review` comes back as `status: under_review`. Show it behind the review notice; don't hide it.
+- Helplines in the library: NLASO **16699**, CID Cyber Police Centre 01320010146 (also 01320010147, 01320010148, cyber@police.gov.bd), DMP cyber 01320046470 and PCSW 01320000888. All are sourced and checked on 2026-12-12.

@@ -97,14 +97,17 @@ def _source(lib, sid):
     return next((s for s in lib["sources"] if s["id"] == sid), None) if sid else None
 
 
-def verified(lib, sid) -> dict:
-    """status is "general" only with a source URL and a check date, else "missing_source" (frontend hides it)."""
+def verified(lib, sid, review: str | None = None) -> dict:
+    """status is "general" only with a source URL and a check date. Without one: "under_review" when a person still has
+    to review the row (frontend shows it behind a review notice), else "missing_source" (frontend hides it).
+    reviewStatus is the library's review_status (library v2; None on the old schema): needs_human_review = show
+    "confirm with a lawyer"."""
     s = _source(lib, sid)
     ok = bool(s and s.get("url") and s.get("last_checked"))
-    return {"status": "general" if ok else "missing_source",
+    return {"status": "general" if ok else "under_review" if review == "needs_human_review" else "missing_source",
             "source": {"authority": s.get("publisher") or s["title"], "url": s["url"]} if s and s.get("url") else None,
             "checkedOn": s.get("last_checked") if s else None,
-            "reviewedBy": s.get("checked_by") if s else None}
+            "reviewedBy": s.get("checked_by") if s else None, "reviewStatus": review}
 
 
 def source_event(lib, sid) -> dict | None:
@@ -120,13 +123,22 @@ def card(r) -> dict:
 
 
 def step(lib, r) -> dict:
-    return {"id": r["id"], "order": r["step_order"], "text": bi(r["text_bn"], r["text_en"]), **verified(lib, r["source_id"])}
+    return {"id": r["id"], "order": r["step_order"], "text": bi(r["text_bn"], r["text_en"]),
+            **verified(lib, r["source_id"], r.get("review_status"))}
+
+
+# library v2 columns; the defaults are what a row on the old schema means
+def kind(r) -> str:
+    return r.get("kind") or ("procedure" if r.get("abuse_code") == "procedure" else "offence")
 
 
 def law(lib, r) -> dict:
+    q = {"bn": r.get("quote_bn"), "en": r.get("quote_en")} if r.get("quote_bn") or r.get("quote_en") else None
     return {"id": r["id"], "name": r["law_name"], "section": r.get("section"),
             "summary": bi(r.get("summary_bn"), r.get("summary_en")), "maxPenalty": r.get("max_penalty"),
-            **verified(lib, r["source_id"])}
+            "abuseCode": r.get("abuse_code") if r.get("abuse_code") != "procedure" else None, "kind": kind(r),
+            "ageBand": r.get("age_band") or "any", "quote": q, "sourceUrl": r.get("source_url"),
+            **verified(lib, r["source_id"], r.get("review_status"))}
 
 
 def service(lib, r) -> dict:
@@ -136,7 +148,7 @@ def service(lib, r) -> dict:
             "provides": bi(None, r["best_for"]) if r.get("best_for") else None,
             "phone": None if url or not c else c, "website": c if url else None, "email": None,
             "hours": bi(None, r["hours"]) if r.get("hours") else None, "ageBand": r.get("age_band") or "any",
-            **verified(lib, r.get("source_id"))}
+            **verified(lib, r.get("source_id"), r.get("review_status"))}
 
 
 def cards(lib) -> list:
@@ -152,15 +164,19 @@ def plan(lib, code: str, who: str, age: str) -> dict:
     aud = ("both", "family") if who == "other" else ("both",)
     steps = [step(lib, r) for r in lib["steps"]
              if r["abuse_code"] == code and r["audience"] in aud and r["age_band"] in ("any", age)]
-    return {"abuseCode": code, "steps": sorted(steps, key=lambda s: s["order"]),
-            "laws": [law(lib, r) for r in lib["laws"] if r["abuse_code"] == code],
-            "services": services_for(lib, age)}
+    laws = [law(lib, r) for r in lib["laws"] if r.get("abuse_code") == code and kind(r) in PLAN_KINDS
+            and (r.get("age_band") or "any") in ("any", age)]
+    return {"abuseCode": code, "steps": sorted(steps, key=lambda s: s["order"]), "laws": laws,
+            "procedure": procedure(lib), "services": services_for(lib, age)}
+
+
+PLAN_KINDS = ("offence", "definition", "remedy")  # 'note' (background) and 'referral' rows are not part of a plan
 
 
 def procedure(lib) -> list:
-    """"How to file" rows shown for every abuse type (laws with abuse_code "procedure", library v2), sourced only.
-    [] until those rows are approved into the library."""
-    return [x for x in (law(lib, r) for r in lib["laws"] if r["abuse_code"] == "procedure") if x["status"] == "general"]
+    """"How to file" rows, the same for every abuse type: kind 'procedure' (library v2; no abuse_code) or, on the old
+    schema, abuse_code 'procedure'. Sourced rows only."""
+    return [x for x in (law(lib, r) for r in lib["laws"] if kind(r) == "procedure") if x["status"] == "general"]
 
 
 def danger_services(lib, age: str, child: bool = False) -> list:
@@ -179,11 +195,13 @@ def entries(lib) -> list:
     for r in lib["laws"]:
         title = " ".join(x for x in (r["law_name"], r.get("section")) if x)
         mp = r.get("max_penalty")
-        out.append({"id": f"law-{r['id']}", "topicIds": [TOPIC.get(r["abuse_code"], r["abuse_code"])], "categoryId": None,
-                    "rightId": None, "audience": "all", "title": bi(title, title),
-                    "claim": bi(r.get("summary_bn"), r.get("summary_en")),
+        code = r.get("abuse_code")
+        out.append({"id": f"law-{r['id']}", "topicIds": [TOPIC.get(code, code)] if code and code != "procedure" else [],
+                    "categoryId": "reporting" if kind(r) == "procedure" else None,
+                    "rightId": None, "audience": "under18" if r.get("age_band") == "under18" else "all",
+                    "title": bi(title, title), "claim": bi(r.get("summary_bn"), r.get("summary_en")),
                     "appliesTo": bi(f"সর্বোচ্চ শাস্তি: {mp}", f"Maximum penalty: {mp}") if mp else None, "steps": None,
-                    **verified(lib, r["source_id"])})
+                    **verified(lib, r["source_id"], r.get("review_status"))})
     for r in lib["steps"]:
         if r["audience"] == "family":
             continue
@@ -191,7 +209,7 @@ def entries(lib) -> list:
                     "categoryId": None, "rightId": None, "audience": "all" if r["age_band"] == "any" else r["age_band"],
                     "title": names.get(r["abuse_code"], bi(r["abuse_code"], r["abuse_code"])),
                     "claim": bi(r["text_bn"], r["text_en"]), "appliesTo": None, "steps": None,
-                    **verified(lib, r["source_id"])})
+                    **verified(lib, r["source_id"], r.get("review_status"))})
     return out
 
 

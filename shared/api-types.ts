@@ -366,6 +366,11 @@ export interface components {
             checkedOn?: string | null;
             /** Reviewedby */
             reviewedBy?: string | null;
+            /**
+             * Reviewstatus
+             * @description Library v2: needs_human_review = show 'confirm with a lawyer / not yet verified'. null on rows from before library v2.
+             */
+            reviewStatus?: ("needs_human_review" | "approved" | "rejected") | null;
             /** Id */
             id: string;
             answer: components["schemas"]["Bi"];
@@ -429,6 +434,11 @@ export interface components {
             checkedOn?: string | null;
             /** Reviewedby */
             reviewedBy?: string | null;
+            /**
+             * Reviewstatus
+             * @description Library v2: needs_human_review = show 'confirm with a lawyer / not yet verified'. null on rows from before library v2.
+             */
+            reviewStatus?: ("needs_human_review" | "approved" | "rejected") | null;
             /** Id */
             id: string;
             /** Name */
@@ -436,8 +446,32 @@ export interface components {
             /** Section */
             section?: string | null;
             summary: components["schemas"]["Bi"];
-            /** Maxpenalty */
+            /**
+             * Maxpenalty
+             * @description Copied from the official text (its language), or null
+             */
             maxPenalty?: string | null;
+            /**
+             * Abusecode
+             * @description null for procedure and referral rows (every type)
+             */
+            abuseCode?: ("sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing") | null;
+            /**
+             * Kind
+             * @default offence
+             * @enum {string}
+             */
+            kind: "offence" | "definition" | "remedy" | "procedure" | "referral" | "note";
+            /**
+             * Ageband
+             * @default any
+             * @enum {string}
+             */
+            ageBand: "any" | "under18";
+            /** @description Exact words of the law (<= 40 words, … where cut); bn or en */
+            quote?: components["schemas"]["Quote"] | null;
+            /** Sourceurl */
+            sourceUrl?: string | null;
         };
         /** LegalDocument */
         LegalDocument: {
@@ -451,6 +485,11 @@ export interface components {
             checkedOn?: string | null;
             /** Reviewedby */
             reviewedBy?: string | null;
+            /**
+             * Reviewstatus
+             * @description Library v2: needs_human_review = show 'confirm with a lawyer / not yet verified'. null on rows from before library v2.
+             */
+            reviewStatus?: ("needs_human_review" | "approved" | "rejected") | null;
             /** Id */
             id: string;
             name: components["schemas"]["Bi"];
@@ -471,6 +510,11 @@ export interface components {
             checkedOn?: string | null;
             /** Reviewedby */
             reviewedBy?: string | null;
+            /**
+             * Reviewstatus
+             * @description Library v2: needs_human_review = show 'confirm with a lawyer / not yet verified'. null on rows from before library v2.
+             */
+            reviewStatus?: ("needs_human_review" | "approved" | "rejected") | null;
             /** Id */
             id: string;
             /** Topicids */
@@ -508,6 +552,12 @@ export interface components {
              * @default null
              */
             reviewedBy: string | null;
+            /**
+             * Reviewstatus
+             * @description Library v2: needs_human_review = show 'confirm with a lawyer / not yet verified'. null on rows from before library v2.
+             * @default null
+             */
+            reviewStatus: ("needs_human_review" | "approved" | "rejected") | null;
             /** Id */
             id: string;
             name: components["schemas"]["Bi"];
@@ -569,6 +619,12 @@ export interface components {
             steps: components["schemas"]["Step"][];
             /** Laws */
             laws: components["schemas"]["Law"][];
+            /**
+             * Procedure
+             * @description How to file: the same rows for every type (library v2)
+             * @default []
+             */
+            procedure: components["schemas"]["Law"][];
             /** Services */
             services: components["schemas"]["LegalService"][];
         };
@@ -606,6 +662,13 @@ export interface components {
             /** Option */
             option: string;
         };
+        /** Quote */
+        Quote: {
+            /** Bn */
+            bn?: string | null;
+            /** En */
+            en?: string | null;
+        };
         /** SessionOut */
         SessionOut: {
             /** Sessionid */
@@ -630,6 +693,11 @@ export interface components {
             checkedOn?: string | null;
             /** Reviewedby */
             reviewedBy?: string | null;
+            /**
+             * Reviewstatus
+             * @description Library v2: needs_human_review = show 'confirm with a lawyer / not yet verified'. null on rows from before library v2.
+             */
+            reviewStatus?: ("needs_human_review" | "approved" | "rejected") | null;
             /** Id */
             id: string;
             /** Order */

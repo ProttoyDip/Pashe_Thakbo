@@ -602,6 +602,17 @@ components:
           - type: string
           - type: 'null'
           title: Reviewedby
+        reviewStatus:
+          anyOf:
+          - type: string
+            enum:
+            - needs_human_review
+            - approved
+            - rejected
+          - type: 'null'
+          title: Reviewstatus
+          description: 'Library v2: needs_human_review = show ''confirm with a lawyer
+            / not yet verified''. null on rows from before library v2.'
         id:
           type: string
           title: Id
@@ -728,6 +739,17 @@ components:
           - type: string
           - type: 'null'
           title: Reviewedby
+        reviewStatus:
+          anyOf:
+          - type: string
+            enum:
+            - needs_human_review
+            - approved
+            - rejected
+          - type: 'null'
+          title: Reviewstatus
+          description: 'Library v2: needs_human_review = show ''confirm with a lawyer
+            / not yet verified''. null on rows from before library v2.'
         id:
           type: string
           title: Id
@@ -746,6 +768,50 @@ components:
           - type: string
           - type: 'null'
           title: Maxpenalty
+          description: Copied from the official text (its language), or null
+        abuseCode:
+          anyOf:
+          - type: string
+            enum:
+            - sextortion
+            - leaked_image
+            - deepfake
+            - fake_profile
+            - hacked
+            - stalking
+            - threats
+            - doxxing
+          - type: 'null'
+          title: Abusecode
+          description: null for procedure and referral rows (every type)
+        kind:
+          type: string
+          enum:
+          - offence
+          - definition
+          - remedy
+          - procedure
+          - referral
+          - note
+          title: Kind
+          default: offence
+        ageBand:
+          type: string
+          enum:
+          - any
+          - under18
+          title: Ageband
+          default: any
+        quote:
+          anyOf:
+          - $ref: '#/components/schemas/Quote'
+          - type: 'null'
+          description: Exact words of the law (<= 40 words, … where cut); bn or en
+        sourceUrl:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sourceurl
       type: object
       required:
       - status
@@ -778,6 +844,17 @@ components:
           - type: string
           - type: 'null'
           title: Reviewedby
+        reviewStatus:
+          anyOf:
+          - type: string
+            enum:
+            - needs_human_review
+            - approved
+            - rejected
+          - type: 'null'
+          title: Reviewstatus
+          description: 'Library v2: needs_human_review = show ''confirm with a lawyer
+            / not yet verified''. null on rows from before library v2.'
         id:
           type: string
           title: Id
@@ -825,6 +902,17 @@ components:
           - type: string
           - type: 'null'
           title: Reviewedby
+        reviewStatus:
+          anyOf:
+          - type: string
+            enum:
+            - needs_human_review
+            - approved
+            - rejected
+          - type: 'null'
+          title: Reviewstatus
+          description: 'Library v2: needs_human_review = show ''confirm with a lawyer
+            / not yet verified''. null on rows from before library v2.'
         id:
           type: string
           title: Id
@@ -899,6 +987,18 @@ components:
           - type: 'null'
           default: null
           title: Reviewedby
+        reviewStatus:
+          anyOf:
+          - enum:
+            - needs_human_review
+            - approved
+            - rejected
+            type: string
+          - type: 'null'
+          default: null
+          description: 'Library v2: needs_human_review = show ''confirm with a lawyer
+            / not yet verified''. null on rows from before library v2.'
+          title: Reviewstatus
         id:
           title: Id
           type: string
@@ -1007,6 +1107,13 @@ components:
             $ref: '#/components/schemas/Law'
           type: array
           title: Laws
+        procedure:
+          items:
+            $ref: '#/components/schemas/Law'
+          type: array
+          title: Procedure
+          description: 'How to file: the same rows for every type (library v2)'
+          default: []
         services:
           items:
             $ref: '#/components/schemas/LegalService'
@@ -1080,6 +1187,20 @@ components:
       title: QuickReplyIn
       description: The quick-reply button she tapped (send its label as `message`
         too, for the history).
+    Quote:
+      properties:
+        bn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Bn
+        en:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: En
+      type: object
+      title: Quote
     SessionOut:
       properties:
         sessionId:
@@ -1128,6 +1249,17 @@ components:
           - type: string
           - type: 'null'
           title: Reviewedby
+        reviewStatus:
+          anyOf:
+          - type: string
+            enum:
+            - needs_human_review
+            - approved
+            - rejected
+          - type: 'null'
+          title: Reviewstatus
+          description: 'Library v2: needs_human_review = show ''confirm with a lawyer
+            / not yet verified''. null on rows from before library v2.'
         id:
           type: string
           title: Id
