@@ -284,6 +284,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/coach/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Coach Scenarios */
+        get: operations["coach_scenarios_api_coach_scenarios_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/coach/lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Coach Lessons
+         * @description Learn mode: 8 lessons with 'say this instead' pairs, incl. 'Be there unconditionally' and self-harm warning signs.
+         */
+        get: operations["coach_lessons_api_coach_lessons_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/coach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Coach Turn */
+        post: operations["coach_turn_api_coach_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/complaint/draft": {
         parameters: {
             query?: never;
@@ -447,6 +501,67 @@ export interface components {
             action: "confirm_with_user" | "ask_or_show_cards";
             /** Top3 */
             top3: components["schemas"]["LabelP"][];
+        };
+        /** CoachIn */
+        CoachIn: {
+            /**
+             * Scenarioid
+             * @enum {string}
+             */
+            scenarioId: "leaked_photo_school" | "sextortion_demand" | "fake_account" | "hacked_account" | "harassing_messages" | "deepfake_rumour";
+            /**
+             * Turns
+             * @description Every parent message so far, oldest first; kept on the phone, never stored
+             */
+            turns: string[];
+            /**
+             * Finish
+             * @description End now and get the summary (it also comes after 3 turns)
+             * @default false
+             */
+            finish: boolean;
+        };
+        /** CoachLesson */
+        CoachLesson: {
+            /** Id */
+            id: string;
+            title: components["schemas"]["Bi"];
+            /** Points */
+            points: components["schemas"]["Bi"][];
+            /** Pairs */
+            pairs: components["schemas"]["SayInstead"][];
+            /**
+             * Contacts
+             * @description selfharm_signs only: 999 and Kaan Pete Roi, from the library
+             * @default []
+             */
+            contacts: components["schemas"]["LegalService"][];
+            /**
+             * Reviewstatus
+             * @default needs_human_review
+             * @constant
+             */
+            reviewStatus: "needs_human_review";
+        };
+        /** CoachScenario */
+        CoachScenario: {
+            /** Id */
+            id: string;
+            /**
+             * Abusecode
+             * @enum {string}
+             */
+            abuseCode: "sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing";
+            title: components["schemas"]["Bi"];
+            /** @description What happened, for the parent; never graphic */
+            setup: components["schemas"]["Bi"];
+            /** @description The teen's first line: show it as her bubble before the parent types */
+            opener: components["schemas"]["Bi"];
+            /**
+             * Ageband
+             * @enum {string}
+             */
+            ageBand: "adult" | "under18";
         };
         /** ComplaintIn */
         ComplaintIn: {
@@ -904,6 +1019,11 @@ export interface components {
             /** En */
             en?: string | null;
         };
+        /** SayInstead */
+        SayInstead: {
+            insteadOf: components["schemas"]["Bi"];
+            say: components["schemas"]["Bi"];
+        };
         /** SelfAnswer */
         SelfAnswer: {
             /**
@@ -1201,6 +1321,102 @@ export interface components {
             disclaimer: components["schemas"]["Bi"] | null;
         };
         ChatEvent: components["schemas"]["DangerEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["ToolCallEvent"] | components["schemas"]["QuickRepliesEvent"] | components["schemas"]["SourceEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
+        /** CoachTeenEvent */
+        CoachTeenEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "teen";
+            /**
+             * Mood
+             * @enum {string}
+             */
+            mood: "open" | "wary" | "withdrawn";
+            text: components["schemas"]["Bi"];
+        };
+        /**
+         * CoachFeedbackEvent
+         * @description LIVES on the parent's last message: show `helped` in green, `mightHurt` + `trySaying` as gentle suggestions.
+         */
+        CoachFeedbackEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "feedback";
+            /** Lives */
+            lives: {
+                [key: string]: boolean;
+            };
+            /** Harms */
+            harms: ("blame" | "shame" | "punish" | "minimise" | "delete" | "confront")[];
+            /** Helped */
+            helped: components["schemas"]["Bi"][];
+            /** Mighthurt */
+            mightHurt: components["schemas"]["Bi"][];
+            /** Trysaying */
+            trySaying: components["schemas"]["Bi"][];
+        };
+        /** PlanStep */
+        PlanStep: {
+            text: components["schemas"]["Bi"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "general" | "under_review" | "outdated" | "missing_source";
+            /** @default null */
+            source: components["schemas"]["SourceRef"] | null;
+            /**
+             * Checkedon
+             * @default null
+             */
+            checkedOn: string | null;
+            /**
+             * Reviewstatus
+             * @default null
+             */
+            reviewStatus: string | null;
+        };
+        /** SafetyPlan */
+        SafetyPlan: {
+            /** Agreements */
+            agreements: components["schemas"]["Bi"][];
+            /**
+             * Steps
+             * @description Library steps for this type (family audience, under 18)
+             */
+            steps: components["schemas"]["PlanStep"][];
+            /** Contacts */
+            contacts: components["schemas"]["LegalService"][];
+        };
+        /** CoachSummaryEvent */
+        CoachSummaryEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "summary";
+            /** Turns */
+            turns: number;
+            /**
+             * Lives
+             * @description How many turns used each LIVES skill
+             */
+            lives: {
+                [key: string]: number;
+            };
+            /** Harms */
+            harms: string[];
+            /** Wentwell */
+            wentWell: components["schemas"]["Bi"][];
+            /** Trynext */
+            tryNext: components["schemas"]["Bi"][];
+            beThere: components["schemas"]["Bi"];
+            safetyPlan: components["schemas"]["SafetyPlan"];
+        };
+        CoachEvent: components["schemas"]["DangerEvent"] | components["schemas"]["CoachTeenEvent"] | components["schemas"]["CoachFeedbackEvent"] | components["schemas"]["CoachSummaryEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
     };
     responses: never;
     parameters: never;
@@ -1728,6 +1944,90 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["ChatEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    /** @description Seconds to wait */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    coach_scenarios_api_coach_scenarios_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachScenario"][];
+                };
+            };
+        };
+    };
+    coach_lessons_api_coach_lessons_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachLesson"][];
+                };
+            };
+        };
+    };
+    coach_turn_api_coach_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoachIn"];
+            };
+        };
+        responses: {
+            /** @description Server-sent events, CoachEvent: danger | feedback | teen | summary | error | done. One call per parent message; send all turns so far. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["CoachEvent"];
                 };
             };
             /** @description Validation Error */

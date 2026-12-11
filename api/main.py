@@ -6,7 +6,7 @@ Request bodies and message text are never logged.
 """
 import json
 import os
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
 import httpx
 from contextlib import asynccontextmanager
@@ -19,7 +19,7 @@ from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from api import agent, limits, llm, mock, modes, safety, voice
+from api import agent, coach, limits, llm, mock, modes, safety, voice
 from api import library as L
 
 AbuseCode = Literal["sextortion", "leaked_image", "deepfake", "fake_profile", "hacked", "stalking", "threats", "doxxing"]
@@ -345,6 +345,81 @@ class DoneEvent(BaseModel):
 
 
 EVENT_MODELS = (DangerEvent, TokenEvent, ToolCallEvent, QuickRepliesEvent, SourceEvent, ErrorEvent, DoneEvent)  # ChatEvent in custom_openapi
+
+
+# ---- parent practice coach ----
+class CoachScenario(BaseModel):
+    id: str
+    abuseCode: AbuseCode
+    title: Bi
+    setup: Bi = Field(description="What happened, for the parent; never graphic")
+    opener: Bi = Field(description="The teen's first line: show it as her bubble before the parent types")
+    ageBand: AgeBand
+
+
+class SayInstead(BaseModel):
+    insteadOf: Bi
+    say: Bi
+
+
+class CoachLesson(BaseModel):
+    id: str
+    title: Bi
+    points: list[Bi]
+    pairs: list[SayInstead]
+    contacts: list[LegalService] = Field([], description="selfharm_signs only: 999 and Kaan Pete Roi, from the library")
+    reviewStatus: Literal["needs_human_review"] = "needs_human_review"
+
+
+class CoachIn(BaseModel):
+    scenarioId: Literal[coach.SCENARIO_IDS]
+    turns: list[Annotated[str, Field(min_length=1, max_length=1000)]] = Field(
+        min_length=1, max_length=6, description="Every parent message so far, oldest first; kept on the phone, never stored")
+    finish: bool = Field(False, description="End now and get the summary (it also comes after 3 turns)")
+
+
+class CoachTeenEvent(BaseModel):
+    type: Literal["teen"] = "teen"
+    mood: Literal["open", "wary", "withdrawn"]
+    text: Bi
+
+
+class CoachFeedbackEvent(BaseModel):
+    """LIVES on the parent's last message: show `helped` in green, `mightHurt` + `trySaying` as gentle suggestions."""
+    type: Literal["feedback"] = "feedback"
+    lives: dict[Literal["listen", "inquire", "validate", "enhance", "support"], bool]
+    harms: list[Literal["blame", "shame", "punish", "minimise", "delete", "confront"]]
+    helped: list[Bi]
+    mightHurt: list[Bi]
+    trySaying: list[Bi]
+
+
+class PlanStep(BaseModel):
+    text: Bi
+    status: Status
+    source: Optional[SourceRef] = None
+    checkedOn: Optional[str] = None
+    reviewStatus: Optional[str] = None
+
+
+class SafetyPlan(BaseModel):
+    agreements: list[Bi]
+    steps: list[PlanStep] = Field(description="Library steps for this type (family audience, under 18)")
+    contacts: list[LegalService]
+
+
+class CoachSummaryEvent(BaseModel):
+    type: Literal["summary"] = "summary"
+    turns: int
+    lives: dict[str, int] = Field(description="How many turns used each LIVES skill")
+    harms: list[str]
+    wentWell: list[Bi]
+    tryNext: list[Bi]
+    beThere: Bi
+    safetyPlan: SafetyPlan
+
+
+COACH_EVENT_MODELS = (DangerEvent, CoachTeenEvent, CoachFeedbackEvent, CoachSummaryEvent, ErrorEvent, DoneEvent)
 
 
 class DraftFacts(BaseModel):
@@ -676,6 +751,43 @@ def bystander(body: modes.BystanderIn, request: Request):
     return StreamingResponse(sse(bystander_events(body)), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
+@app.get("/api/coach/scenarios", response_model=list[CoachScenario])
+def coach_scenarios():
+    return coach.scenarios()
+
+
+@app.get("/api/coach/lessons", response_model=list[CoachLesson])
+def coach_lessons():
+    """Learn mode: 8 lessons with 'say this instead' pairs, incl. 'Be there unconditionally' and self-harm warning signs."""
+    return coach.lessons(lib())
+
+
+def coach_events(body: CoachIn):
+    for t in body.turns:  # crisis check first, on every parent message
+        d = safety.danger(t)
+        if d or coach.teen_at_risk(t):
+            child = not d  # the teen may be at risk: 1098 too
+            yield from agent.danger_events(d or ("selfharm", True), "under18" if child else "adult", None, is_mock())
+            return
+    try:
+        yield from coach.turn_events(body.scenarioId, body.turns, body.finish, lib())
+    except Exception:  # noqa: BLE001 - a template bug must still end the stream politely, with no input echoed
+        yield {"type": "error", "message": {"bn": "কিছু একটা ভুল হয়েছে। আবার চেষ্টা করুন।", "en": "Something went wrong. Please try again."},
+               "services": agent.emergency(is_mock(), "under18")}
+    L.bump("coach_turn")
+    yield {"type": "done", "sessionId": None, "disclaimer": None}
+
+
+@app.post("/api/coach", response_class=StreamingResponse, responses={200: {
+    "description": "Server-sent events, CoachEvent: danger | feedback | teen | summary | error | done. "
+                   "One call per parent message; send all turns so far.",
+    "content": {"text/event-stream": {"schema": {"$ref": "#/components/schemas/CoachEvent"}}}}, 429: REFUSALS[429]})
+def coach_turn(body: CoachIn, request: Request):
+    if not any(safety.danger(t) or coach.teen_at_risk(t) for t in body.turns):
+        rate_limit("coach", limits.client_ip(request))
+    return StreamingResponse(sse(coach_events(body)), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
 @app.post("/api/complaint/draft", response_model=ComplaintOut, responses={429: REFUSALS[429]})
 def complaint_draft(body: ComplaintIn, request: Request):
     rate_limit("complaint", limits.client_ip(request))
@@ -694,13 +806,14 @@ def custom_openapi():
         return app.openapi_schema
     schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
     comps = schema.setdefault("components", {}).setdefault("schemas", {})
-    for m in EVENT_MODELS:
-        js = m.model_json_schema(ref_template="#/components/schemas/{model}")
-        comps.update(js.pop("$defs", {}))
-        comps[m.__name__] = js
-    comps["ChatEvent"] = {"oneOf": [{"$ref": f"#/components/schemas/{m.__name__}"} for m in EVENT_MODELS],
-                          "discriminator": {"propertyName": "type", "mapping": {
-                              m.model_fields["type"].default: f"#/components/schemas/{m.__name__}" for m in EVENT_MODELS}}}
+    for name, models in (("ChatEvent", EVENT_MODELS), ("CoachEvent", COACH_EVENT_MODELS)):
+        for m in models:
+            js = m.model_json_schema(ref_template="#/components/schemas/{model}")
+            comps.update(js.pop("$defs", {}))
+            comps[m.__name__] = js
+        comps[name] = {"oneOf": [{"$ref": f"#/components/schemas/{m.__name__}"} for m in models],
+                       "discriminator": {"propertyName": "type", "mapping": {
+                           m.model_fields["type"].default: f"#/components/schemas/{m.__name__}" for m in models}}}
     app.openapi_schema = schema
     return schema
 

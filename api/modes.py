@@ -1,5 +1,5 @@
 """The final's new modes: evidence log, self-check, device safety, case next step, bystander guidance, and the MOCK=1
-fixtures for coach / case build / voice until those are built. Pure functions and data; the routes are in main.py.
+case-file fixture until it is built. Pure functions and data; the routes are in main.py.
 
 Nothing here stores or logs what she sends: the evidence log is built from hashes and metadata computed on her
 phone, returned to her, and forgotten.
@@ -294,29 +294,7 @@ def bystander_reply(lib, situation: str, age: str, lang: str) -> tuple[str, list
     return "\n".join(f"- {x}" for x in lines), services
 
 
-# ---- MOCK=1 fixtures (the shapes are the contract; the real versions replace these) -------------------------------
-COACH_SCENARIOS = [
-    {"id": "leaked_photo_school", "title": B("স্কুলে ছবি ছড়িয়ে গেছে", "A photo spread at school"), "ageBand": "under18"},
-    {"id": "sextortion_demand", "title": B("ছবি দিয়ে টাকা চাইছে", "Someone is demanding money over photos"), "ageBand": "under18"},
-    {"id": "fake_account", "title": B("নামে ভুয়া আইডি", "A fake account in her name"), "ageBand": "under18"},
-    {"id": "hacked_account", "title": B("অ্যাকাউন্ট হ্যাক", "Her account was hacked"), "ageBand": "under18"},
-    {"id": "harassing_messages", "title": B("হুমকির মেসেজ", "Threatening messages"), "ageBand": "under18"},
-    {"id": "deepfake_rumour", "title": B("এআই দিয়ে বানানো ছবি", "An AI-made image"), "ageBand": "under18"},
-]
-COACH_LESSONS = [
-    {"id": "be_there", "title": B("শর্তহীনভাবে পাশে থাকুন", "Be there unconditionally"),
-     "pairs": [{"insteadOf": B("তুমি ছবি পাঠালে কেন?", "Why did you send the photo?"),
-                "say": B("তুমি আমাকে বলেছ, আমি খুশি। আমরা একসাথে এটা সামলাব।", "I'm glad you told me. We'll handle this together.")}]},
-]
-
-
-def mock_coach_events() -> list:
-    return [{"type": "teen", "text": B("আমি ভয় পাচ্ছি, তুমি রাগ করবে না তো?", "I'm scared. You won't be angry, will you?")},
-            {"type": "feedback", "helped": [B("আপনি শান্ত ছিলেন", "You stayed calm")], "mightHurt": [],
-             "trySaying": [B("তুমি বলেছ, এটা সাহসের কাজ।", "Telling me was brave.")]},
-            {"type": "done", "sessionId": None, "disclaimer": None}]
-
-
+# ---- MOCK=1 fixture for the case file until it is built ------------------------------------------------------------
 def mock_case_file(code: str = "sextortion") -> dict:
     return {"questions": None, "caseFile": {
         "abuseCode": code,

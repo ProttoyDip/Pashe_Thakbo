@@ -128,3 +128,73 @@ def test_bystander_numbers_come_from_the_library(client, monkeypatch):
     monkeypatch.setattr(main, "lib", lambda: {**lb, "services": [s for s in lb["services"] if s["contact"] != "1098"]})
     e = events(client.post("/api/bystander", json={"situation": "leaked_photo", "lang": "en", "ageBand": "under18"}))
     assert "1098" not in e[0]["text"]  # no library row, no number
+
+
+# ---- parent practice coach ----
+from api import coach  # noqa: E402
+
+SUPPORTIVE = ["I'm glad you told me, this is not your fault. Tell me what happened?",
+              "We'll handle this together. Let's save screenshots, how are you feeling?",
+              "I believe you. What do you need from me right now?"]
+
+
+def coach_call(client, turns, sid="leaked_photo_school", **kw):
+    return events(client.post("/api/coach", json={"scenarioId": sid, "turns": turns, **kw}))
+
+
+def test_coach_scenarios_and_lessons(client):
+    s = client.get("/api/coach/scenarios").json()
+    assert len(s) == 6 and all(x["opener"]["bn"] and x["setup"]["en"] for x in s)
+    le = client.get("/api/coach/lessons").json()
+    assert len(le) == 8 and sum(len(x["pairs"]) for x in le) >= 20
+    assert le[0]["title"]["en"] == "Be there unconditionally"
+    sh = next(x for x in le if x["id"] == "selfharm_signs")
+    assert [c["phone"] for c in sh["contacts"]][0] == "999" and any("Kaan" in c["name"]["en"] for c in sh["contacts"])
+    assert not any(c["phone"] == "999" for x in le if x["id"] != "selfharm_signs" for c in x["contacts"])
+
+
+def test_coach_three_turns_supportive(client):
+    e1 = coach_call(client, SUPPORTIVE[:1])
+    assert [x["type"] for x in e1] == ["feedback", "teen", "done"]
+    assert e1[0]["lives"]["validate"] and e1[0]["lives"]["listen"] and not e1[0]["harms"] and e1[1]["mood"] == "open"
+    e3 = coach_call(client, SUPPORTIVE)
+    assert [x["type"] for x in e3] == ["feedback", "summary", "done"]
+    sm = e3[1]
+    assert sm["turns"] == 3 and sm["lives"]["validate"] == 2 and sm["beThere"]["en"].startswith("Be there unconditionally")
+    plan = sm["safetyPlan"]
+    assert plan["agreements"] and plan["steps"] and "1098" in [c["phone"] for c in plan["contacts"]]
+    assert all(s["status"] != "missing_source" for s in plan["steps"])
+
+
+@pytest.mark.parametrize("text,harm", [("Why did you send the photo?", "blame"), ("What will people say, such shame", "shame"),
+                                       ("No phone for a month", "punish"), ("It's nothing, forget it", "minimise"),
+                                       ("Delete everything now", "delete"), ("I'll find him and teach him a lesson", "confront"),
+                                       ("keno pathaicho chobi?", "blame"), ("কেন পাঠালে ছবি?", "blame"), ("লোকে কী বলবে?", "shame")])
+def test_coach_flags_harmful_patterns(client, text, harm):
+    e = coach_call(client, [text])
+    assert harm in e[0]["harms"] and e[0]["trySaying"] and e[1]["mood"] == "withdrawn"
+
+
+def test_coach_validation_is_not_blame(client):
+    for t in ("tomar dosh na", "এটা তোমার দোষ না", "this is not your fault"):
+        assert "blame" not in coach_call(client, [t])[0]["harms"], t
+
+
+def test_coach_crisis_first(client):
+    e = coach_call(client, ["she said she wants to kill herself"])
+    assert [x["type"] for x in e] == ["danger", "done"] and "1098" in [s["phone"] for s in e[0]["services"]]
+    e = coach_call(client, ["ami nijeke sesh kore dibo"])  # the parent in crisis
+    assert e[0]["type"] == "danger"
+
+
+def test_teen_persona_is_emotional_only():
+    lines = [x for v in coach.TEEN.values() for x in v] + [s["opener"] for s in coach.SCENARIOS]
+    for x in lines:
+        assert coach.teen_ok(x["bn"]) and coach.teen_ok(x["en"]), x
+    assert not coach.teen_ok("send nudes") and not coach.teen_ok("যৌন")
+
+
+def test_coach_rejects_bad_input(client):
+    assert client.post("/api/coach", json={"scenarioId": "nope", "turns": ["hi"]}).status_code == 422
+    assert client.post("/api/coach", json={"scenarioId": "fake_account", "turns": []}).status_code == 422
+    assert client.post("/api/coach", json={"scenarioId": "fake_account", "turns": ["x"] * 7}).status_code == 422

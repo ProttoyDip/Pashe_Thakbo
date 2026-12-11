@@ -265,3 +265,17 @@ The library v2 migration is approved but not applied yet. The API serves both th
   - Leaked photo adds StopNCII for adults or Take It Down for under-18s, both taken from the library.
   - Under-18 adds 1098, also from the library.
 - `MOCK=1` uses the same real templates.
+
+## Parent practice coach (12 Dec 2026)
+
+- `GET /api/coach/scenarios` returns 6 `{id, abuseCode, title, setup, opener, ageBand}`. Show `setup` to the parent and `opener` as the teen's first bubble.
+- `GET /api/coach/lessons` is Learn mode: 8 lessons `{id, title, points[], pairs[{insteadOf, say}], contacts[], reviewStatus}`, with 25 pairs.
+  - `be_there` ("Be there unconditionally") comes first.
+  - `selfharm_signs` carries 999 and Kaan Pete Roi (a web link) from the library.
+- `POST /api/coach {scenarioId, turns[] (every parent message so far, oldest first), finish?}` streams `CoachEvent`: `danger | feedback | teen | summary | error | done`.
+  - Keep `turns` on the phone. The server stores nothing.
+  - On turns 1–2 the order is `feedback` (LIVES flags, `helped`, `mightHurt`, `trySaying`), then `teen` (`mood` open/wary/withdrawn, `text`).
+  - After turn 3, or when `finish: true`, `summary` replaces `teen`. It has the LIVES counts, `wentWell`, `tryNext`, `beThere` and a `safetyPlan` with agreements, library steps and contacts (999, 109, 1098, Kaan Pete Roi).
+  - `danger` comes first if a message shows the parent in crisis, or says the teen may harm herself. Show the crisis screen.
+- The teen persona is emotional only (template lines through a content filter). It never describes images or violence.
+- `MOCK=1` uses the same real templates.

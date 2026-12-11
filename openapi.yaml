@@ -423,6 +423,72 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/coach/scenarios:
+    get:
+      summary: Coach Scenarios
+      operationId: coach_scenarios_api_coach_scenarios_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/CoachScenario'
+                type: array
+                title: Response Coach Scenarios Api Coach Scenarios Get
+  /api/coach/lessons:
+    get:
+      summary: Coach Lessons
+      description: 'Learn mode: 8 lessons with ''say this instead'' pairs, incl. ''Be
+        there unconditionally'' and self-harm warning signs.'
+      operationId: coach_lessons_api_coach_lessons_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/CoachLesson'
+                type: array
+                title: Response Coach Lessons Api Coach Lessons Get
+  /api/coach:
+    post:
+      summary: Coach Turn
+      operationId: coach_turn_api_coach_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoachIn'
+        required: true
+      responses:
+        '200':
+          description: 'Server-sent events, CoachEvent: danger | feedback | teen |
+            summary | error | done. One call per parent message; send all turns so
+            far.'
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/CoachEvent'
+        '429':
+          description: Rate limited
+          headers:
+            Retry-After:
+              description: Seconds to wait
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/complaint/draft:
     post:
       summary: Complaint Draft
@@ -737,6 +803,116 @@ components:
       - action
       - top3
       title: ClassifyOut
+    CoachIn:
+      properties:
+        scenarioId:
+          type: string
+          enum:
+          - leaked_photo_school
+          - sextortion_demand
+          - fake_account
+          - hacked_account
+          - harassing_messages
+          - deepfake_rumour
+          title: Scenarioid
+        turns:
+          items:
+            type: string
+            maxLength: 1000
+            minLength: 1
+          type: array
+          maxItems: 6
+          minItems: 1
+          title: Turns
+          description: Every parent message so far, oldest first; kept on the phone,
+            never stored
+        finish:
+          type: boolean
+          title: Finish
+          description: End now and get the summary (it also comes after 3 turns)
+          default: false
+      type: object
+      required:
+      - scenarioId
+      - turns
+      title: CoachIn
+    CoachLesson:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          $ref: '#/components/schemas/Bi'
+        points:
+          items:
+            $ref: '#/components/schemas/Bi'
+          type: array
+          title: Points
+        pairs:
+          items:
+            $ref: '#/components/schemas/SayInstead'
+          type: array
+          title: Pairs
+        contacts:
+          items:
+            $ref: '#/components/schemas/LegalService'
+          type: array
+          title: Contacts
+          description: 'selfharm_signs only: 999 and Kaan Pete Roi, from the library'
+          default: []
+        reviewStatus:
+          type: string
+          const: needs_human_review
+          title: Reviewstatus
+          default: needs_human_review
+      type: object
+      required:
+      - id
+      - title
+      - points
+      - pairs
+      title: CoachLesson
+    CoachScenario:
+      properties:
+        id:
+          type: string
+          title: Id
+        abuseCode:
+          type: string
+          enum:
+          - sextortion
+          - leaked_image
+          - deepfake
+          - fake_profile
+          - hacked
+          - stalking
+          - threats
+          - doxxing
+          title: Abusecode
+        title:
+          $ref: '#/components/schemas/Bi'
+        setup:
+          $ref: '#/components/schemas/Bi'
+          description: What happened, for the parent; never graphic
+        opener:
+          $ref: '#/components/schemas/Bi'
+          description: 'The teen''s first line: show it as her bubble before the parent
+            types'
+        ageBand:
+          type: string
+          enum:
+          - adult
+          - under18
+          title: Ageband
+      type: object
+      required:
+      - id
+      - abuseCode
+      - title
+      - setup
+      - opener
+      - ageBand
+      title: CoachScenario
     ComplaintIn:
       properties:
         abuseCode:
@@ -1639,6 +1815,17 @@ components:
           title: En
       type: object
       title: Quote
+    SayInstead:
+      properties:
+        insteadOf:
+          $ref: '#/components/schemas/Bi'
+        say:
+          $ref: '#/components/schemas/Bi'
+      type: object
+      required:
+      - insteadOf
+      - say
+      title: SayInstead
     SelfAnswer:
       properties:
         id:
@@ -2187,5 +2374,203 @@ components:
           tool_call: '#/components/schemas/ToolCallEvent'
           quick_replies: '#/components/schemas/QuickRepliesEvent'
           source: '#/components/schemas/SourceEvent'
+          error: '#/components/schemas/ErrorEvent'
+          done: '#/components/schemas/DoneEvent'
+    CoachTeenEvent:
+      properties:
+        type:
+          const: teen
+          default: teen
+          title: Type
+          type: string
+        mood:
+          enum:
+          - open
+          - wary
+          - withdrawn
+          title: Mood
+          type: string
+        text:
+          $ref: '#/components/schemas/Bi'
+      required:
+      - mood
+      - text
+      title: CoachTeenEvent
+      type: object
+    CoachFeedbackEvent:
+      description: 'LIVES on the parent''s last message: show `helped` in green, `mightHurt`
+        + `trySaying` as gentle suggestions.'
+      properties:
+        type:
+          const: feedback
+          default: feedback
+          title: Type
+          type: string
+        lives:
+          additionalProperties:
+            type: boolean
+          propertyNames:
+            enum:
+            - listen
+            - inquire
+            - validate
+            - enhance
+            - support
+          title: Lives
+          type: object
+        harms:
+          items:
+            enum:
+            - blame
+            - shame
+            - punish
+            - minimise
+            - delete
+            - confront
+            type: string
+          title: Harms
+          type: array
+        helped:
+          items:
+            $ref: '#/components/schemas/Bi'
+          title: Helped
+          type: array
+        mightHurt:
+          items:
+            $ref: '#/components/schemas/Bi'
+          title: Mighthurt
+          type: array
+        trySaying:
+          items:
+            $ref: '#/components/schemas/Bi'
+          title: Trysaying
+          type: array
+      required:
+      - lives
+      - harms
+      - helped
+      - mightHurt
+      - trySaying
+      title: CoachFeedbackEvent
+      type: object
+    PlanStep:
+      properties:
+        text:
+          $ref: '#/components/schemas/Bi'
+        status:
+          enum:
+          - verified
+          - general
+          - under_review
+          - outdated
+          - missing_source
+          title: Status
+          type: string
+        source:
+          anyOf:
+          - $ref: '#/components/schemas/SourceRef'
+          - type: 'null'
+          default: null
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Checkedon
+        reviewStatus:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Reviewstatus
+      required:
+      - text
+      - status
+      title: PlanStep
+      type: object
+    SafetyPlan:
+      properties:
+        agreements:
+          items:
+            $ref: '#/components/schemas/Bi'
+          title: Agreements
+          type: array
+        steps:
+          description: Library steps for this type (family audience, under 18)
+          items:
+            $ref: '#/components/schemas/PlanStep'
+          title: Steps
+          type: array
+        contacts:
+          items:
+            $ref: '#/components/schemas/LegalService'
+          title: Contacts
+          type: array
+      required:
+      - agreements
+      - steps
+      - contacts
+      title: SafetyPlan
+      type: object
+    CoachSummaryEvent:
+      properties:
+        type:
+          const: summary
+          default: summary
+          title: Type
+          type: string
+        turns:
+          title: Turns
+          type: integer
+        lives:
+          additionalProperties:
+            type: integer
+          description: How many turns used each LIVES skill
+          title: Lives
+          type: object
+        harms:
+          items:
+            type: string
+          title: Harms
+          type: array
+        wentWell:
+          items:
+            $ref: '#/components/schemas/Bi'
+          title: Wentwell
+          type: array
+        tryNext:
+          items:
+            $ref: '#/components/schemas/Bi'
+          title: Trynext
+          type: array
+        beThere:
+          $ref: '#/components/schemas/Bi'
+        safetyPlan:
+          $ref: '#/components/schemas/SafetyPlan'
+      required:
+      - turns
+      - lives
+      - harms
+      - wentWell
+      - tryNext
+      - beThere
+      - safetyPlan
+      title: CoachSummaryEvent
+      type: object
+    CoachEvent:
+      oneOf:
+      - $ref: '#/components/schemas/DangerEvent'
+      - $ref: '#/components/schemas/CoachTeenEvent'
+      - $ref: '#/components/schemas/CoachFeedbackEvent'
+      - $ref: '#/components/schemas/CoachSummaryEvent'
+      - $ref: '#/components/schemas/ErrorEvent'
+      - $ref: '#/components/schemas/DoneEvent'
+      discriminator:
+        propertyName: type
+        mapping:
+          danger: '#/components/schemas/DangerEvent'
+          teen: '#/components/schemas/CoachTeenEvent'
+          feedback: '#/components/schemas/CoachFeedbackEvent'
+          summary: '#/components/schemas/CoachSummaryEvent'
           error: '#/components/schemas/ErrorEvent'
           done: '#/components/schemas/DoneEvent'
