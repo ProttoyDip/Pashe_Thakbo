@@ -8,6 +8,7 @@ Nothing here touches Supabase. Every row is checked against the official text: a
 section is found AND its text contains the evidence named in MAPPINGS; the quote (<= 40 words) is copied from that
 text, never written by hand. Penalties are copied from the section text or left empty.
 """
+import json
 import re
 import uuid
 import sys
@@ -15,6 +16,7 @@ import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+SEED = ROOT / "db" / "seed"
 BN = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 # a section starts a line: "২৫। " (Bangla) or "509. " (English), possibly after an amendment footnote mark "25["
 SEC = re.compile(r"(?m)^ ?(?:\d+\[)?(?:([০-৯]+[ক-হ]?)।|(\d+[A-Z]{0,2})\.(?= |\())")
@@ -313,22 +315,55 @@ MAPPINGS = [
 
 # ---- services: what the brief asked for; only the ones confirmed on an official page are active -----------------
 CHECKED = "2026-12-12"
-SVC_SOURCES = [  # (key, title, publisher, url, last_checked or None when the page could not be read)
-    ("pcsw", "Police Cyber Support for Women", "Bangladesh Police", "https://www.police.gov.bd/en/police_cyber_support_for_women", CHECKED),
-    ("dmp", "DMP contact us", "Dhaka Metropolitan Police", "https://dmp.gov.bd/contact-us/", CHECKED),
-    ("nlaso", "National Legal Aid Services Organization", "NLASO", "https://nlaso.gov.bd/", None),
-    ("cid", "CID Cyber Police Centre", "Criminal Investigation Department", "https://www.cid.gov.bd/cpc", None),
+SVC_SOURCES = [  # (key, title, publisher, url, last_checked, checked_by)
+    ("pcsw", "Police Cyber Support for Women", "Bangladesh Police", "https://www.police.gov.bd/en/police_cyber_support_for_women",
+     CHECKED, "web fetch 2026-12-12, number seen verbatim"),
+    ("dmp", "DMP contact us", "Dhaka Metropolitan Police", "https://dmp.gov.bd/contact-us/", CHECKED,
+     "web fetch 2026-12-12, number seen verbatim"),
+    ("nlaso", "National helpline 16699", "Bangladesh Legal Aid Directorate",
+     "https://nlaso.gov.bd/pages/static-pages/69ca4e8234fc363bf320ca55", CHECKED, "project lead on the official site (page updated 2026-03-30)"),
+    ("cid", "Hot line number for cyber complain", "Criminal Investigation Department",
+     "https://www.cid.gov.bd/hot-line-number-for-cyber-complain", CHECKED, "project lead on the official site"),
 ]
 PCSW_ID = "c8eccdc9-f1aa-49ba-b8cf-af03521b7b1e"  # existing row; it had no source, so the app hid it
 SERVICES = [  # (name_en, name_bn, contact, best_for, hours, source key, active, note)
     ("DMP Cyber Crime Investigation Division", "ডিএমপি সাইবার ক্রাইম ইনভেস্টিগেশন বিভাগ", "01320046470",
      "Cyber crime in the Dhaka Metropolitan area", None, "dmp", True,
      "DC (Cyber Crime Investigation) ০১৩২০-০৪৬৪৭০ on the DMP contact page; DC (Cyber and Special Crime) ০১৩২০-০৪৬২২০ also listed"),
-    ("National Legal Aid helpline", "জাতীয় আইনগত সহায়তা হেল্পলাইন", "16430", "Free legal advice", "24 hours", "nlaso", False,
-     "NOT VERIFIED: nlaso.gov.bd failed with a TLS certificate error; inactive until a person confirms 16430 on an official page"),
-    ("CID Cyber Police Centre", "সিআইডি সাইবার পুলিশ সেন্টার", "cyber@police.gov.bd", "Cyber crime complaints", None, "cid", False,
-     "NOT VERIFIED: the email and facebook.com/cpccidbdpolice were seen only in search summaries of cid.gov.bd; no phone (sources conflict); inactive"),
+    ("National Legal Aid helpline", "জাতীয় আইনগত সহায়তা হেল্পলাইন", "16699", "Free legal advice", None, "nlaso", True,
+     "\"জাতীয় হেল্পলাইন ১৬৬৯৯\" on the Legal Aid Directorate page"),
+    ("CID Cyber Police Centre", "সিআইডি সাইবার পুলিশ সেন্টার", "01320010146",
+     "Cyber crime complaints; also 01320010147, 01320010148, cyber@police.gov.bd, facebook.com/cpccidbdpolice", None, "cid", True,
+     "hotlines 01320010146/47/48, email cyber@police.gov.bd, facebook.com/cpccidbdpolice on the CID page"),
 ]
+BACKUPS = ("laws", "services", "sources", "steps")
+SUFFIX = "_backup_20261212"
+
+
+def step_source(text_en: str, sk: dict, src_999):
+    """Helpline steps get the source of the helpline they name, so the app never hides them."""
+    if "NLASO" in text_en or "legal aid" in text_en.lower():
+        return sk["nlaso"]
+    if "PCSW" in text_en or "01320000888" in text_en:
+        return sk["pcsw"]
+    if re.search(r"\b999\b", text_en):
+        return src_999
+    return None
+
+
+def step_updates(seed: dict, sk: dict) -> tuple[dict, list]:
+    """{step id: source id} for sourceless steps that name a helpline, and the ids left for human review."""
+    ok = {s["id"] for s in seed["sources"] if s.get("url") and s.get("last_checked")}
+    src_999 = next(r["source_id"] for r in seed["services"] if r.get("contact") == "999")
+    attach, review_ids = {}, []
+    for r in seed["steps"]:
+        sid = step_source(r["text_en"], sk, src_999)
+        # also matches a step the seed export already fixed, so a re-run writes the same SQL (guarded by "is null")
+        if sid and (r.get("source_id") not in ok or r.get("source_id") == sid):
+            attach[r["id"]] = sid
+        elif r.get("source_id") not in ok:
+            review_ids.append(r["id"])
+    return attach, review_ids
 
 
 def uid(*parts) -> str:
@@ -394,23 +429,37 @@ def upsert(table: str, row: dict) -> str:
             f"  on conflict (id) do update set {', '.join(f'{c} = excluded.{c}' for c in cols if c != 'id')};")
 
 
-def sql(rows: list, acts: dict) -> str:
-    laws = law_rows(rows)
+def parts(rows: list, acts: dict, seed: dict) -> dict:
+    """Everything the migration and the seed export write, computed once."""
     used = sorted({r["act"] for r in rows if r["keep"]})
     src = [{"id": uid("source", acts[a]["url"]), "title": NAME[a], "publisher": "Bangladesh Code (bdlaws.minlaw.gov.bd)",
             "url": acts[a]["url"], "published_on": None, "last_checked": CHECKED,
             "checked_by": "build_law_library.py (official text)"} for a in used]
     src += [{"id": uid("source", u), "title": t, "publisher": p, "url": u, "published_on": None, "last_checked": d,
-             "checked_by": "web fetch 2026-12-12, needs human check" if d else "NOT VERIFIED (page unreachable)"}
-            for _, t, p, u, d in SVC_SOURCES]
-    sk = {k: uid("source", u) for k, _, _, u, _ in SVC_SOURCES}
+             "checked_by": by} for _, t, p, u, d, by in SVC_SOURCES]
+    sk = {k: uid("source", u) for k, _, _, u, _, _ in SVC_SOURCES}
     svc = [{"id": uid("service", n), "name_en": n, "name_bn": b, "contact": c, "best_for": f, "age_band": "any", "hours": h,
             "source_id": sk[k], "is_active": a, "review_status": "needs_human_review"} for n, b, c, f, h, k, a, _ in SERVICES]
+    attach, review_ids = step_updates(seed, sk)
+    return {"laws": law_rows(rows), "src": src, "sk": sk, "svc": svc, "attach": attach, "review_ids": review_ids}
+
+
+def sql(rows: list, acts: dict, seed: dict) -> str:
+    p = parts(rows, acts, seed)
+    laws, src, sk, svc = p["laws"], p["src"], p["sk"], p["svc"]
+    backup = []
+    for t in BACKUPS:  # a copy of each table as it was, taken once (a re-run keeps the first copy); never readable by anon
+        b = f"public.{t}{SUFFIX}"
+        backup += [f"create table if not exists {b} as table public.{t};",
+                   f"alter table {b} enable row level security;", f"revoke all on {b} from anon, authenticated;"]
     return "\n".join([
-        "-- DRAFT, NOT APPLIED. Generated by scripts/build_law_library.py from data/legal/*.md; review docs/LIBRARY_REVIEW.md,",
-        "-- then apply by hand (Supabase SQL editor). Idempotent: safe to run twice.",
-        f"-- {len(laws)} law rows, {len(src)} sources, {len(svc)} new services; every new row review_status = 'needs_human_review'.",
+        "-- APPROVED WITH CHANGES 2026-12-12; applied by hand (Supabase SQL editor). Generated by scripts/build_law_library.py",
+        "-- from data/legal/*.md; see docs/LIBRARY_REVIEW.md. ONE transaction, idempotent (safe to run twice).",
+        "-- Undo: db/migrations/2026_12_12_library_v2_rollback.sql (restores from the backup tables made in step 0).",
+        f"-- {len(laws)} law rows, {len(src)} sources, {len(svc)} new services, {len(p['attach'])} steps get a source, "
+        f"{len(p['review_ids'])} steps marked needs_human_review.",
         "begin;", "",
+        "-- 0. backups of the current tables (before any change)", *backup, "",
         "-- 1. columns: the exact quote, where it came from, when, and whether a person has reviewed it",
         "alter table public.laws",
         "  add column if not exists quote_bn text,", "  add column if not exists quote_en text,",
@@ -421,6 +470,7 @@ def sql(rows: list, acts: dict) -> str:
         "-- procedure and referral rows apply to every type, so they have no abuse_code (the FK to abuse_types stays)",
         "alter table public.laws alter column abuse_code drop not null;",
         "alter table public.services add column if not exists review_status text;",
+        "alter table public.steps add column if not exists review_status text;",
         "do $$ begin",
         "  if not exists (select 1 from pg_constraint where conname = 'laws_v2_check') then",
         "    alter table public.laws add constraint laws_v2_check check (",
@@ -432,13 +482,66 @@ def sql(rows: list, acts: dict) -> str:
         "end $$;", "",
         "-- 2. sources (official act pages, helpline pages)", *[upsert("sources", s) for s in src], "",
         "-- 3. law rows (each quote copied from the official text)", *[upsert("laws", r) for r in laws], "",
-        "-- 4. services: PCSW gets its official source; new rows (unverified ones stay inactive)",
+        "-- 4. services: PCSW gets its official source; NLASO 16699, CID and DMP cyber units (all verified 2026-12-12)",
         f"update public.services set source_id = {lit(sk['pcsw'])} where id = {lit(PCSW_ID)};",
         *[upsert("services", s) for s in svc], "",
-        "-- 5. retire the v1 law rows (summaries from a secondary source); the official text is now the only source.",
-        "--    Delete this statement to keep them visible alongside v2.",
+        "-- 5. retire the v1 law rows (summaries from a secondary source); switched OFF, not deleted.",
         f"update public.laws set is_active = false where id not in ({', '.join(lit(r['id']) for r in laws)});", "",
+        "-- 6. steps without a source: helpline steps get that helpline's source (never hidden); the rest are marked for review",
+        *[f"update public.steps set source_id = {lit(s)} where id = {lit(i)} and source_id is null;"
+          for i, s in p["attach"].items()],
+        "update public.steps set review_status = 'needs_human_review' where source_id is null;", "",
         "commit;", ""])
+
+
+def rollback() -> str:
+    restore = []
+    for t in ("sources", "services", "steps", "laws"):  # parents first on the way back in
+        restore.append(f"insert into public.{t} select * from public.{t}{SUFFIX};")
+    return "\n".join([
+        "-- Rollback for 2026_12_12_library_v2.sql: puts laws, services, sources and steps back exactly as they were",
+        "-- (from the backup tables made in its step 0) and removes the added columns. ONE transaction.",
+        "-- The backup tables are kept; drop them by hand once you are sure.",
+        "begin;",
+        "do $$ begin",
+        f"  if to_regclass('public.laws{SUFFIX}') is null then raise exception 'no backup tables: nothing to roll back'; end if;",
+        "end $$;",
+        "alter table public.laws drop constraint if exists laws_v2_check;",
+        "alter table public.laws drop column if exists quote_bn, drop column if exists quote_en, drop column if exists source_url,",
+        "  drop column if exists verified_on, drop column if exists review_status, drop column if exists kind,",
+        "  drop column if exists age_band;",
+        "alter table public.services drop column if exists review_status;",
+        "alter table public.steps drop column if exists review_status;",
+        "delete from public.laws;", "delete from public.steps;", "delete from public.services;", "delete from public.sources;",
+        *restore,
+        "alter table public.laws alter column abuse_code set not null;",
+        "commit;", ""])
+
+
+def write_seed(rows: list, acts: dict, seed: dict) -> None:
+    """The offline library (db/seed, used in MOCK=1 and when Supabase is down) as it will be after the migration."""
+    p = parts(rows, acts, seed)
+
+    def upsert_rows(table, new):
+        ids = {r["id"] for r in new}
+        seed[table] = [r for r in seed[table] if r["id"] not in ids] + new
+
+    upsert_rows("sources", p["src"])
+    keep = {r["id"] for r in p["laws"]}
+    for r in seed["laws"]:
+        if r["id"] not in keep:
+            r["is_active"] = False
+    upsert_rows("laws", p["laws"])
+    for r in seed["services"]:
+        if r["id"] == PCSW_ID:
+            r["source_id"] = p["sk"]["pcsw"]
+    upsert_rows("services", p["svc"])
+    for r in seed["steps"]:
+        r["source_id"] = p["attach"].get(r["id"], r.get("source_id"))
+        if r["id"] in p["review_ids"]:
+            r["review_status"] = "needs_human_review"
+    for t in ("sources", "laws", "services", "steps"):
+        (SEED / f"{t}.json").write_text(json.dumps(seed[t], ensure_ascii=False, indent=2) + "\n", "utf-8", newline="\n")
 
 
 def cell(s) -> str:
@@ -448,7 +551,7 @@ def cell(s) -> str:
 def review(rows: list) -> str:
     out = ["# Law library v2: review sheet", "",
            "Generated by `scripts/build_law_library.py` from `data/legal/pashe_thakbo_bd_laws_official_2026-12-11.md`",
-           "(official texts from bdlaws.minlaw.gov.bd). **Draft: nothing is in Supabase.** Every kept row goes in with",
+           "(official texts from bdlaws.minlaw.gov.bd). **Approved with changes on 2026-12-12; the project lead applies it.** Every kept row goes in with",
            "`review_status = 'needs_human_review'`; the app shows those with a \"confirm with a lawyer\" note.", "",
            "How a row is checked: the section must exist in the official text and contain the evidence words; the quote",
            "(at most 40 words, `…` where cut) is copied from that text, never written by hand. Amendment footnote marks",
@@ -471,11 +574,42 @@ def review(rows: list) -> str:
     out += ["## Services", "", "| Service | Contact | Active | Source | Checked | Note |", "|---|---|---|---|---|---|",
             f"| Police Cyber Support for Women (existing row) | 01320000888 | yes | {SVC_SOURCES[0][3]} | {CHECKED} | "
             "number seen verbatim on the page; the row had no source, so the app hid it until now |"]
-    src = {k: (u, d) for k, _, _, u, d in SVC_SOURCES}
+    src = {k: (u, d) for k, _, _, u, d, _ in SVC_SOURCES}
     for n, _, c, _, _, k, a, note in SERVICES:
         out.append(f"| {n} | {c} | {'yes' if a else 'no'} | {src[k][0]} | {src[k][1] or 'not checked'} | {cell(note)} |")
     out += ["", "Unchanged and kept: 999, 109, 1098, StopNCII, Take It Down, Kaan Pete Roi.", ""]
     return "\n".join(out)
+
+
+def review_steps(seed: dict) -> str:
+    sk = {k: uid("source", u) for k, _, _, u, _, _ in SVC_SOURCES}
+    names = {v: k for k, v in sk.items()}
+    src_999 = next(r["source_id"] for r in seed["services"] if r.get("contact") == "999")
+    names[src_999] = "999 service source"
+    attach, review_ids = step_updates(seed, sk)
+    out = ["## Steps without a source", "",
+           "Helpline steps get the source of the helpline they name, so the app always shows them; the rest are marked",
+           "`needs_human_review` (the app shows them behind a review notice instead of hiding them).", "",
+           "| Step | Type | Order | Text (en) | Result |", "|---|---|---|---|---|"]
+    for r in seed["steps"]:
+        if r["id"] in attach or r["id"] in review_ids:
+            res = f"source: {names[attach[r['id']]]}" if r["id"] in attach else "needs_human_review"
+            out.append(f"| {r['id'][:8]} | {r['abuse_code']} | {r['step_order']} | {cell(r['text_en'])} | {res} |")
+    return "\n".join(out + [""])
+
+
+LAWYER_FIRST = ("lawyer", "only", "partner or family", "background")
+
+
+def review_lawyer(rows: list) -> str:
+    """Every new summary is unreviewed; these read the law most loosely, so a lawyer should look first."""
+    out = ["## Summaries for a lawyer", "",
+           "All kept summaries are plain-language paraphrases and are `needs_human_review`. Look at these first: each",
+           "depends on a condition or an interpretation.", "", "| Type | Law | Section | Summary (en) | Why |", "|---|---|---|---|---|"]
+    for r in rows:
+        if r["keep"] and any(w in r["why"] for w in LAWYER_FIRST):
+            out.append(f"| {r['code']} | {r['name']} | {r['label']} | {cell(r['en'])} | {cell(r['why'])} |")
+    return "\n".join(out + [""])
 
 
 if __name__ == "__main__":
@@ -487,8 +621,13 @@ if __name__ == "__main__":
             print(f"{k} | {h[:100]}" if sys.argv[1] == "--index" else f"=== act {sys.argv[2]} s{k} | {h}\n{x[:2500]}\n")
         sys.exit()
     R = build(A)
-    (ROOT / "db" / "migrations" / "2026_12_12_library_v2.sql").write_text(sql(R, A), "utf-8", newline="\n")
-    (ROOT / "docs" / "LIBRARY_REVIEW.md").write_text(review(R), "utf-8", newline="\n")
+    SEED_DATA = {t: json.loads((SEED / f"{t}.json").read_text("utf-8")) for t in ("sources", "laws", "services", "steps")}
+    (ROOT / "db" / "migrations" / "2026_12_12_library_v2.sql").write_text(sql(R, A, SEED_DATA), "utf-8", newline="\n")
+    (ROOT / "db" / "migrations" / "2026_12_12_library_v2_rollback.sql").write_text(rollback(), "utf-8", newline="\n")
+    if "--seed" in sys.argv:
+        write_seed(R, A, SEED_DATA)
+    (ROOT / "docs" / "LIBRARY_REVIEW.md").write_text(
+        "\n".join([review(R), review_steps(SEED_DATA), review_lawyer(R)]), "utf-8", newline="\n")
     for g in GROUPS:
         print(f"{g:13} kept {sum(1 for r in R if r['code'] == g and r['keep']):2}  "
               f"dropped {sum(1 for r in R if r['code'] == g and not r['keep']):2}")

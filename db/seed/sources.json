@@ -43,5 +43,149 @@
     "published_on": "2026-08-01",
     "last_checked": "2026-12-05",
     "checked_by": "gender_lead"
+  },
+  {
+    "id": "c8103edd-215f-578f-98d7-9c33941c006a",
+    "title": "Penal Code 1860",
+    "publisher": "Bangladesh Code (bdlaws.minlaw.gov.bd)",
+    "url": "https://bdlaws.minlaw.gov.bd/act-11.html",
+    "published_on": null,
+    "last_checked": "2026-12-12",
+    "checked_by": "build_law_library.py (official text)"
+  },
+  {
+    "id": "2e2d434e-90f9-5c05-9654-0534c134c463",
+    "title": "Evidence Act 1872",
+    "publisher": "Bangladesh Code (bdlaws.minlaw.gov.bd)",
+    "url": "https://bdlaws.minlaw.gov.bd/act-24.html",
+    "published_on": null,
+    "last_checked": "2026-12-12",
+    "checked_by": "build_law_library.py (official text)"
+  },
+  {
+    "id": "9d3a5357-fd3f-591a-ad0c-44d0ee41082c",
+    "title": "Code of Criminal Procedure 1898",
+    "publisher": "Bangladesh Code (bdlaws.minlaw.gov.bd)",
+    "url": "https://bdlaws.minlaw.gov.bd/act-75.html",
+    "published_on": null,
+    "last_checked": "2026-12-12",
+    "checked_by": "build_law_library.py (official text)"
+  },
+  {
+    "id": "a27e228f-94b1-574c-a1fb-7cdd51edeee3",
+    "title": "Women and Children Repression Prevention Act 2000",
+    "publisher": "Bangladesh Code (bdlaws.minlaw.gov.bd)",
+    "url": "https://bdlaws.minlaw.gov.bd/act-835.html",
+    "published_on": null,
+    "last_checked": "2026-12-12",
+    "checked_by": "build_law_library.py (official text)"
+  },
+  {
+    "id": "86b07c6f-1c73-5095-be04-539064d0ebdf",
+    "title": "Domestic Violence (Prevention and Protection) Act 2010",
+    "publisher": "Bangladesh Code (bdlaws.minlaw.gov.bd)",
+    "url": "https://bdlaws.minlaw.gov.bd/act-1063.html",
+    "published_on": null,
+    "last_checked": "2026-12-12",
+    "checked_by": "build_law_library.py (official text)"
+  },
+  {
+    "id": "c8e6c97b-3251-5674-a002-6589ff06d71f",
+    "title": "Prevention and Suppression of Human Trafficking Act 2012",
+    "publisher": "Bangladesh Code (bdlaws.minlaw.gov.bd)",
+    "url": "https://bdlaws.minlaw.gov.bd/act-1086.html",
+    "published_on": null,
+    "last_checked": "2026-12-12",
+    "checked_by": "build_law_library.py (official text)"
+  },
+  {
+    "id": "3f4a18c0-9ddb-5eb1-98aa-8dd3bbc3e49c",
+    "title": "Pornography Control Act 2012",
+    "publisher": "Bangladesh Code (bdlaws.minlaw.gov.bd)",
+    "url": "https://bdlaws.minlaw.gov.bd/act-1091.html",
+    "published_on": null,
+    "last_checked": "2026-12-12",
+    "checked_by": "build_law_library.py (official text)"
+  },
+  {
+    "id": "db4c6c0d-3a5b-55ba-a154-1343f65f307e",
+    "title": "Children Act 2013",
+    "publisher": "Bangladesh Code (bdlaws.minlaw.gov.bd)",
+    "url": "https://bdlaws.minlaw.gov.bd/act-1119.html",
+    "published_on": null,
+    "last_checked": "2026-12-12",
+    "checked_by": "build_law_library.py (official text)"
+  },
+  {
+    "id": "eb180bf7-1498-5619-83e0-8a0cc93fe512",
+    "title": "Legal Aid Services (Amendment) Act 2026",
+    "publisher": "Bangladesh Code (bdlaws.minlaw.gov.bd)",
+    "url": "https://bdlaws.minlaw.gov.bd/act-1674.html",
+    "published_on": null,
+    "last_checked": "2026-12-12",
+    "checked_by": "build_law_library.py (official text)"
+  },
+  {
+    "id": "0f9e7eb6-2723-5f50-b34b-86a16183df9e",
+    "title": "Personal Data Protection Act 2026",
+    "publisher": "Bangladesh Code (bdlaws.minlaw.gov.bd)",
+    "url": "https://bdlaws.minlaw.gov.bd/act-1692.html",
+    "published_on": null,
+    "last_checked": "2026-12-12",
+    "checked_by": "build_law_library.py (official text)"
+  },
+  {
+    "id": "072f3362-0a0b-5d88-9b1b-b2b3d9620b0b",
+    "title": "Cyber Security Act 2026",
+    "publisher": "Bangladesh Code (bdlaws.minlaw.gov.bd)",
+    "url": "https://bdlaws.minlaw.gov.bd/act-1710.html",
+    "published_on": null,
+    "last_checked": "2026-12-12",
+    "checked_by": "build_law_library.py (official text)"
+  },
+  {
+    "id": "13dacb22-f217-5590-9538-85955ee75705",
+    "title": "National Human Rights Commission Act 2026",
+    "publisher": "Bangladesh Code (bdlaws.minlaw.gov.bd)",
+    "url": "https://bdlaws.minlaw.gov.bd/act-1736.html",
+    "published_on": null,
+    "last_checked": "2026-12-12",
+    "checked_by": "build_law_library.py (official text)"
+  },
+  {
+    "id": "eb37ec93-efc7-577d-9044-42ea79925ee8",
+    "title": "Police Cyber Support for Women",
+    "publisher": "Bangladesh Police",
+    "url": "https://www.police.gov.bd/en/police_cyber_support_for_women",
+    "published_on": null,
+    "last_checked": "2026-12-12",
+    "checked_by": "web fetch 2026-12-12, number seen verbatim"
+  },
+  {
+    "id": "8482e0d7-e03f-5440-a66c-29d752596cf8",
+    "title": "DMP contact us",
+    "publisher": "Dhaka Metropolitan Police",
+    "url": "https://dmp.gov.bd/contact-us/",
+    "published_on": null,
+    "last_checked": "2026-12-12",
+    "checked_by": "web fetch 2026-12-12, number seen verbatim"
+  },
+  {
+    "id": "448ebdf5-5bff-5626-82ca-59ec993d198a",
+    "title": "National helpline 16699",
+    "publisher": "Bangladesh Legal Aid Directorate",
+    "url": "https://nlaso.gov.bd/pages/static-pages/69ca4e8234fc363bf320ca55",
+    "published_on": null,
+    "last_checked": "2026-12-12",
+    "checked_by": "project lead on the official site (page updated 2026-03-30)"
+  },
+  {
+    "id": "3d217faf-f8bb-545d-82ab-6280d5db2ceb",
+    "title": "Hot line number for cyber complain",
+    "publisher": "Criminal Investigation Department",
+    "url": "https://www.cid.gov.bd/hot-line-number-for-cyber-complain",
+    "published_on": null,
+    "last_checked": "2026-12-12",
+    "checked_by": "project lead on the official site"
   }
 ]

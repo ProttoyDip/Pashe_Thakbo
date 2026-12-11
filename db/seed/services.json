@@ -62,7 +62,7 @@
     "best_for": "Any online abuse; women officers",
     "age_band": "any",
     "hours": null,
-    "source_id": null,
+    "source_id": "eb37ec93-efc7-577d-9044-42ea79925ee8",
     "is_active": true
   },
   {
@@ -75,5 +75,41 @@
     "hours": "3 pm to 3 am",
     "source_id": "ec95cd2f-9fc5-42e7-99e8-3b34ee50e53b",
     "is_active": true
+  },
+  {
+    "id": "064dd7e6-de0b-5dfc-9139-83de72391878",
+    "name_en": "DMP Cyber Crime Investigation Division",
+    "name_bn": "ডিএমপি সাইবার ক্রাইম ইনভেস্টিগেশন বিভাগ",
+    "contact": "01320046470",
+    "best_for": "Cyber crime in the Dhaka Metropolitan area",
+    "age_band": "any",
+    "hours": null,
+    "source_id": "8482e0d7-e03f-5440-a66c-29d752596cf8",
+    "is_active": true,
+    "review_status": "needs_human_review"
+  },
+  {
+    "id": "c5df2b4d-c9aa-5ba7-a27b-664d7079e5c7",
+    "name_en": "National Legal Aid helpline",
+    "name_bn": "জাতীয় আইনগত সহায়তা হেল্পলাইন",
+    "contact": "16699",
+    "best_for": "Free legal advice",
+    "age_band": "any",
+    "hours": null,
+    "source_id": "448ebdf5-5bff-5626-82ca-59ec993d198a",
+    "is_active": true,
+    "review_status": "needs_human_review"
+  },
+  {
+    "id": "b1118778-947b-5522-bf75-b4c5e7aed997",
+    "name_en": "CID Cyber Police Centre",
+    "name_bn": "সিআইডি সাইবার পুলিশ সেন্টার",
+    "contact": "01320010146",
+    "best_for": "Cyber crime complaints; also 01320010147, 01320010148, cyber@police.gov.bd, facebook.com/cpccidbdpolice",
+    "age_band": "any",
+    "hours": null,
+    "source_id": "3d217faf-f8bb-545d-82ab-6280d5db2ceb",
+    "is_active": true,
+    "review_status": "needs_human_review"
   }
 ]
