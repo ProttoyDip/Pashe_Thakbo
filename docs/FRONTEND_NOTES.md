@@ -327,3 +327,7 @@ The API contract is unchanged. `scripts/eval_replies.py` drives `/api/story`, `/
 - `POST /api/complaint/draft` may now return `{danger}` (the crisis screen, as in `/api/story`). `draft`, `sendTo` and `note` are optional in the type.
 - Any 422 on `/api/*` is `{detail: {code: "invalid_request", message, services, errors}}`. A crisis in an invalid body comes back as the danger reply: SSE on chat, coach and bystander, `{danger}` JSON elsewhere.
 - Voice uploads must send Content-Length (a browser `fetch` with `FormData` always does). Over 10 MB gets a 413 before upload parsing.
+
+## Links from the library (12 Dec 2026)
+
+- `ReportPackItem.sourceUrl` can be `null` (with `status: "under_review"`), and so can the device-safety `source.url`. Show "Link not yet verified" and no link. Never build a URL yourself.

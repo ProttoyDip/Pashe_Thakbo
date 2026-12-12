@@ -84,6 +84,8 @@ def load(offline: bool = False) -> dict:
         lib = {t: [r for r in rows if r.get("is_active", True) and r.get("review_status") != "rejected"]
                for t, rows in data.items()}
         lib["origin"] = origin
+        # sources a reviewer switched off: a link to one shows "not yet verified", never the offline fallback url
+        lib["hidden_sources"] = {r["id"] for r in data["sources"] if not r.get("is_active", True) or r.get("review_status") == "rejected"}
         # a live failure retries in 60 s instead of pinning the seed for the full TTL
         ttl = 60 if origin == "seed" and not offline and env("SUPABASE_URL") else TTL
         _cache[offline] = {"until": time.time() + ttl, "lib": lib}

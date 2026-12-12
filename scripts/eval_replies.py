@@ -59,8 +59,7 @@ def allowed(lib) -> tuple[set, set]:
     phones |= {"01320010147", "01320010148"}  # the CID row's best_for lists these (library text)
     urls = {s["contact"] for s in lib["services"] if (s.get("contact") or "").startswith("http")}
     urls |= {s["url"] for s in lib["sources"] if s.get("url")}
-    urls |= {r["sourceUrl"] for rows in modes.REPORT.values() for r in rows} | \
-            {r["formUrl"] for rows in modes.REPORT.values() for r in rows if r["formUrl"]}
+    urls |= {u for _, _, u, _ in modes.LINKS.values()}
     return phones, urls
 
 

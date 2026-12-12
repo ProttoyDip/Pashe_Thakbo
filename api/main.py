@@ -52,6 +52,11 @@ class SourceRef(BaseModel):
     url: str
 
 
+class LinkRef(BaseModel):
+    authority: str
+    url: Optional[str] = Field(None, description="null: the link is not yet verified; say so, show no link")
+
+
 class Verified(BaseModel):
     status: Status
     source: Optional[SourceRef] = None
@@ -377,7 +382,7 @@ class TimelineItem(BaseModel):
 class ReportPackItem(BaseModel):
     platform: str
     formUrl: Optional[str] = Field(None, description="null: report inside the app (see `how`)")
-    sourceUrl: str = Field(description="The platform's own help page")
+    sourceUrl: Optional[str] = Field(None, description="The platform's own help page; null + under_review: not yet verified")
     checkedOn: Optional[str] = Field(None, description="null + status under_review: page not confirmed; say 'not yet verified'")
     status: Status
     how: Bi
@@ -425,14 +430,14 @@ class CaseNextOut(BaseModel):
 class SafetyStep(BaseModel):
     id: str
     text: Bi
-    source: SourceRef
+    source: LinkRef
     status: Status
     checkedOn: Optional[str] = None
 
 
 class SafetyFirst(BaseModel):
     text: Bi
-    source: SourceRef
+    source: LinkRef
     checkedOn: Optional[str] = None
 
 

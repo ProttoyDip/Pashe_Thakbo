@@ -1154,6 +1154,16 @@ export interface components {
              */
             ageBand: "any" | "adult" | "under18";
         };
+        /** LinkRef */
+        LinkRef: {
+            /** Authority */
+            authority: string;
+            /**
+             * Url
+             * @description null: the link is not yet verified; say so, show no link
+             */
+            url?: string | null;
+        };
         /** PlanIn */
         PlanIn: {
             /**
@@ -1245,9 +1255,9 @@ export interface components {
             formUrl?: string | null;
             /**
              * Sourceurl
-             * @description The platform's own help page
+             * @description The platform's own help page; null + under_review: not yet verified
              */
-            sourceUrl: string;
+            sourceUrl?: string | null;
             /**
              * Checkedon
              * @description null + status under_review: page not confirmed; say 'not yet verified'
@@ -1265,7 +1275,7 @@ export interface components {
         /** SafetyFirst */
         SafetyFirst: {
             text: components["schemas"]["Bi"];
-            source: components["schemas"]["SourceRef"];
+            source: components["schemas"]["LinkRef"];
             /** Checkedon */
             checkedOn?: string | null;
         };
@@ -1274,7 +1284,7 @@ export interface components {
             /** Id */
             id: string;
             text: components["schemas"]["Bi"];
-            source: components["schemas"]["SourceRef"];
+            source: components["schemas"]["LinkRef"];
             /**
              * Status
              * @enum {string}

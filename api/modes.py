@@ -5,6 +5,7 @@ phone, returned to her, and forgotten.
 """
 import hashlib
 import json
+import uuid
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -161,21 +162,66 @@ SAFETY_FIRST = B("নিরাপত্তা আগে: কেউ যদি আ
                  "an advocate first.")
 
 
-def S(authority: str, url: str) -> dict:
-    return {"authority": authority, "url": url}
+# ---- links (platform help pages, device safety): library rows in public.sources, keyed by a stable id ---------------
+# key -> (title, publisher, offline fallback url, checked). The URL shown comes from the library row; this table is only
+# the fallback when the library is unreachable (offline demo, or before db/migrations/2026_12_12_links_to_library.sql
+# is applied). checked False = content never confirmed: shown as "not yet verified", with no link, in every mode.
+LINKS = {
+    "devsafety:nnedv": ("NNEDV Safety Net: Technology Safety Plan", "NNEDV Safety Net",
+                        "https://www.techsafety.org/resources-survivors/technology-safety-plan", True),
+    "devsafety:google_hacked": ("Google Account Help: Secure a hacked or compromised Google Account", "Google",
+                                "https://support.google.com/accounts/answer/6294825", True),
+    "devsafety:google_2sv": ("Google Account Help: Turn on 2-Step Verification", "Google",
+                             "https://support.google.com/accounts/answer/185839", True),
+    "devsafety:google_devices": ("Google Account Help: See devices with account access", "Google",
+                                 "https://support.google.com/accounts/answer/3067630", True),
+    "devsafety:google_recovery": ("Google Account Help: Set up recovery options", "Google",
+                                  "https://support.google.com/accounts/answer/183723", True),
+    "devsafety:google_location": ("Google Account Help: Manage your Location Sharing settings", "Google",
+                                  "https://support.google.com/maps/answer/7326816", True),
+    "devsafety:google_permissions": ("Google Play Help: Change app permissions on your Android phone", "Google",
+                                     "https://support.google.com/googleplay/answer/9431959", True),
+    "devsafety:apple_safety": ("Apple Personal Safety User Guide", "Apple", "https://support.apple.com/guide/personal-safety/welcome/web", True),
+    "devsafety:apple_hacked": ("Apple Support: If you think your Apple Account has been compromised", "Apple",
+                               "https://support.apple.com/en-us/102560", True),
+    "devsafety:apple_2fa": ("Apple Support: Two-factor authentication for Apple Account", "Apple", "https://support.apple.com/en-us/102660", True),
+    "help:facebook_hacked": ("Facebook Help Centre: Recover a hacked account", "Meta", "https://www.facebook.com/help/1216349518398524", True),
+    "report:facebook:fake_profile:form": ("Facebook: report an impostor account (form)", "Meta",
+                                          "https://www.facebook.com/help/contact/295309487309948/", True),
+    "report:facebook:fake_profile": ("Facebook Help Centre: report a fake or impostor profile", "Meta",
+                                     "https://www.facebook.com/help/174210519303259", True),
+    "report:facebook:hacked:form": ("Facebook: recover a hacked account", "Meta", "https://www.facebook.com/hacked", True),
+    "report:whatsapp": ("WhatsApp Help Center: how to block and report contacts", "Meta", "https://faq.whatsapp.com/1142481766359885", True),
+    "report:youtube:privacy": ("YouTube Help: privacy complaint process", "Google", "https://support.google.com/youtube/answer/17071740", True),
+    "report:youtube": ("YouTube Help: report inappropriate content", "Google", "https://support.google.com/youtube/answer/2802027", True),
+    "report:instagram": ("Instagram Help Center: report content", "Meta", "https://help.instagram.com/192435014247952", False),
+    "report:tiktok": ("TikTok Support: report a video", "TikTok",
+                      "https://support.tiktok.com/en/safety-hc/report-a-problem/report-a-video", False),
+}
+LINKS_CHECKED = "2026-12-12"
 
 
-NNEDV = S("NNEDV Safety Net: Technology Safety Plan", "https://www.techsafety.org/resources-survivors/technology-safety-plan")
-GOOGLE_HACKED = S("Google Account Help: Secure a hacked or compromised Google Account", "https://support.google.com/accounts/answer/6294825")
-GOOGLE_2SV = S("Google Account Help: Turn on 2-Step Verification", "https://support.google.com/accounts/answer/185839")
-GOOGLE_DEVICES = S("Google Account Help: See devices with account access", "https://support.google.com/accounts/answer/3067630")
-GOOGLE_RECOVERY = S("Google Account Help: Set up recovery options", "https://support.google.com/accounts/answer/183723")
-GOOGLE_LOCATION = S("Google Account Help: Manage your Location Sharing settings", "https://support.google.com/maps/answer/7326816")
-GOOGLE_PERMS = S("Google Play Help: Change app permissions on your Android phone", "https://support.google.com/googleplay/answer/9431959")
-APPLE_SAFETY = S("Apple Personal Safety User Guide", "https://support.apple.com/guide/personal-safety/welcome/web")
-APPLE_HACKED = S("Apple Support: If you think your Apple Account has been compromised", "https://support.apple.com/en-us/102560")
-APPLE_2FA = S("Apple Support: Two-factor authentication for Apple Account", "https://support.apple.com/en-us/102660")
-FB_HACKED = S("Facebook Help Centre: Recover a hacked account", "https://www.facebook.com/help/1216349518398524")
+def link_id(key: str) -> str:
+    """Deterministic public.sources id, same scheme as scripts/build_law_library.py."""
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, "pashe-thakbo/link/" + key))
+
+
+def link(lib, key: str) -> dict:
+    """{authority, url, status, checkedOn}. Live row -> its url; row inactive/rejected -> no url ("not yet verified");
+    no live row (library unreachable or migration not applied) -> the checked in-code url, or none."""
+    title, _, fallback, checked = LINKS[key]
+    sid = link_id(key)
+    row = next((r for r in lib["sources"] if r["id"] == sid), None)
+    if row and row.get("url"):
+        return {"authority": row["title"], "url": row["url"], "status": "general", "checkedOn": row.get("last_checked")}
+    if sid in lib.get("hidden_sources", ()) or not checked:
+        return {"authority": title, "url": None, "status": "under_review", "checkedOn": None}
+    return {"authority": title, "url": fallback, "status": "general", "checkedOn": LINKS_CHECKED}
+
+
+NNEDV, GOOGLE_HACKED, GOOGLE_2SV, GOOGLE_DEVICES = "devsafety:nnedv", "devsafety:google_hacked", "devsafety:google_2sv", "devsafety:google_devices"
+GOOGLE_RECOVERY, GOOGLE_LOCATION, GOOGLE_PERMS = "devsafety:google_recovery", "devsafety:google_location", "devsafety:google_permissions"
+APPLE_SAFETY, APPLE_HACKED, APPLE_2FA, FB_HACKED = "devsafety:apple_safety", "devsafety:apple_hacked", "devsafety:apple_2fa", "help:facebook_hacked"
 
 STEPS = {
     "safer_device": (B("সম্ভব হলে অন্য একটি নিরাপদ ফোন বা কম্পিউটার থেকে নিচের কাজগুলো করুন।",
@@ -206,12 +252,15 @@ ORDER = {"hacked": ("safer_device", "evidence", "reset_pw", "2fa", "sessions", "
 def device_safety(lib, platform: str, concern: str) -> dict:
     steps = []
     for k in ORDER[concern]:
-        text, src = STEPS[k]
-        steps.append({"id": k, "text": text, "source": src or PLATFORM_SRC[platform][k], "status": "general",
-                      "checkedOn": DEVICE_CHECKED})
+        text, key = STEPS[k]
+        ln = link(lib, key or PLATFORM_SRC[platform][k])
+        steps.append({"id": k, "text": text, "source": {"authority": ln["authority"], "url": ln["url"]}, "status": ln["status"],
+                      "checkedOn": ln["checkedOn"]})
+    first = link(lib, NNEDV)
     pcsw = next((L.service(lib, r) for r in lib["services"] if r.get("contact") == "01320000888"), None)
     return {"platform": platform, "concern": concern,
-            "safetyFirst": {"text": SAFETY_FIRST, "source": NNEDV, "checkedOn": DEVICE_CHECKED},
+            "safetyFirst": {"text": SAFETY_FIRST, "source": {"authority": first["authority"], "url": first["url"]},
+                            "checkedOn": first["checkedOn"]},
             "steps": steps, "contacts": [pcsw] if pcsw else [], "reviewStatus": "needs_human_review"}
 
 
@@ -332,29 +381,25 @@ def bystander_reply(lib, situation: str, age: str, lang: str) -> tuple[str, list
 
 # ---- case file (A9) --------------------------------------------------------------------------------------------------
 CHECKED = "2026-12-12"
-# Platform help pages opened and read on CHECKED (title and content confirmed). Instagram and TikTok help pages render
-# only with JavaScript, so their content could not be confirmed: they are listed as under_review, with no check date.
+# Platform help pages (keys into LINKS). Instagram and TikTok help pages render only with JavaScript, so their content
+# could not be confirmed: they show as under_review with no link.
 REPORT = {
     "facebook": [
-        {"for": ("fake_profile",), "formUrl": "https://www.facebook.com/help/contact/295309487309948/",
-         "sourceUrl": "https://www.facebook.com/help/174210519303259", "checked": True,
+        {"for": ("fake_profile",), "form": "report:facebook:fake_profile:form", "source": "report:facebook:fake_profile",
          "how": B("প্রোফাইলের ⋯ মেনু থেকে 'Report profile' চাপুন; অ্যাকাউন্ট না থাকলে ফর্মটি ব্যবহার করুন।",
                   "Use 'Report profile' in the profile's ⋯ menu; if you have no account or lost access, use the form.")},
-        {"for": ("hacked",), "formUrl": "https://www.facebook.com/hacked", "sourceUrl": "https://www.facebook.com/help/1216349518398524",
-         "checked": True, "how": B("হ্যাক হওয়া অ্যাকাউন্ট ফেরত পেতে লিংকটি খুলুন।", "Open the link to recover the hacked account.")}],
-    "whatsapp": [{"for": None, "formUrl": None, "sourceUrl": "https://faq.whatsapp.com/1142481766359885", "checked": True,
+        {"for": ("hacked",), "form": "report:facebook:hacked:form", "source": "help:facebook_hacked", "how": B("হ্যাক হওয়া অ্যাকাউন্ট ফেরত পেতে লিংকটি খুলুন।", "Open the link to recover the hacked account.")}],
+    "whatsapp": [{"for": None, "form": None, "source": "report:whatsapp",
                   "how": B("চ্যাটে নাম বা মেনু > Report চাপুন (শেষ ৫টি মেসেজ হোয়াটসঅ্যাপে যায়)। আগে স্ক্রিনশট রাখুন।",
                            "In the chat, tap the name or menu > Report (the last 5 messages go to WhatsApp). Screenshot first.")}],
-    "youtube": [{"for": ("leaked_image", "sextortion", "deepfake"), "formUrl": None,
-                 "sourceUrl": "https://support.google.com/youtube/answer/17071740", "checked": True,
+    "youtube": [{"for": ("leaked_image", "sextortion", "deepfake"), "form": None, "source": "report:youtube:privacy",
                  "how": B("ভিডিওর ⋯ মেনু > Report; বা প্রাইভেসি অভিযোগের পথ ব্যবহার করুন।",
                           "Use the video's ⋯ menu > Report, or the privacy complaint process.")},
-                {"for": None, "formUrl": None, "sourceUrl": "https://support.google.com/youtube/answer/2802027", "checked": True,
+                {"for": None, "form": None, "source": "report:youtube",
                  "how": B("ভিডিও, কমেন্ট বা চ্যানেলের ⋯ মেনু > Report।", "Use the ⋯ menu > Report on the video, comment or channel.")}],
-    "instagram": [{"for": None, "formUrl": None, "sourceUrl": "https://help.instagram.com/192435014247952", "checked": False,
+    "instagram": [{"for": None, "form": None, "source": "report:instagram",
                    "how": B("পোস্ট বা প্রোফাইলের ⋯ মেনু > Report।", "Use the ⋯ menu > Report on the post or profile.")}],
-    "tiktok": [{"for": None, "formUrl": None, "sourceUrl": "https://support.tiktok.com/en/safety-hc/report-a-problem/report-a-video",
-                "checked": False, "how": B("ভিডিওতে চেপে ধরে Report চাপুন।", "Press and hold the video, then tap Report.")}],
+    "tiktok": [{"for": None, "form": None, "source": "report:tiktok", "how": B("ভিডিওতে চেপে ধরে Report চাপুন।", "Press and hold the video, then tap Report.")}],
 }
 IMAGE_CODES = ("sextortion", "leaked_image", "deepfake")
 REPORT_TEXT = B("আমি এই কন্টেন্ট/অ্যাকাউন্টটি রিপোর্ট করছি: {type}। এটি আমার অনুমতি ছাড়া এবং আমার ক্ষতি করছে। লিংক: {links}। "
@@ -371,9 +416,10 @@ def report_pack(lib, code: str, platforms: list[str], links: list[str], age: str
     for p in platforms:
         rows = [r for r in REPORT.get(p, []) if r["for"] is None or code in r["for"]]
         for r in rows[:1]:  # the most specific page for this type
-            out.append({"platform": p, "formUrl": r["formUrl"], "sourceUrl": r["sourceUrl"],
-                        "checkedOn": CHECKED if r["checked"] else None, "status": "general" if r["checked"] else "under_review",
-                        "how": r["how"], "reportText": text})
+            src = link(lib, r["source"])
+            form = link(lib, r["form"])["url"] if r["form"] and src["url"] else None
+            out.append({"platform": p, "formUrl": form, "sourceUrl": src["url"], "checkedOn": src["checkedOn"],
+                        "status": src["status"], "how": r["how"], "reportText": text})
     if code in IMAGE_CODES:  # hash-matching services, from the library (sourced rows only)
         host = "takeitdown" if age == "under18" else "stopncii"
         svc = next((L.service(lib, r) for r in lib["services"] if host in (r.get("contact") or "")), None)

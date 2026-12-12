@@ -103,3 +103,71 @@ def test_rejected_rows_hidden(tmp_path, monkeypatch):
     monkeypatch.setattr(L, "_cache", {})
     lb = L.load(offline=True)
     assert [r["id"] for r in lb["laws"]] == ["l2"] and [r["id"] for r in lb["steps"]] == ["st2"]
+
+
+# ---- links in the library (2026_12_12_links_to_library.sql) ----------------------------------------------------------
+def _lib_with(rows=(), hidden=()):
+    from api import modes
+    lib = modes.L.load(offline=True)
+    return {**lib, "sources": list(lib["sources"]) + list(rows), "hidden_sources": set(hidden)}
+
+
+def test_link_live_row_wins():
+    from api import modes
+    sid = modes.link_id("report:whatsapp")
+    ln = modes.link(_lib_with([{"id": sid, "title": "WA", "url": "https://faq.whatsapp.com/x", "last_checked": "2026-12-13"}]),
+                    "report:whatsapp")
+    assert ln == {"authority": "WA", "url": "https://faq.whatsapp.com/x", "status": "general", "checkedOn": "2026-12-13"}
+
+
+def test_link_inactive_row_shows_not_verified_never_fallback():
+    from api import modes
+    ln = modes.link(_lib_with(hidden=[modes.link_id("report:whatsapp")]), "report:whatsapp")
+    assert ln["url"] is None and ln["status"] == "under_review" and ln["checkedOn"] is None
+
+
+def test_link_offline_fallback_only_for_checked():
+    from api import modes
+    lib = _lib_with()
+    assert modes.link(lib, "report:whatsapp")["url"] == modes.LINKS["report:whatsapp"][2]
+    assert modes.link(lib, "report:instagram")["url"] is None  # never confirmed: no link in any mode
+
+
+def test_hidden_sources_from_load(monkeypatch, tmp_path):
+    import json
+    from api import library as L
+    for t in L.TABLES:
+        rows = json.loads((L.SEED / f"{t}.json").read_text("utf-8"))
+        if t == "sources":
+            rows.append({"id": "off-1", "title": "x", "url": "https://x", "is_active": False})
+        (tmp_path / f"{t}.json").write_text(json.dumps(rows), "utf-8")
+    monkeypatch.setattr(L, "SEED", tmp_path)
+    monkeypatch.setattr(L, "_cache", {})
+    lib = L.load(offline=True)
+    assert "off-1" in lib["hidden_sources"] and all(s["id"] != "off-1" for s in lib["sources"])
+
+
+def test_device_safety_and_report_pack_hide_inactive_links():
+    from api import modes
+    lib = _lib_with(hidden=[modes.link_id(modes.NNEDV), modes.link_id("report:facebook:fake_profile")])
+    d = modes.device_safety(lib, "android", "hacked")
+    assert d["safetyFirst"]["source"]["url"] is None and d["steps"][0]["status"] == "under_review"
+    fb = modes.report_pack(lib, "fake_profile", ["facebook"], [], "adult")[0]
+    assert fb["sourceUrl"] is None and fb["formUrl"] is None and fb["status"] == "under_review"
+
+
+ROOT = __import__("pathlib").Path(__file__).resolve().parents[2]
+
+
+def test_links_sql_matches_registry():
+    import importlib.util
+    from api import modes
+    spec = importlib.util.spec_from_file_location("ltl", ROOT / "scripts" / "links_to_library.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    up, down = m.build()
+    assert up.count("insert into public.sources") == len(modes.LINKS) and up.strip().startswith("-- DRAFT, NOT APPLIED")
+    assert up.count("begin;") == 1 and up.count("commit;") == 1 and "on conflict (id) do update" in up
+    assert all(modes.link_id(k) in up and modes.link_id(k) in down for k in modes.LINKS)
+    assert up == (ROOT / "db" / "migrations" / "2026_12_12_links_to_library.sql").read_text("utf-8")  # committed file is current
+    assert "delete from public.sources;" not in down  # never rewrite the table: other rows are FK targets

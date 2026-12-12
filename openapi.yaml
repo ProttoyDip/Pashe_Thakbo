@@ -2086,6 +2086,21 @@ components:
       - name
       title: LegalService
       type: object
+    LinkRef:
+      properties:
+        authority:
+          type: string
+          title: Authority
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Url
+          description: 'null: the link is not yet verified; say so, show no link'
+      type: object
+      required:
+      - authority
+      title: LinkRef
     PlanIn:
       properties:
         abuseCode:
@@ -2248,9 +2263,12 @@ components:
           title: Formurl
           description: 'null: report inside the app (see `how`)'
         sourceUrl:
-          type: string
+          anyOf:
+          - type: string
+          - type: 'null'
           title: Sourceurl
-          description: The platform's own help page
+          description: 'The platform''s own help page; null + under_review: not yet
+            verified'
         checkedOn:
           anyOf:
           - type: string
@@ -2275,7 +2293,6 @@ components:
       type: object
       required:
       - platform
-      - sourceUrl
       - status
       - how
       - reportText
@@ -2285,7 +2302,7 @@ components:
         text:
           $ref: '#/components/schemas/Bi'
         source:
-          $ref: '#/components/schemas/SourceRef'
+          $ref: '#/components/schemas/LinkRef'
         checkedOn:
           anyOf:
           - type: string
@@ -2304,7 +2321,7 @@ components:
         text:
           $ref: '#/components/schemas/Bi'
         source:
-          $ref: '#/components/schemas/SourceRef'
+          $ref: '#/components/schemas/LinkRef'
         status:
           type: string
           enum:
