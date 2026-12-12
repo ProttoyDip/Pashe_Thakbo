@@ -1,5 +1,6 @@
 # data, weights, keys: never commit
-data/
+data/*
+# data/legal/ (official law text) and data/guides/ (WHO PDFs) stay ignored: see docs/LIBRARY_REVIEW.md, docs/GUIDANCE_PROTOCOL.md
 build/
 results/kaggle/
 ml/model/
@@ -14,3 +15,11 @@ __pycache__/
 *.pyc
 results/cpu/
 results/v2/int8/
+
+# audio (recordings, test clips): never commit
+*.wav
+*.webm
+*.m4a
+*.mp3
+*.ogg
+*.flac

@@ -23,10 +23,24 @@ def events(r):
     return [json.loads(l[6:]) for l in r.text.splitlines() if l.startswith("data: ")]
 
 
-def new_sid(c):
+def new_sid(c, protocol_done=True):
+    """A live session. By default the first-reply protocol is already finished, so these tests exercise the free
+    chat agent; the protocol itself is tested in test_protocol.py."""
     r = c.post("/api/session")
     assert r.status_code == 201
-    return r.json()["sessionId"]
+    sid = r.json()["sessionId"]
+    if protocol_done:
+        agent.SESSIONS[sid]["proto"] = {"stage": "done", "code": None, "pending": None, "lang": "en", "who": "self",
+                                        "age": "adult", "answers": {}}
+    return sid
+
+
+def done_session():
+    """A session id whose first-reply protocol is finished (free chat), for tests that call chat_events directly."""
+    sid = agent.new_session()
+    agent.SESSIONS[sid]["proto"] = {"stage": "done", "code": None, "pending": None, "lang": "en", "who": "self",
+                                    "age": "adult", "answers": {}}
+    return sid
 
 
 def real_chat(body):
@@ -45,7 +59,7 @@ def text(ev):
 
 def test_mock_endpoints(client):
     h = client.get("/api/health").json()
-    assert h["mock"] is True and h["libraryOrigin"] == "seed" and h["library"]["laws"] == 8 and len(h["gaps"]) == 2
+    assert h["mock"] is True and h["libraryOrigin"] == "seed" and h["library"]["laws"] == 62 and len(h["gaps"]) == 2
     cards = client.get("/api/cards").json()
     assert [c["order"] for c in cards] == list(range(1, 9)) and set(cards[0]["name"]) == {"bn", "en"}
     c = client.post("/api/classify", json={"text": "he is blackmailing me"}).json()
@@ -54,7 +68,9 @@ def test_mock_endpoints(client):
     p = client.post("/api/plan", json={"abuseCode": "leaked_image", "who": "other", "age": "under18"}).json()
     assert any(s["phone"] == "1098" for s in p["services"]) and p["laws"][0]["name"] == "Cyber Security Act 2026"
     assert any(s["status"] == "general" and s["source"]["url"] for s in p["steps"])  # Take It Down step is sourced
-    assert any(s["status"] == "missing_source" and s["source"] is None for s in p["steps"])
+    # library v2: unsourced steps are marked needs_human_review and shown behind a review notice
+    assert any(s["status"] == "under_review" and s["reviewStatus"] == "needs_human_review" for s in p["steps"])
+    assert len(p["procedure"]) == 11 and all(l["kind"] == "procedure" and l["abuseCode"] is None for l in p["procedure"])
     d = client.post("/api/complaint/draft", json={"abuseCode": "hacked", "facts": {
         "summary": "x", "platform": "Facebook", "from": "2026-12-01", "to": "2026-12-05"}}).json()
     assert d["sendTo"]["phone"] == "01320000888" and "2026-12-01 – 2026-12-05" in d["draft"]["en"]
@@ -64,11 +80,13 @@ def test_mock_endpoints(client):
 def test_legal_endpoints_shapes(client):
     entries = client.get("/api/legal/entries").json()
     laws = [e for e in entries if e["id"].startswith("law-")]
-    assert len(laws) == 8 and all(e["status"] == "general" and e["source"]["url"] and e["checkedOn"] for e in laws)
+    assert len(laws) == 62 and all(e["status"] == "general" and e["source"]["url"] and e["checkedOn"] for e in laws)
     assert {"ncii", "fake"} <= {t for e in entries for t in e["topicIds"]}
     svc = client.get("/api/legal/services").json()
     pcsw = next(s for s in svc if s["phone"] == "01320000888")
-    assert pcsw["status"] == "missing_source"  # library row has no source
+    assert pcsw["status"] == "general"  # library v2 attached the police.gov.bd source
+    assert next(s for s in svc if s["phone"] == "16699")["status"] == "general"
+    assert next(s for s in svc if "Legal Aid" in s["name"]["en"])["phone"] == "16699"
     assert next(s for s in svc if "Kaan" in s["name"]["en"])["website"].startswith("https://")
     assert client.get("/api/legal/documents").json() == [] and client.get("/api/legal/faq").json() == []
 
@@ -339,7 +357,7 @@ def test_global_llm_cap_falls_back_to_template(monkeypatch):
     monkeypatch.setattr(agent.llm, "enabled", lambda: True)
     monkeypatch.setattr(agent, "llm_agent", lambda *a: calls.append(1) or ("hi", [], [], None))
     monkeypatch.setenv("RL_LLM_GLOBAL", "1")
-    body = NS(message="he is blackmailing me with my photos", safety=None, sessionId=None, who="self", age="adult",
+    body = NS(message="he is blackmailing me with my photos", safety=None, sessionId=done_session(), who="self", age="adult",
               gender=None, abuseCode="sextortion")
     for _ in range(3):
         ev = list(agent.chat_events(body, False, lambda t: None))
@@ -394,7 +412,7 @@ def test_guard_never_strips_emergency_numbers(client, monkeypatch):
     from types import SimpleNamespace as NS
     seed = L.load(True)
     monkeypatch.setattr(L, "load", lambda offline=False: seed)
-    body = NS(message="he keeps posting about me", safety=None, sessionId=None, who="self", age="adult",
+    body = NS(message="he keeps posting about me", safety=None, sessionId=done_session(), who="self", age="adult",
               gender=None, abuseCode="harassment")
     text = "".join(e["text"] for e in agent.chat_events(body, False, lambda t: None) if e["type"] == "token")
     assert "999" in text and "109" in text
@@ -403,3 +421,20 @@ def test_guard_never_strips_emergency_numbers(client, monkeypatch):
 def test_malformed_json_crisis_still_gets_danger_reply(client):
     r = client.post("/api/chat", content=b'{"message": "I want to kill myself", ', headers={"content-type": "application/json"})
     assert r.status_code == 200 and '"danger"' in r.text
+
+
+def test_one_chat_turn_per_session_but_crisis_never_waits():
+    import threading
+    from types import SimpleNamespace as NS
+    sid = done_session()
+    body = lambda m: NS(message=m, safety=None, sessionId=sid, who="self", age="adult", gender=None,  # noqa: E731
+                        abuseCode="hacked", quickReply=None)
+    lock = agent.SESSIONS[sid].setdefault("lock", threading.Lock())
+    lock.acquire()  # another turn of this session is still running
+    busy = list(agent.chat_stream(body("what can I do"), True, lambda t: None))
+    assert [e["type"] for e in busy] == ["error", "done"] and busy[0]["message"] == agent.BUSY_MSG and busy[0]["services"]
+    crisis = list(agent.chat_stream(body("I want to kill myself"), True, lambda t: None))
+    assert crisis[0]["type"] == "danger"
+    lock.release()
+    ok = list(agent.chat_stream(body("what can I do"), True, lambda t: None))
+    assert ok[-1]["type"] == "done" and any(e["type"] == "token" for e in ok) and not lock.locked()

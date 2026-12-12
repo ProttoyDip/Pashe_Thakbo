@@ -82,7 +82,7 @@ const entries: LegalEntry[] = [
     steps: { bn: "পাশে থাকবো-র প্রমাণ সংরক্ষণ কিট ব্যবহার করে তালিকা ধরে কাজ করুন।", en: "Work through the list with Pashe Thakbo's evidence kit." } },
   { id: "r-legalaid", topicIds: [], rightId: "legalaid", categoryId: "reporting", audience: "all", ...g, source: S.nlasoNews,
     title: { bn: "বিনামূল্যে আইনি পরামর্শ", en: "Free legal advice" },
-    claim: { bn: "সরকারি জাতীয় আইনগত সহায়তা প্রদান সংস্থার টোল-ফ্রি হেল্পলাইন এখন ১৬৬৯৯ (আগের ১৬৪৩০ নম্বরটি বদলানো হয়েছে)। এখানে ফোন করে বিনামূল্যে আইনি পরামর্শ নেওয়া যায়।", en: "The government National Legal Aid Services Organisation's toll-free helpline is now 16699 (it replaced 16430). You can call it for free legal advice." },
+    claim: { bn: "সরকারি জাতীয় আইনগত সহায়তা প্রদান সংস্থার টোল-ফ্রি হেল্পলাইন এখন ১৬৬৯৯। এখানে ফোন করে বিনামূল্যে আইনি পরামর্শ নেওয়া যায়।", en: "The government National Legal Aid Services Organisation's toll-free helpline is now 16699. You can call it for free legal advice." },
     appliesTo: { bn: "যে কেউ পরামর্শ চাইলে; আর্থিকভাবে অসচ্ছলদের জন্য জেলা লিগ্যাল এইড অফিসের সহায়তাও আছে।", en: "Anyone wanting advice; district legal aid offices also help people with limited means." },
     steps: { bn: "১৬৬৯৯-এ ফোন করুন; ঘটনার সংক্ষিপ্ত বিবরণ আর প্রমাণের তালিকা হাতের কাছে রাখুন।", en: "Call 16699; keep a short summary and your list of evidence to hand." } },
   { id: "r-child", topicIds: [], rightId: "child", categoryId: "child", audience: "under18", ...g, source: S.childLine,

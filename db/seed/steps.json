@@ -7,7 +7,8 @@
     "step_order": 1,
     "text_en": "It is not your fault, even though the image is fake.",
     "text_bn": "ছবিটি ভুয়া হলেও আপনার কোনো দোষ নেই।",
-    "source_id": null
+    "source_id": null,
+    "review_status": "needs_human_review"
   },
   {
     "id": "7996df14-20db-40d3-a312-585036fd08be",
@@ -17,7 +18,8 @@
     "step_order": 2,
     "text_en": "Screenshot with date, time and link, then report it.",
     "text_bn": "তারিখ, সময় ও লিংকসহ স্ক্রিনশট নিন, তারপর রিপোর্ট করুন।",
-    "source_id": null
+    "source_id": null,
+    "review_status": "needs_human_review"
   },
   {
     "id": "c70d1402-ff5b-4206-aa4d-673e0dfa822c",
@@ -37,7 +39,7 @@
     "step_order": 4,
     "text_en": "Report to PCSW: 01320000888.",
     "text_bn": "PCSW-তে জানান: ০১৩২০০০০৮৮৮।",
-    "source_id": null
+    "source_id": "eb37ec93-efc7-577d-9044-42ea79925ee8"
   },
   {
     "id": "861d03f7-1f35-4226-8665-6fb7a7b2263d",
@@ -47,7 +49,8 @@
     "step_order": 1,
     "text_en": "Report the post and tighten privacy settings.",
     "text_bn": "পোস্টটি রিপোর্ট করুন; প্রাইভেসি সেটিংস কঠোর করুন।",
-    "source_id": null
+    "source_id": null,
+    "review_status": "needs_human_review"
   },
   {
     "id": "9f927b5d-22e0-4fac-8043-b601e54025be",
@@ -57,7 +60,7 @@
     "step_order": 2,
     "text_en": "Save screenshots with the link; contact PCSW.",
     "text_bn": "লিংকসহ স্ক্রিনশট রাখুন; PCSW-তে জানান।",
-    "source_id": null
+    "source_id": "eb37ec93-efc7-577d-9044-42ea79925ee8"
   },
   {
     "id": "bdeb66b2-73e3-4239-9c60-9ff4459fce47",
@@ -67,7 +70,8 @@
     "step_order": 1,
     "text_en": "Report it as impersonation on the platform; this is fastest.",
     "text_bn": "প্ল্যাটফর্মে impersonation রিপোর্ট করুন; এটিই দ্রুততম।",
-    "source_id": null
+    "source_id": null,
+    "review_status": "needs_human_review"
   },
   {
     "id": "05726bb6-3a38-4efe-a6c2-f432ffe330c2",
@@ -77,7 +81,8 @@
     "step_order": 2,
     "text_en": "Ask friends to report it and to ignore its messages.",
     "text_bn": "বন্ধুদেরও রিপোর্ট করতে ও মেসেজ এড়াতে বলুন।",
-    "source_id": null
+    "source_id": null,
+    "review_status": "needs_human_review"
   },
   {
     "id": "915ba5e5-da4a-4eee-af7a-986981a505d4",
@@ -87,7 +92,7 @@
     "step_order": 3,
     "text_en": "Save screenshots and the profile link; contact PCSW.",
     "text_bn": "স্ক্রিনশট ও লিংক রাখুন; PCSW-তে জানান।",
-    "source_id": null
+    "source_id": "eb37ec93-efc7-577d-9044-42ea79925ee8"
   },
   {
     "id": "0214bdf4-25f1-4ee7-b909-3d458bd264d6",
@@ -97,7 +102,8 @@
     "step_order": 1,
     "text_en": "Recover the account through the platform's official page.",
     "text_bn": "প্ল্যাটফর্মের অফিসিয়াল পেজ থেকে অ্যাকাউন্ট উদ্ধার করুন।",
-    "source_id": null
+    "source_id": null,
+    "review_status": "needs_human_review"
   },
   {
     "id": "b3d018a9-892f-4c42-a063-c3f195db0221",
@@ -107,7 +113,8 @@
     "step_order": 2,
     "text_en": "Change all passwords and turn on two-factor login.",
     "text_bn": "সব পাসওয়ার্ড বদলান, টু-ফ্যাক্টর চালু করুন।",
-    "source_id": null
+    "source_id": null,
+    "review_status": "needs_human_review"
   },
   {
     "id": "deb03fd1-4edd-4ef4-9042-03e6d1d87e95",
@@ -117,7 +124,7 @@
     "step_order": 3,
     "text_en": "Warn contacts not to answer messages from the account; contact PCSW.",
     "text_bn": "পরিচিতদের সতর্ক করুন; PCSW-তে জানান।",
-    "source_id": null
+    "source_id": "eb37ec93-efc7-577d-9044-42ea79925ee8"
   },
   {
     "id": "f8bc0037-8ea8-4300-8fbf-2ae86028a783",
@@ -127,7 +134,8 @@
     "step_order": 0,
     "text_en": "Do not push her to stay silent or to marry; stand by her and seek help together.",
     "text_bn": "চুপ থাকতে বা বিয়ের চাপ দেবেন না; পাশে থাকুন, একসাথে সাহায্য নিন।",
-    "source_id": null
+    "source_id": null,
+    "review_status": "needs_human_review"
   },
   {
     "id": "ce72b048-31c3-4c30-bd72-c4052c26bb7d",
@@ -137,7 +145,8 @@
     "step_order": 1,
     "text_en": "Report the post on the platform where it was shared.",
     "text_bn": "যেখানে ছড়িয়েছে সেই প্ল্যাটফর্মে রিপোর্ট করুন।",
-    "source_id": null
+    "source_id": null,
+    "review_status": "needs_human_review"
   },
   {
     "id": "e36f1fcd-c4ed-4ee7-bb84-900433075b99",
@@ -147,7 +156,8 @@
     "step_order": 2,
     "text_en": "Screenshot with date, time and link, then block.",
     "text_bn": "তারিখ, সময় ও লিংকসহ স্ক্রিনশট নিন, তারপর ব্লক করুন।",
-    "source_id": null
+    "source_id": null,
+    "review_status": "needs_human_review"
   },
   {
     "id": "56ed52d2-ecab-45e0-8207-58d8dce09ecb",
@@ -177,7 +187,7 @@
     "step_order": 4,
     "text_en": "Talk to free legal aid (NLASO, BLAST) before filing, then PCSW.",
     "text_bn": "মামলার আগে বিনামূল্যে আইনি সহায়তা (NLASO, BLAST), তারপর PCSW।",
-    "source_id": null
+    "source_id": "448ebdf5-5bff-5626-82ca-59ec993d198a"
   },
   {
     "id": "8f73aa33-ac23-424c-80ef-e68f31e2c573",
@@ -187,7 +197,8 @@
     "step_order": 0,
     "text_en": "Say: \"It is not your fault. I believe you.\" Never ask why she sent photos.",
     "text_bn": "বলুন: \"তোমার দোষ নেই, আমি বিশ্বাস করি।\" কেন ছবি পাঠিয়েছে জিজ্ঞেস করবেন না।",
-    "source_id": null
+    "source_id": null,
+    "review_status": "needs_human_review"
   },
   {
     "id": "33e3165d-e718-460a-a0a1-3ea34e41b9a4",
@@ -197,7 +208,8 @@
     "step_order": 1,
     "text_en": "Do not pay or send more images; demands usually grow.",
     "text_bn": "টাকা বা আরও ছবি দেবেন না; দাবি সাধারণত বাড়ে।",
-    "source_id": null
+    "source_id": null,
+    "review_status": "needs_human_review"
   },
   {
     "id": "5a843e4e-5545-4897-9130-a0faad8988aa",
@@ -207,7 +219,8 @@
     "step_order": 2,
     "text_en": "Screenshot messages with date, time and profile link, then block.",
     "text_bn": "তারিখ, সময় ও প্রোফাইল লিংকসহ স্ক্রিনশট নিন, তারপর ব্লক করুন।",
-    "source_id": null
+    "source_id": null,
+    "review_status": "needs_human_review"
   },
   {
     "id": "2b3a5833-4b32-43b0-9d87-a022317816f9",
@@ -237,7 +250,7 @@
     "step_order": 4,
     "text_en": "Report to Police Cyber Support for Women: 01320000888.",
     "text_bn": "পুলিশ সাইবার সাপোর্ট ফর উইমেন: ০১৩২০০০০৮৮৮।",
-    "source_id": null
+    "source_id": "eb37ec93-efc7-577d-9044-42ea79925ee8"
   },
   {
     "id": "630bfea9-ce3c-47dc-9c9b-0bb0bfe501d0",
@@ -247,7 +260,7 @@
     "step_order": 1,
     "text_en": "If you feel in danger, call 999 now.",
     "text_bn": "বিপদ মনে হলে এখনই ৯৯৯।",
-    "source_id": null
+    "source_id": "ec95cd2f-9fc5-42e7-99e8-3b34ee50e53b"
   },
   {
     "id": "4b2fdcb6-3615-4b3c-85fd-6e5d5ed26d25",
@@ -257,7 +270,8 @@
     "step_order": 2,
     "text_en": "Check location sharing and remove unknown apps; change passwords.",
     "text_bn": "লোকেশন শেয়ারিং ও অচেনা অ্যাপ পরীক্ষা করুন; পাসওয়ার্ড বদলান।",
-    "source_id": null
+    "source_id": null,
+    "review_status": "needs_human_review"
   },
   {
     "id": "7932599b-7d8e-41f8-bace-fc6407e53cc1",
@@ -267,7 +281,7 @@
     "step_order": 3,
     "text_en": "Tell someone you trust and contact PCSW.",
     "text_bn": "বিশ্বস্ত কাউকে জানান; PCSW-তে যোগাযোগ করুন।",
-    "source_id": null
+    "source_id": "eb37ec93-efc7-577d-9044-42ea79925ee8"
   },
   {
     "id": "5aabfb73-980b-4777-8f8a-c7fbdbd8262f",
@@ -277,7 +291,8 @@
     "step_order": 1,
     "text_en": "Do not reply; save screenshots, then block.",
     "text_bn": "উত্তর দেবেন না; স্ক্রিনশট রেখে ব্লক করুন।",
-    "source_id": null
+    "source_id": null,
+    "review_status": "needs_human_review"
   },
   {
     "id": "356ced89-fab0-440e-b3b6-e9b8372df120",
@@ -287,7 +302,7 @@
     "step_order": 2,
     "text_en": "If you feel in danger, call 999.",
     "text_bn": "বিপদ মনে হলে ৯৯৯।",
-    "source_id": null
+    "source_id": "ec95cd2f-9fc5-42e7-99e8-3b34ee50e53b"
   },
   {
     "id": "3a31dc61-8d46-45e0-a38d-bd7d6e487b51",
@@ -297,6 +312,6 @@
     "step_order": 3,
     "text_en": "Report to PCSW: 01320000888.",
     "text_bn": "PCSW-তে জানান: ০১৩২০০০০৮৮৮।",
-    "source_id": null
+    "source_id": "eb37ec93-efc7-577d-9044-42ea79925ee8"
   }
 ]

@@ -2,8 +2,11 @@
 FROM python:3.14-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app
-COPY api/requirements.txt api/requirements.txt
+COPY api/requirements.txt api/requirements-voice.txt api/
 RUN pip install -r api/requirements.txt
+# voice input (local faster-whisper, CPU): docker compose build --build-arg VOICE=1; mount the weights at WHISPER_DIR
+ARG VOICE=0
+RUN if [ "$VOICE" = "1" ]; then pip install -r api/requirements-voice.txt; fi
 COPY api/*.py api/
 # the same PII scrub as the classifier (stdlib only) and the offline library fallback
 COPY ml/__init__.py ml/

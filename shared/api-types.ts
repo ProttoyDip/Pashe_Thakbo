@@ -177,6 +177,231 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/story": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Story
+         * @description Story first: her own words (typed, or a transcript she edited). Crisis check first, then classify, then a
+         *     reflection, a validation and the first protocol question. A danger story is never limited or refused.
+         */
+        post: operations["story_api_story_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Voice Transcribe
+         * @description Her spoken story -> text. Audio is read into memory, transcribed and dropped: never written, logged or stored.
+         *     The crisis check runs on the transcript first. Rate limited per IP (decoding is costly); the 429 still carries the
+         *     emergency numbers. MOCK=1: a fixed Banglish transcript, or upload a UTF-8 .txt file to simulate any words
+         *     (e.g. a crisis) without a model.
+         */
+        post: operations["voice_transcribe_api_voice_transcribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/evidence/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Evidence Record
+         * @description Her evidence list -> a numbered log with one hash over it, the s65B notes and capture tips. Nothing is stored:
+         *     the log comes back to her to download. Her notes get the crisis check first.
+         */
+        post: operations["evidence_record_api_evidence_record_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/selfcheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Selfcheck Questions
+         * @description 'Is this abuse?': 8 yes/no questions, one per type. Show an 'Are you in danger right now?' toggle first.
+         */
+        get: operations["selfcheck_questions_api_selfcheck_get"];
+        put?: never;
+        /** Selfcheck */
+        post: operations["selfcheck_api_selfcheck_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bystander": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bystander
+         * @description Someone who saw abuse happen to another person: what to do (and not do). Crisis check first; never limited
+         *     when it fires.
+         */
+        post: operations["bystander_api_bystander_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/device-safety": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Device Safety
+         * @description Account and device safety for a hacked or tracked phone. Safety first (NNEDV): changes can make an abuser
+         *     more dangerous, so think before changing things. Every step links the official help page it comes from.
+         */
+        get: operations["device_safety_api_device_safety_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/coach/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Coach Scenarios */
+        get: operations["coach_scenarios_api_coach_scenarios_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/coach/lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Coach Lessons
+         * @description Learn mode: 8 lessons with 'say this instead' pairs, incl. 'Be there unconditionally' and self-harm warning signs.
+         */
+        get: operations["coach_lessons_api_coach_lessons_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/coach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Coach Turn */
+        post: operations["coach_turn_api_coach_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/case/build": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Case Build
+         * @description Her case file from this session's story, her evidence log and facts: timeline, links, complaint drafts for
+         *     PCSW and the CID cyber police, and a report pack of platform pages checked on the platforms' own help sites.
+         *     Crisis check first on her words. Nothing is sent or stored.
+         */
+        post: operations["case_build_api_case_build_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/case/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Case Next
+         * @description Pure rules: the next step for where her case is, when to escalate (each legal claim backed by a library row),
+         *     and who to contact (from the library).
+         */
+        post: operations["case_next_api_case_next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/complaint/draft": {
         parameters: {
             query?: never;
@@ -225,7 +450,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "rate_limited" | "session_unknown" | "invalid_request";
+            code: "rate_limited" | "session_unknown" | "invalid_request" | "too_large" | "voice_unavailable" | "not_ready";
             message: components["schemas"]["Bi"];
             /** Services */
             services: components["schemas"]["LegalService"][];
@@ -237,6 +462,49 @@ export interface components {
             /** En */
             en: string;
         };
+        /** Body_voice_transcribe_api_voice_transcribe_post */
+        Body_voice_transcribe_api_voice_transcribe_post: {
+            /**
+             * Audio
+             * Format: binary
+             * @description webm/ogg/m4a/wav/mp3, <= 10 MB
+             */
+            audio: string;
+            /**
+             * Ageband
+             * @default adult
+             * @enum {string}
+             */
+            ageBand: "adult" | "under18";
+            /** Lang */
+            lang?: ("bn" | "en") | null;
+        };
+        /** BystanderIn */
+        BystanderIn: {
+            /** Sessionid */
+            sessionId?: string | null;
+            /**
+             * Situation
+             * @enum {string}
+             */
+            situation: "leaked_photo" | "deepfake" | "harassment";
+            /**
+             * Ageband
+             * @default adult
+             * @enum {string}
+             */
+            ageBand: "adult" | "under18";
+            /**
+             * Text
+             * @description What they saw, optional: crisis-checked, never stored
+             */
+            text?: string | null;
+            /**
+             * Lang
+             * @description Default: detected from text, else bn
+             */
+            lang?: ("bn" | "banglish" | "en") | null;
+        };
         /** Card */
         Card: {
             /**
@@ -247,6 +515,115 @@ export interface components {
             name: components["schemas"]["Bi"];
             /** Order */
             order: number;
+        };
+        /** CaseBuildIn */
+        CaseBuildIn: {
+            /** Sessionid */
+            sessionId: string;
+            /**
+             * Abusecode
+             * @description Default: the type found in this session's story
+             */
+            abuseCode?: ("sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing") | null;
+            /**
+             * Evidence
+             * @description The same items sent to /api/evidence/record
+             * @default []
+             */
+            evidence: components["schemas"]["EvidenceItem"][];
+            facts?: components["schemas"]["CaseFacts"] | null;
+            /**
+             * Ageband
+             * @default adult
+             * @enum {string}
+             */
+            ageBand: "adult" | "under18";
+        };
+        /**
+         * CaseBuildOut
+         * @description Either `questions` (ask them, then call again) or `caseFile`. `danger` set: crisis screen only.
+         */
+        CaseBuildOut: {
+            /** Questions */
+            questions?: components["schemas"]["CaseQuestion"][] | null;
+            caseFile?: components["schemas"]["CaseFile"] | null;
+            danger?: components["schemas"]["StoryDanger"] | null;
+        };
+        /** CaseDrafts */
+        CaseDrafts: {
+            pcsw: components["schemas"]["Bi"];
+            police: components["schemas"]["Bi"];
+        };
+        /** CaseFacts */
+        CaseFacts: {
+            /**
+             * Summary
+             * @description Her words: crisis-checked, used in the drafts, never stored
+             */
+            summary?: string | null;
+            /** From */
+            from?: string | null;
+            /** To */
+            to?: string | null;
+        };
+        /** CaseFile */
+        CaseFile: {
+            /**
+             * Abusecode
+             * @enum {string}
+             */
+            abuseCode: "sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing";
+            /** Timeline */
+            timeline: components["schemas"]["TimelineItem"][];
+            /** Platforms */
+            platforms: string[];
+            /** Links */
+            links: string[];
+            evidence?: components["schemas"]["EvidenceLog"] | null;
+            /** Actionsdone */
+            actionsDone: components["schemas"]["Bi"][];
+            complaintDrafts: components["schemas"]["CaseDrafts"];
+            /** Reportpack */
+            reportPack: components["schemas"]["ReportPackItem"][];
+            summary: components["schemas"]["Bi"];
+            legalNote: components["schemas"]["Bi"];
+        };
+        /** CaseNextIn */
+        CaseNextIn: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_started" | "evidence_saved" | "reported_platform" | "reported_police" | "police_refused" | "case_filed";
+            /** Dayssince */
+            daysSince: number;
+            /**
+             * Abusecode
+             * @enum {string}
+             */
+            abuseCode: "sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing";
+            /**
+             * Ageband
+             * @default adult
+             * @enum {string}
+             */
+            ageBand: "adult" | "under18";
+        };
+        /** CaseNextOut */
+        CaseNextOut: {
+            nextStep: components["schemas"]["Bi"];
+            escalate?: components["schemas"]["Escalate"] | null;
+            /** Contacts */
+            contacts: components["schemas"]["LegalService"][];
+        };
+        /** CaseQuestion */
+        CaseQuestion: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "abuseCode" | "facts";
+            text: components["schemas"]["Bi"];
         };
         /** ChatIn */
         ChatIn: {
@@ -274,6 +651,7 @@ export interface components {
             abuseCode?: ("sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing") | null;
             /** Message */
             message: string;
+            quickReply?: components["schemas"]["QuickReplyIn"] | null;
         };
         /** ClassifyIn */
         ClassifyIn: {
@@ -297,6 +675,67 @@ export interface components {
             /** Top3 */
             top3: components["schemas"]["LabelP"][];
         };
+        /** CoachIn */
+        CoachIn: {
+            /**
+             * Scenarioid
+             * @enum {string}
+             */
+            scenarioId: "leaked_photo_school" | "sextortion_demand" | "fake_account" | "hacked_account" | "harassing_messages" | "deepfake_rumour";
+            /**
+             * Turns
+             * @description Every parent message so far, oldest first; kept on the phone, never stored
+             */
+            turns: string[];
+            /**
+             * Finish
+             * @description End now and get the summary (it also comes after 3 turns)
+             * @default false
+             */
+            finish: boolean;
+        };
+        /** CoachLesson */
+        CoachLesson: {
+            /** Id */
+            id: string;
+            title: components["schemas"]["Bi"];
+            /** Points */
+            points: components["schemas"]["Bi"][];
+            /** Pairs */
+            pairs: components["schemas"]["SayInstead"][];
+            /**
+             * Contacts
+             * @description selfharm_signs only: 999 and Kaan Pete Roi, from the library
+             * @default []
+             */
+            contacts: components["schemas"]["LegalService"][];
+            /**
+             * Reviewstatus
+             * @default needs_human_review
+             * @constant
+             */
+            reviewStatus: "needs_human_review";
+        };
+        /** CoachScenario */
+        CoachScenario: {
+            /** Id */
+            id: string;
+            /**
+             * Abusecode
+             * @enum {string}
+             */
+            abuseCode: "sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing";
+            title: components["schemas"]["Bi"];
+            /** @description What happened, for the parent; never graphic */
+            setup: components["schemas"]["Bi"];
+            /** @description The teen's first line: show it as her bubble before the parent types */
+            opener: components["schemas"]["Bi"];
+            /**
+             * Ageband
+             * @enum {string}
+             */
+            ageBand: "adult" | "under18";
+        };
         /** ComplaintIn */
         ComplaintIn: {
             /**
@@ -306,11 +745,42 @@ export interface components {
             abuseCode: "sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing";
             facts: components["schemas"]["DraftFacts"];
         };
-        /** ComplaintOut */
+        /**
+         * ComplaintOut
+         * @description `danger` set: show the crisis screen and nothing else (her words matched the crisis check).
+         */
         ComplaintOut: {
-            draft: components["schemas"]["Bi"];
-            sendTo: components["schemas"]["LegalService"];
-            note: components["schemas"]["Bi"];
+            draft?: components["schemas"]["Bi"] | null;
+            sendTo?: components["schemas"]["LegalService"] | null;
+            note?: components["schemas"]["Bi"] | null;
+            danger?: components["schemas"]["StoryDanger"] | null;
+        };
+        /**
+         * DeviceSafetyOut
+         * @description Show `safetyFirst` before any step, then the steps with their source links, then the PCSW contact.
+         */
+        DeviceSafetyOut: {
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "android" | "ios";
+            /**
+             * Concern
+             * @enum {string}
+             */
+            concern: "hacked" | "tracked";
+            safetyFirst: components["schemas"]["SafetyFirst"];
+            /** Steps */
+            steps: components["schemas"]["SafetyStep"][];
+            /** Contacts */
+            contacts: components["schemas"]["LegalService"][];
+            /**
+             * Reviewstatus
+             * @default needs_human_review
+             * @constant
+             */
+            reviewStatus: "needs_human_review";
         };
         /**
          * DraftFacts
@@ -332,6 +802,111 @@ export interface components {
             /** Service */
             service?: string | null;
         };
+        /** Escalate */
+        Escalate: {
+            /**
+             * To
+             * @enum {string}
+             */
+            to: "pcsw" | "tribunal" | "legal_aid";
+            reason: components["schemas"]["Bi"];
+            /** @description The library row behind a legal claim (source, checked date) */
+            law?: components["schemas"]["Law"] | null;
+        };
+        /** EvidenceIn */
+        EvidenceIn: {
+            /** Items */
+            items: components["schemas"]["EvidenceItem"][];
+            /**
+             * Ageband
+             * @default adult
+             * @enum {string}
+             */
+            ageBand: "adult" | "under18";
+        };
+        /**
+         * EvidenceItem
+         * @description Metadata of one piece of evidence. The file itself never leaves her phone: the app hashes it there.
+         */
+        EvidenceItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "screenshot" | "link" | "message" | "profile";
+            /**
+             * Sha256
+             * @description SHA-256 of the file, computed on the phone
+             */
+            sha256: string;
+            /**
+             * Capturedat
+             * @description ISO 8601, from the phone's clock
+             */
+            capturedAt: string;
+            capturedHow?: components["schemas"]["Bi"] | null;
+            /** Platform */
+            platform: string;
+            /** Url */
+            url?: string | null;
+            /**
+             * Note
+             * @description Her words: crisis-checked, returned, never stored
+             */
+            note?: string | null;
+        };
+        /** EvidenceLog */
+        EvidenceLog: {
+            /** Rows */
+            rows: components["schemas"]["EvidenceRow"][];
+            /**
+             * Loghash
+             * @description SHA-256 of the canonical JSON of rows: changes if any row or the order changes
+             */
+            logHash: string;
+        };
+        /**
+         * EvidenceOut
+         * @description Show the log as a table with its logHash, then legalNote, the quotes (with the law card's source and date) and
+         *     certificateGuide. Never present it as proof that is enough for court; legalNote says who decides that.
+         */
+        EvidenceOut: {
+            log: components["schemas"]["EvidenceLog"];
+            legalNote: components["schemas"]["Bi"];
+            certificateGuide: components["schemas"]["Bi"];
+            /** Quotes */
+            quotes: components["schemas"]["LawQuote"][];
+            /** @description The library's Evidence Act s65A–65B row (source, checked date) */
+            law?: components["schemas"]["Law"] | null;
+            /** Capturetips */
+            captureTips: components["schemas"]["Bi"][];
+            /**
+             * Reviewstatus
+             * @default needs_human_review
+             * @constant
+             */
+            reviewStatus: "needs_human_review";
+            /** @description Set when a note needs the crisis screen: show it first */
+            danger?: components["schemas"]["StoryDanger"] | null;
+        };
+        /** EvidenceRow */
+        EvidenceRow: {
+            /** N */
+            n: number;
+            /** Kind */
+            kind: string;
+            /** Platform */
+            platform: string;
+            /** Url */
+            url?: string | null;
+            /** Capturedat */
+            capturedAt: string;
+            capturedHow?: components["schemas"]["Bi"] | null;
+            /** Sha256 */
+            sha256: string;
+            /** Note */
+            note?: string | null;
+        };
         /** FaqAnswer */
         FaqAnswer: {
             /**
@@ -344,6 +919,11 @@ export interface components {
             checkedOn?: string | null;
             /** Reviewedby */
             reviewedBy?: string | null;
+            /**
+             * Reviewstatus
+             * @description Library v2: needs_human_review = show 'confirm with a lawyer / not yet verified'. null on rows from before library v2.
+             */
+            reviewStatus?: ("needs_human_review" | "approved" | "rejected") | null;
             /** Id */
             id: string;
             answer: components["schemas"]["Bi"];
@@ -407,6 +987,11 @@ export interface components {
             checkedOn?: string | null;
             /** Reviewedby */
             reviewedBy?: string | null;
+            /**
+             * Reviewstatus
+             * @description Library v2: needs_human_review = show 'confirm with a lawyer / not yet verified'. null on rows from before library v2.
+             */
+            reviewStatus?: ("needs_human_review" | "approved" | "rejected") | null;
             /** Id */
             id: string;
             /** Name */
@@ -414,8 +999,44 @@ export interface components {
             /** Section */
             section?: string | null;
             summary: components["schemas"]["Bi"];
-            /** Maxpenalty */
+            /**
+             * Maxpenalty
+             * @description Copied from the official text (its language), or null
+             */
             maxPenalty?: string | null;
+            /**
+             * Abusecode
+             * @description null for procedure and referral rows (every type)
+             */
+            abuseCode?: ("sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing") | null;
+            /**
+             * Kind
+             * @default offence
+             * @enum {string}
+             */
+            kind: "offence" | "definition" | "remedy" | "procedure" | "referral" | "note";
+            /**
+             * Ageband
+             * @default any
+             * @enum {string}
+             */
+            ageBand: "any" | "under18";
+            /** @description Exact words of the law (<= 40 words, … where cut); bn or en */
+            quote?: components["schemas"]["Quote"] | null;
+            /** Sourceurl */
+            sourceUrl?: string | null;
+        };
+        /** LawQuote */
+        LawQuote: {
+            /** Section */
+            section: string;
+            /** Url */
+            url: string;
+            /**
+             * Text
+             * @description Exact words of the Evidence Act 1872 (official text); … marks a cut
+             */
+            text: string;
         };
         /** LegalDocument */
         LegalDocument: {
@@ -429,6 +1050,11 @@ export interface components {
             checkedOn?: string | null;
             /** Reviewedby */
             reviewedBy?: string | null;
+            /**
+             * Reviewstatus
+             * @description Library v2: needs_human_review = show 'confirm with a lawyer / not yet verified'. null on rows from before library v2.
+             */
+            reviewStatus?: ("needs_human_review" | "approved" | "rejected") | null;
             /** Id */
             id: string;
             name: components["schemas"]["Bi"];
@@ -449,6 +1075,11 @@ export interface components {
             checkedOn?: string | null;
             /** Reviewedby */
             reviewedBy?: string | null;
+            /**
+             * Reviewstatus
+             * @description Library v2: needs_human_review = show 'confirm with a lawyer / not yet verified'. null on rows from before library v2.
+             */
+            reviewStatus?: ("needs_human_review" | "approved" | "rejected") | null;
             /** Id */
             id: string;
             /** Topicids */
@@ -486,6 +1117,12 @@ export interface components {
              * @default null
              */
             reviewedBy: string | null;
+            /**
+             * Reviewstatus
+             * @description Library v2: needs_human_review = show 'confirm with a lawyer / not yet verified'. null on rows from before library v2.
+             * @default null
+             */
+            reviewStatus: ("needs_human_review" | "approved" | "rejected") | null;
             /** Id */
             id: string;
             name: components["schemas"]["Bi"];
@@ -517,6 +1154,16 @@ export interface components {
              */
             ageBand: "any" | "adult" | "under18";
         };
+        /** LinkRef */
+        LinkRef: {
+            /** Authority */
+            authority: string;
+            /**
+             * Url
+             * @description null: the link is not yet verified; say so, show no link
+             */
+            url?: string | null;
+        };
         /** PlanIn */
         PlanIn: {
             /**
@@ -547,8 +1194,165 @@ export interface components {
             steps: components["schemas"]["Step"][];
             /** Laws */
             laws: components["schemas"]["Law"][];
+            /**
+             * Procedure
+             * @description How to file: the same rows for every type (library v2)
+             * @default []
+             */
+            procedure: components["schemas"]["Law"][];
             /** Services */
             services: components["schemas"]["LegalService"][];
+        };
+        /**
+         * Question
+         * @description One protocol question: `text` is in her language (bn, Banglish or en); show `options` as buttons.
+         */
+        Question: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "safe" | "deadline" | "evidence" | "type" | "complaint" | "casefile";
+            /** Text */
+            text: string;
+            /** Options */
+            options: components["schemas"]["QuickOption"][];
+        };
+        /** QuickOption */
+        QuickOption: {
+            /** Id */
+            id: string;
+            label: components["schemas"]["Bi"];
+        };
+        /**
+         * QuickReplyIn
+         * @description The quick-reply button she tapped (send its label as `message` too, for the history).
+         */
+        QuickReplyIn: {
+            /**
+             * Question
+             * @enum {string}
+             */
+            question: "safe" | "deadline" | "evidence" | "type" | "complaint" | "casefile";
+            /** Option */
+            option: string;
+        };
+        /** Quote */
+        Quote: {
+            /** Bn */
+            bn?: string | null;
+            /** En */
+            en?: string | null;
+        };
+        /** ReportPackItem */
+        ReportPackItem: {
+            /** Platform */
+            platform: string;
+            /**
+             * Formurl
+             * @description null: report inside the app (see `how`)
+             */
+            formUrl?: string | null;
+            /**
+             * Sourceurl
+             * @description The platform's own help page; null + under_review: not yet verified
+             */
+            sourceUrl?: string | null;
+            /**
+             * Checkedon
+             * @description null + status under_review: page not confirmed; say 'not yet verified'
+             */
+            checkedOn?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "general" | "under_review" | "outdated" | "missing_source";
+            how: components["schemas"]["Bi"];
+            /** @description For her to copy into the report; nothing is sent automatically */
+            reportText: components["schemas"]["Bi"];
+        };
+        /** SafetyFirst */
+        SafetyFirst: {
+            text: components["schemas"]["Bi"];
+            source: components["schemas"]["LinkRef"];
+            /** Checkedon */
+            checkedOn?: string | null;
+        };
+        /** SafetyStep */
+        SafetyStep: {
+            /** Id */
+            id: string;
+            text: components["schemas"]["Bi"];
+            source: components["schemas"]["LinkRef"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "general" | "under_review" | "outdated" | "missing_source";
+            /** Checkedon */
+            checkedOn?: string | null;
+        };
+        /** SayInstead */
+        SayInstead: {
+            insteadOf: components["schemas"]["Bi"];
+            say: components["schemas"]["Bi"];
+        };
+        /** SelfAnswer */
+        SelfAnswer: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "q1" | "q2" | "q3" | "q4" | "q5" | "q6" | "q7" | "q8";
+            /** Yes */
+            yes: boolean;
+        };
+        /** SelfCheckIn */
+        SelfCheckIn: {
+            /** Answers */
+            answers: components["schemas"]["SelfAnswer"][];
+            /**
+             * Indanger
+             * @description The 'Are you in danger right now?' toggle: true -> crisis screen
+             * @default false
+             */
+            inDanger: boolean;
+            /**
+             * Ageband
+             * @default adult
+             * @enum {string}
+             */
+            ageBand: "adult" | "under18";
+        };
+        /**
+         * SelfCheckOut
+         * @description Not a diagnosis. Show `message`, then offer the story box (`next: story`). `danger` set: crisis screen only.
+         */
+        SelfCheckOut: {
+            /** Islikelyabuse */
+            isLikelyAbuse: boolean;
+            /** Types */
+            types: ("sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing")[];
+            message: components["schemas"]["Bi"];
+            /**
+             * Next
+             * @default story
+             * @constant
+             */
+            next: "story";
+            danger?: components["schemas"]["StoryDanger"] | null;
+        };
+        /** SelfQuestion */
+        SelfQuestion: {
+            /** Id */
+            id: string;
+            /**
+             * Abusecode
+             * @enum {string}
+             */
+            abuseCode: "sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing";
+            text: components["schemas"]["Bi"];
         };
         /** SessionOut */
         SessionOut: {
@@ -574,11 +1378,86 @@ export interface components {
             checkedOn?: string | null;
             /** Reviewedby */
             reviewedBy?: string | null;
+            /**
+             * Reviewstatus
+             * @description Library v2: needs_human_review = show 'confirm with a lawyer / not yet verified'. null on rows from before library v2.
+             */
+            reviewStatus?: ("needs_human_review" | "approved" | "rejected") | null;
             /** Id */
             id: string;
             /** Order */
             order: number;
             text: components["schemas"]["Bi"];
+        };
+        /** StoryDanger */
+        StoryDanger: {
+            /**
+             * Type
+             * @default danger
+             * @constant
+             */
+            type: "danger";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "danger" | "selfharm";
+            message: components["schemas"]["Bi"];
+            /** Services */
+            services: components["schemas"]["LegalService"][];
+        };
+        /** StoryIn */
+        StoryIn: {
+            /** Sessionid */
+            sessionId?: string | null;
+            /**
+             * Who
+             * @default self
+             * @enum {string}
+             */
+            who: "self" | "other";
+            /**
+             * Ageband
+             * @enum {string}
+             */
+            ageBand: "adult" | "under18";
+            /** Text */
+            text?: string | null;
+            /**
+             * Transcript
+             * @description From /api/voice/transcribe, after she edited it
+             */
+            transcript?: string | null;
+        };
+        /**
+         * StoryOut
+         * @description `danger` set: show the crisis screen and nothing else. Otherwise show `reflection` and `validation` as Bondhu
+         *     bubbles, then `nextQuestion` with its options as buttons, and continue in /api/chat (send `quickReply`).
+         */
+        StoryOut: {
+            /** Label */
+            label?: ("sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing" | "unclear") | null;
+            /** Confidence */
+            confidence?: number | null;
+            /** Action */
+            action?: ("confirm_with_user" | "ask_or_show_cards") | null;
+            /**
+             * Top3
+             * @default []
+             */
+            top3: components["schemas"]["LabelP"][];
+            /** Reflection */
+            reflection?: string | null;
+            /** Validation */
+            validation?: string | null;
+            nextQuestion?: components["schemas"]["Question"] | null;
+            danger?: components["schemas"]["StoryDanger"] | null;
+        };
+        /** TimelineItem */
+        TimelineItem: {
+            /** When */
+            when: string;
+            what: components["schemas"]["Bi"];
         };
         /** ValidationError */
         ValidationError: {
@@ -592,6 +1471,23 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * VoiceOut
+         * @description Show `transcript` in the text box for her to read and edit, then send it to /api/story as `transcript`.
+         *     `danger` set: show the crisis screen at once, before the transcript.
+         */
+        VoiceOut: {
+            /** Transcript */
+            transcript: string;
+            /**
+             * Language
+             * @description Whisper's language code, e.g. bn or en ('banglish' in MOCK)
+             */
+            language: string;
+            /** Durationms */
+            durationMs: number;
+            danger?: components["schemas"]["StoryDanger"] | null;
         };
         /**
          * DangerEvent
@@ -639,7 +1535,25 @@ export interface components {
              * Tool
              * @default null
              */
-            tool: ("evidence" | "takedown" | "complaint" | "help" | "library" | "family") | null;
+            tool: ("evidence" | "takedown" | "complaint" | "help" | "library" | "family" | "casefile") | null;
+        };
+        /**
+         * QuickRepliesEvent
+         * @description Buttons for the question just asked in the tokens. Send the tapped one back as `quickReply`.
+         */
+        QuickRepliesEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "quick_replies";
+            /**
+             * Question
+             * @enum {string}
+             */
+            question: "safe" | "deadline" | "evidence" | "type" | "complaint" | "casefile";
+            /** Options */
+            options: components["schemas"]["QuickOption"][];
         };
         /** SourceEvent */
         SourceEvent: {
@@ -686,7 +1600,103 @@ export interface components {
             /** @default null */
             disclaimer: components["schemas"]["Bi"] | null;
         };
-        ChatEvent: components["schemas"]["DangerEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["ToolCallEvent"] | components["schemas"]["SourceEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
+        ChatEvent: components["schemas"]["DangerEvent"] | components["schemas"]["TokenEvent"] | components["schemas"]["ToolCallEvent"] | components["schemas"]["QuickRepliesEvent"] | components["schemas"]["SourceEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
+        /** CoachTeenEvent */
+        CoachTeenEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "teen";
+            /**
+             * Mood
+             * @enum {string}
+             */
+            mood: "open" | "wary" | "withdrawn";
+            text: components["schemas"]["Bi"];
+        };
+        /**
+         * CoachFeedbackEvent
+         * @description LIVES on the parent's last message: show `helped` in green, `mightHurt` + `trySaying` as gentle suggestions.
+         */
+        CoachFeedbackEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "feedback";
+            /** Lives */
+            lives: {
+                [key: string]: boolean;
+            };
+            /** Harms */
+            harms: ("blame" | "shame" | "punish" | "minimise" | "delete" | "confront")[];
+            /** Helped */
+            helped: components["schemas"]["Bi"][];
+            /** Mighthurt */
+            mightHurt: components["schemas"]["Bi"][];
+            /** Trysaying */
+            trySaying: components["schemas"]["Bi"][];
+        };
+        /** PlanStep */
+        PlanStep: {
+            text: components["schemas"]["Bi"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "verified" | "general" | "under_review" | "outdated" | "missing_source";
+            /** @default null */
+            source: components["schemas"]["SourceRef"] | null;
+            /**
+             * Checkedon
+             * @default null
+             */
+            checkedOn: string | null;
+            /**
+             * Reviewstatus
+             * @default null
+             */
+            reviewStatus: string | null;
+        };
+        /** SafetyPlan */
+        SafetyPlan: {
+            /** Agreements */
+            agreements: components["schemas"]["Bi"][];
+            /**
+             * Steps
+             * @description Library steps for this type (family audience, under 18)
+             */
+            steps: components["schemas"]["PlanStep"][];
+            /** Contacts */
+            contacts: components["schemas"]["LegalService"][];
+        };
+        /** CoachSummaryEvent */
+        CoachSummaryEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "summary";
+            /** Turns */
+            turns: number;
+            /**
+             * Lives
+             * @description How many turns used each LIVES skill
+             */
+            lives: {
+                [key: string]: number;
+            };
+            /** Harms */
+            harms: string[];
+            /** Wentwell */
+            wentWell: components["schemas"]["Bi"][];
+            /** Trynext */
+            tryNext: components["schemas"]["Bi"][];
+            beThere: components["schemas"]["Bi"];
+            safetyPlan: components["schemas"]["SafetyPlan"];
+        };
+        CoachEvent: components["schemas"]["DangerEvent"] | components["schemas"]["CoachTeenEvent"] | components["schemas"]["CoachFeedbackEvent"] | components["schemas"]["CoachSummaryEvent"] | components["schemas"]["ErrorEvent"] | components["schemas"]["DoneEvent"];
     };
     responses: never;
     parameters: never;
@@ -980,6 +1990,462 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    story_api_story_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoryOut"];
+                };
+            };
+            /** @description Unknown, expired or missing session: POST /api/session, then retry */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Neither text nor transcript */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    /** @description Seconds to wait */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    voice_transcribe_api_voice_transcribe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_voice_transcribe_api_voice_transcribe_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceOut"];
+                };
+            };
+            /** @description Over 10 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not audio */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    /** @description Seconds to wait */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Voice is off here: keep the text box */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    evidence_record_api_evidence_record_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvidenceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    /** @description Seconds to wait */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    selfcheck_questions_api_selfcheck_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfQuestion"][];
+                };
+            };
+        };
+    };
+    selfcheck_api_selfcheck_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelfCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bystander_api_bystander_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BystanderIn"];
+            };
+        };
+        responses: {
+            /** @description Server-sent events, the same ChatEvent types as /api/chat: danger | token | tool_call | source | done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ChatEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    /** @description Seconds to wait */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    device_safety_api_device_safety_get: {
+        parameters: {
+            query: {
+                platform: "android" | "ios";
+                concern: "hacked" | "tracked";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceSafetyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    coach_scenarios_api_coach_scenarios_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachScenario"][];
+                };
+            };
+        };
+    };
+    coach_lessons_api_coach_lessons_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoachLesson"][];
+                };
+            };
+        };
+    };
+    coach_turn_api_coach_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoachIn"];
+            };
+        };
+        responses: {
+            /** @description Server-sent events, CoachEvent: danger | feedback | teen | summary | error | done. One call per parent message; send all turns so far. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["CoachEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    /** @description Seconds to wait */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    case_build_api_case_build_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseBuildIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseBuildOut"];
+                };
+            };
+            /** @description Unknown, expired or missing session: POST /api/session, then retry */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    /** @description Seconds to wait */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    case_next_api_case_next_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseNextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseNextOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

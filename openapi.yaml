@@ -210,6 +210,401 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/story:
+    post:
+      summary: Story
+      description: 'Story first: her own words (typed, or a transcript she edited).
+        Crisis check first, then classify, then a
+
+        reflection, a validation and the first protocol question. A danger story is
+        never limited or refused.'
+      operationId: story_api_story_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoryIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StoryOut'
+        '404':
+          description: 'Unknown, expired or missing session: POST /api/session, then
+            retry'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          description: Rate limited
+          headers:
+            Retry-After:
+              description: Seconds to wait
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Neither text nor transcript
+  /api/voice/transcribe:
+    post:
+      summary: Voice Transcribe
+      description: 'Her spoken story -> text. Audio is read into memory, transcribed
+        and dropped: never written, logged or stored.
+
+        The crisis check runs on the transcript first. Rate limited per IP (decoding
+        is costly); the 429 still carries the
+
+        emergency numbers. MOCK=1: a fixed Banglish transcript, or upload a UTF-8
+        .txt file to simulate any words
+
+        (e.g. a crisis) without a model.'
+      operationId: voice_transcribe_api_voice_transcribe_post
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_voice_transcribe_api_voice_transcribe_post'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoiceOut'
+        '429':
+          description: Rate limited
+          headers:
+            Retry-After:
+              description: Seconds to wait
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '413':
+          description: Over 10 MB
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Not audio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '503':
+          description: 'Voice is off here: keep the text box'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/evidence/record:
+    post:
+      summary: Evidence Record
+      description: 'Her evidence list -> a numbered log with one hash over it, the
+        s65B notes and capture tips. Nothing is stored:
+
+        the log comes back to her to download. Her notes get the crisis check first.'
+      operationId: evidence_record_api_evidence_record_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvidenceIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceOut'
+        '429':
+          description: Rate limited
+          headers:
+            Retry-After:
+              description: Seconds to wait
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/selfcheck:
+    get:
+      summary: Selfcheck Questions
+      description: '''Is this abuse?'': 8 yes/no questions, one per type. Show an
+        ''Are you in danger right now?'' toggle first.'
+      operationId: selfcheck_questions_api_selfcheck_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/SelfQuestion'
+                type: array
+                title: Response Selfcheck Questions Api Selfcheck Get
+    post:
+      summary: Selfcheck
+      operationId: selfcheck_api_selfcheck_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SelfCheckIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SelfCheckOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/bystander:
+    post:
+      summary: Bystander
+      description: 'Someone who saw abuse happen to another person: what to do (and
+        not do). Crisis check first; never limited
+
+        when it fires.'
+      operationId: bystander_api_bystander_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BystanderIn'
+        required: true
+      responses:
+        '200':
+          description: 'Server-sent events, the same ChatEvent types as /api/chat:
+            danger | token | tool_call | source | done.'
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/ChatEvent'
+        '429':
+          description: Rate limited
+          headers:
+            Retry-After:
+              description: Seconds to wait
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/device-safety:
+    get:
+      summary: Device Safety
+      description: 'Account and device safety for a hacked or tracked phone. Safety
+        first (NNEDV): changes can make an abuser
+
+        more dangerous, so think before changing things. Every step links the official
+        help page it comes from.'
+      operationId: device_safety_api_device_safety_get
+      parameters:
+      - name: platform
+        in: query
+        required: true
+        schema:
+          enum:
+          - android
+          - ios
+          type: string
+          title: Platform
+      - name: concern
+        in: query
+        required: true
+        schema:
+          enum:
+          - hacked
+          - tracked
+          type: string
+          title: Concern
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceSafetyOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/coach/scenarios:
+    get:
+      summary: Coach Scenarios
+      operationId: coach_scenarios_api_coach_scenarios_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/CoachScenario'
+                type: array
+                title: Response Coach Scenarios Api Coach Scenarios Get
+  /api/coach/lessons:
+    get:
+      summary: Coach Lessons
+      description: 'Learn mode: 8 lessons with ''say this instead'' pairs, incl. ''Be
+        there unconditionally'' and self-harm warning signs.'
+      operationId: coach_lessons_api_coach_lessons_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/CoachLesson'
+                type: array
+                title: Response Coach Lessons Api Coach Lessons Get
+  /api/coach:
+    post:
+      summary: Coach Turn
+      operationId: coach_turn_api_coach_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoachIn'
+        required: true
+      responses:
+        '200':
+          description: 'Server-sent events, CoachEvent: danger | feedback | teen |
+            summary | error | done. One call per parent message; send all turns so
+            far.'
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/CoachEvent'
+        '429':
+          description: Rate limited
+          headers:
+            Retry-After:
+              description: Seconds to wait
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/case/build:
+    post:
+      summary: Case Build
+      description: 'Her case file from this session''s story, her evidence log and
+        facts: timeline, links, complaint drafts for
+
+        PCSW and the CID cyber police, and a report pack of platform pages checked
+        on the platforms'' own help sites.
+
+        Crisis check first on her words. Nothing is sent or stored.'
+      operationId: case_build_api_case_build_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseBuildIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseBuildOut'
+        '404':
+          description: 'Unknown, expired or missing session: POST /api/session, then
+            retry'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          description: Rate limited
+          headers:
+            Retry-After:
+              description: Seconds to wait
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/case/next:
+    post:
+      summary: Case Next
+      description: 'Pure rules: the next step for where her case is, when to escalate
+        (each legal claim backed by a library row),
+
+        and who to contact (from the library).'
+      operationId: case_next_api_case_next_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseNextIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseNextOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/complaint/draft:
     post:
       summary: Complaint Draft
@@ -283,6 +678,9 @@ components:
           - rate_limited
           - session_unknown
           - invalid_request
+          - too_large
+          - voice_unavailable
+          - not_ready
           title: Code
         message:
           $ref: '#/components/schemas/Bi'
@@ -310,6 +708,76 @@ components:
       - en
       title: Bi
       type: object
+    Body_voice_transcribe_api_voice_transcribe_post:
+      properties:
+        audio:
+          type: string
+          format: binary
+          contentMediaType: application/octet-stream
+          title: Audio
+          description: webm/ogg/m4a/wav/mp3, <= 10 MB
+        ageBand:
+          type: string
+          enum:
+          - adult
+          - under18
+          title: Ageband
+          default: adult
+        lang:
+          anyOf:
+          - type: string
+            enum:
+            - bn
+            - en
+          - type: 'null'
+          title: Lang
+      type: object
+      required:
+      - audio
+      title: Body_voice_transcribe_api_voice_transcribe_post
+    BystanderIn:
+      properties:
+        sessionId:
+          anyOf:
+          - type: string
+            pattern: ^[0-9a-f]{32}$
+          - type: 'null'
+          title: Sessionid
+        situation:
+          type: string
+          enum:
+          - leaked_photo
+          - deepfake
+          - harassment
+          title: Situation
+        ageBand:
+          type: string
+          enum:
+          - adult
+          - under18
+          title: Ageband
+          default: adult
+        text:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Text
+          description: 'What they saw, optional: crisis-checked, never stored'
+        lang:
+          anyOf:
+          - type: string
+            enum:
+            - bn
+            - banglish
+            - en
+          - type: 'null'
+          title: Lang
+          description: 'Default: detected from text, else bn'
+      type: object
+      required:
+      - situation
+      title: BystanderIn
     Card:
       properties:
         code:
@@ -335,6 +803,241 @@ components:
       - name
       - order
       title: Card
+    CaseBuildIn:
+      properties:
+        sessionId:
+          type: string
+          pattern: ^[0-9a-f]{32}$
+          title: Sessionid
+        abuseCode:
+          anyOf:
+          - type: string
+            enum:
+            - sextortion
+            - leaked_image
+            - deepfake
+            - fake_profile
+            - hacked
+            - stalking
+            - threats
+            - doxxing
+          - type: 'null'
+          title: Abusecode
+          description: 'Default: the type found in this session''s story'
+        evidence:
+          items:
+            $ref: '#/components/schemas/EvidenceItem'
+          type: array
+          maxItems: 200
+          title: Evidence
+          description: The same items sent to /api/evidence/record
+          default: []
+        facts:
+          anyOf:
+          - $ref: '#/components/schemas/CaseFacts'
+          - type: 'null'
+        ageBand:
+          type: string
+          enum:
+          - adult
+          - under18
+          title: Ageband
+          default: adult
+      type: object
+      required:
+      - sessionId
+      title: CaseBuildIn
+    CaseBuildOut:
+      properties:
+        questions:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/CaseQuestion'
+            type: array
+          - type: 'null'
+          title: Questions
+        caseFile:
+          anyOf:
+          - $ref: '#/components/schemas/CaseFile'
+          - type: 'null'
+        danger:
+          anyOf:
+          - $ref: '#/components/schemas/StoryDanger'
+          - type: 'null'
+      type: object
+      title: CaseBuildOut
+      description: 'Either `questions` (ask them, then call again) or `caseFile`.
+        `danger` set: crisis screen only.'
+    CaseDrafts:
+      properties:
+        pcsw:
+          $ref: '#/components/schemas/Bi'
+        police:
+          $ref: '#/components/schemas/Bi'
+      type: object
+      required:
+      - pcsw
+      - police
+      title: CaseDrafts
+    CaseFacts:
+      properties:
+        summary:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Summary
+          description: 'Her words: crisis-checked, used in the drafts, never stored'
+        from:
+          anyOf:
+          - type: string
+            maxLength: 40
+          - type: 'null'
+          title: From
+        to:
+          anyOf:
+          - type: string
+            maxLength: 40
+          - type: 'null'
+          title: To
+      type: object
+      title: CaseFacts
+    CaseFile:
+      properties:
+        abuseCode:
+          type: string
+          enum:
+          - sextortion
+          - leaked_image
+          - deepfake
+          - fake_profile
+          - hacked
+          - stalking
+          - threats
+          - doxxing
+          title: Abusecode
+        timeline:
+          items:
+            $ref: '#/components/schemas/TimelineItem'
+          type: array
+          title: Timeline
+        platforms:
+          items:
+            type: string
+          type: array
+          title: Platforms
+        links:
+          items:
+            type: string
+          type: array
+          title: Links
+        evidence:
+          anyOf:
+          - $ref: '#/components/schemas/EvidenceLog'
+          - type: 'null'
+        actionsDone:
+          items:
+            $ref: '#/components/schemas/Bi'
+          type: array
+          title: Actionsdone
+        complaintDrafts:
+          $ref: '#/components/schemas/CaseDrafts'
+        reportPack:
+          items:
+            $ref: '#/components/schemas/ReportPackItem'
+          type: array
+          title: Reportpack
+        summary:
+          $ref: '#/components/schemas/Bi'
+        legalNote:
+          $ref: '#/components/schemas/Bi'
+      type: object
+      required:
+      - abuseCode
+      - timeline
+      - platforms
+      - links
+      - actionsDone
+      - complaintDrafts
+      - reportPack
+      - summary
+      - legalNote
+      title: CaseFile
+    CaseNextIn:
+      properties:
+        status:
+          type: string
+          enum:
+          - not_started
+          - evidence_saved
+          - reported_platform
+          - reported_police
+          - police_refused
+          - case_filed
+          title: Status
+        daysSince:
+          type: integer
+          maximum: 3650.0
+          minimum: 0.0
+          title: Dayssince
+        abuseCode:
+          type: string
+          enum:
+          - sextortion
+          - leaked_image
+          - deepfake
+          - fake_profile
+          - hacked
+          - stalking
+          - threats
+          - doxxing
+          title: Abusecode
+        ageBand:
+          type: string
+          enum:
+          - adult
+          - under18
+          title: Ageband
+          default: adult
+      type: object
+      required:
+      - status
+      - daysSince
+      - abuseCode
+      title: CaseNextIn
+    CaseNextOut:
+      properties:
+        nextStep:
+          $ref: '#/components/schemas/Bi'
+        escalate:
+          anyOf:
+          - $ref: '#/components/schemas/Escalate'
+          - type: 'null'
+        contacts:
+          items:
+            $ref: '#/components/schemas/LegalService'
+          type: array
+          title: Contacts
+      type: object
+      required:
+      - nextStep
+      - contacts
+      title: CaseNextOut
+    CaseQuestion:
+      properties:
+        id:
+          type: string
+          enum:
+          - abuseCode
+          - facts
+          title: Id
+        text:
+          $ref: '#/components/schemas/Bi'
+      type: object
+      required:
+      - id
+      - text
+      title: CaseQuestion
     ChatIn:
       properties:
         sessionId:
@@ -395,6 +1098,10 @@ components:
           maxLength: 2000
           minLength: 1
           title: Message
+        quickReply:
+          anyOf:
+          - $ref: '#/components/schemas/QuickReplyIn'
+          - type: 'null'
       type: object
       required:
       - age
@@ -447,6 +1154,116 @@ components:
       - action
       - top3
       title: ClassifyOut
+    CoachIn:
+      properties:
+        scenarioId:
+          type: string
+          enum:
+          - leaked_photo_school
+          - sextortion_demand
+          - fake_account
+          - hacked_account
+          - harassing_messages
+          - deepfake_rumour
+          title: Scenarioid
+        turns:
+          items:
+            type: string
+            maxLength: 1000
+            minLength: 1
+          type: array
+          maxItems: 6
+          minItems: 1
+          title: Turns
+          description: Every parent message so far, oldest first; kept on the phone,
+            never stored
+        finish:
+          type: boolean
+          title: Finish
+          description: End now and get the summary (it also comes after 3 turns)
+          default: false
+      type: object
+      required:
+      - scenarioId
+      - turns
+      title: CoachIn
+    CoachLesson:
+      properties:
+        id:
+          type: string
+          title: Id
+        title:
+          $ref: '#/components/schemas/Bi'
+        points:
+          items:
+            $ref: '#/components/schemas/Bi'
+          type: array
+          title: Points
+        pairs:
+          items:
+            $ref: '#/components/schemas/SayInstead'
+          type: array
+          title: Pairs
+        contacts:
+          items:
+            $ref: '#/components/schemas/LegalService'
+          type: array
+          title: Contacts
+          description: 'selfharm_signs only: 999 and Kaan Pete Roi, from the library'
+          default: []
+        reviewStatus:
+          type: string
+          const: needs_human_review
+          title: Reviewstatus
+          default: needs_human_review
+      type: object
+      required:
+      - id
+      - title
+      - points
+      - pairs
+      title: CoachLesson
+    CoachScenario:
+      properties:
+        id:
+          type: string
+          title: Id
+        abuseCode:
+          type: string
+          enum:
+          - sextortion
+          - leaked_image
+          - deepfake
+          - fake_profile
+          - hacked
+          - stalking
+          - threats
+          - doxxing
+          title: Abusecode
+        title:
+          $ref: '#/components/schemas/Bi'
+        setup:
+          $ref: '#/components/schemas/Bi'
+          description: What happened, for the parent; never graphic
+        opener:
+          $ref: '#/components/schemas/Bi'
+          description: 'The teen''s first line: show it as her bubble before the parent
+            types'
+        ageBand:
+          type: string
+          enum:
+          - adult
+          - under18
+          title: Ageband
+      type: object
+      required:
+      - id
+      - abuseCode
+      - title
+      - setup
+      - opener
+      - ageBand
+      title: CoachScenario
     ComplaintIn:
       properties:
         abuseCode:
@@ -471,17 +1288,66 @@ components:
     ComplaintOut:
       properties:
         draft:
-          $ref: '#/components/schemas/Bi'
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
         sendTo:
-          $ref: '#/components/schemas/LegalService'
+          anyOf:
+          - $ref: '#/components/schemas/LegalService'
+          - type: 'null'
         note:
-          $ref: '#/components/schemas/Bi'
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
+        danger:
+          anyOf:
+          - $ref: '#/components/schemas/StoryDanger'
+          - type: 'null'
+      type: object
+      title: ComplaintOut
+      description: '`danger` set: show the crisis screen and nothing else (her words
+        matched the crisis check).'
+    DeviceSafetyOut:
+      properties:
+        platform:
+          type: string
+          enum:
+          - android
+          - ios
+          title: Platform
+        concern:
+          type: string
+          enum:
+          - hacked
+          - tracked
+          title: Concern
+        safetyFirst:
+          $ref: '#/components/schemas/SafetyFirst'
+        steps:
+          items:
+            $ref: '#/components/schemas/SafetyStep'
+          type: array
+          title: Steps
+        contacts:
+          items:
+            $ref: '#/components/schemas/LegalService'
+          type: array
+          title: Contacts
+        reviewStatus:
+          type: string
+          const: needs_human_review
+          title: Reviewstatus
+          default: needs_human_review
       type: object
       required:
-      - draft
-      - sendTo
-      - note
-      title: ComplaintOut
+      - platform
+      - concern
+      - safetyFirst
+      - steps
+      - contacts
+      title: DeviceSafetyOut
+      description: Show `safetyFirst` before any step, then the steps with their source
+        links, then the PCSW contact.
     DraftFacts:
       properties:
         summary:
@@ -531,6 +1397,202 @@ components:
       title: DraftFacts
       description: Same fields as the frontend ComplaintDraft form; `from`/`to` are
         dates (ISO strings).
+    Escalate:
+      properties:
+        to:
+          type: string
+          enum:
+          - pcsw
+          - tribunal
+          - legal_aid
+          title: To
+        reason:
+          $ref: '#/components/schemas/Bi'
+        law:
+          anyOf:
+          - $ref: '#/components/schemas/Law'
+          - type: 'null'
+          description: The library row behind a legal claim (source, checked date)
+      type: object
+      required:
+      - to
+      - reason
+      title: Escalate
+    EvidenceIn:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/EvidenceItem'
+          type: array
+          maxItems: 200
+          minItems: 1
+          title: Items
+        ageBand:
+          type: string
+          enum:
+          - adult
+          - under18
+          title: Ageband
+          default: adult
+      type: object
+      required:
+      - items
+      title: EvidenceIn
+    EvidenceItem:
+      properties:
+        kind:
+          type: string
+          enum:
+          - screenshot
+          - link
+          - message
+          - profile
+          title: Kind
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          title: Sha256
+          description: SHA-256 of the file, computed on the phone
+        capturedAt:
+          type: string
+          maxLength: 40
+          pattern: ^\d{4}-\d{2}-\d{2}T[0-9:.]+(Z|[+-]\d{2}:?\d{2})?$
+          title: Capturedat
+          description: ISO 8601, from the phone's clock
+        capturedHow:
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
+        platform:
+          type: string
+          maxLength: 40
+          minLength: 1
+          title: Platform
+        url:
+          anyOf:
+          - type: string
+            maxLength: 500
+            pattern: ^https?://\S+$
+          - type: 'null'
+          title: Url
+        note:
+          anyOf:
+          - type: string
+            maxLength: 300
+          - type: 'null'
+          title: Note
+          description: 'Her words: crisis-checked, returned, never stored'
+      type: object
+      required:
+      - kind
+      - sha256
+      - capturedAt
+      - platform
+      title: EvidenceItem
+      description: 'Metadata of one piece of evidence. The file itself never leaves
+        her phone: the app hashes it there.'
+    EvidenceLog:
+      properties:
+        rows:
+          items:
+            $ref: '#/components/schemas/EvidenceRow'
+          type: array
+          title: Rows
+        logHash:
+          type: string
+          title: Loghash
+          description: 'SHA-256 of the canonical JSON of rows: changes if any row
+            or the order changes'
+      type: object
+      required:
+      - rows
+      - logHash
+      title: EvidenceLog
+    EvidenceOut:
+      properties:
+        log:
+          $ref: '#/components/schemas/EvidenceLog'
+        legalNote:
+          $ref: '#/components/schemas/Bi'
+        certificateGuide:
+          $ref: '#/components/schemas/Bi'
+        quotes:
+          items:
+            $ref: '#/components/schemas/LawQuote'
+          type: array
+          title: Quotes
+        law:
+          anyOf:
+          - $ref: '#/components/schemas/Law'
+          - type: 'null'
+          description: The library's Evidence Act s65A–65B row (source, checked date)
+        captureTips:
+          items:
+            $ref: '#/components/schemas/Bi'
+          type: array
+          title: Capturetips
+        reviewStatus:
+          type: string
+          const: needs_human_review
+          title: Reviewstatus
+          default: needs_human_review
+        danger:
+          anyOf:
+          - $ref: '#/components/schemas/StoryDanger'
+          - type: 'null'
+          description: 'Set when a note needs the crisis screen: show it first'
+      type: object
+      required:
+      - log
+      - legalNote
+      - certificateGuide
+      - quotes
+      - captureTips
+      title: EvidenceOut
+      description: 'Show the log as a table with its logHash, then legalNote, the
+        quotes (with the law card''s source and date) and
+
+        certificateGuide. Never present it as proof that is enough for court; legalNote
+        says who decides that.'
+    EvidenceRow:
+      properties:
+        n:
+          type: integer
+          title: N
+        kind:
+          type: string
+          title: Kind
+        platform:
+          type: string
+          title: Platform
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Url
+        capturedAt:
+          type: string
+          title: Capturedat
+        capturedHow:
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
+        sha256:
+          type: string
+          title: Sha256
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+      type: object
+      required:
+      - n
+      - kind
+      - platform
+      - capturedAt
+      - sha256
+      title: EvidenceRow
     FaqAnswer:
       properties:
         status:
@@ -556,6 +1618,17 @@ components:
           - type: string
           - type: 'null'
           title: Reviewedby
+        reviewStatus:
+          anyOf:
+          - type: string
+            enum:
+            - needs_human_review
+            - approved
+            - rejected
+          - type: 'null'
+          title: Reviewstatus
+          description: 'Library v2: needs_human_review = show ''confirm with a lawyer
+            / not yet verified''. null on rows from before library v2.'
         id:
           type: string
           title: Id
@@ -682,6 +1755,17 @@ components:
           - type: string
           - type: 'null'
           title: Reviewedby
+        reviewStatus:
+          anyOf:
+          - type: string
+            enum:
+            - needs_human_review
+            - approved
+            - rejected
+          - type: 'null'
+          title: Reviewstatus
+          description: 'Library v2: needs_human_review = show ''confirm with a lawyer
+            / not yet verified''. null on rows from before library v2.'
         id:
           type: string
           title: Id
@@ -700,6 +1784,50 @@ components:
           - type: string
           - type: 'null'
           title: Maxpenalty
+          description: Copied from the official text (its language), or null
+        abuseCode:
+          anyOf:
+          - type: string
+            enum:
+            - sextortion
+            - leaked_image
+            - deepfake
+            - fake_profile
+            - hacked
+            - stalking
+            - threats
+            - doxxing
+          - type: 'null'
+          title: Abusecode
+          description: null for procedure and referral rows (every type)
+        kind:
+          type: string
+          enum:
+          - offence
+          - definition
+          - remedy
+          - procedure
+          - referral
+          - note
+          title: Kind
+          default: offence
+        ageBand:
+          type: string
+          enum:
+          - any
+          - under18
+          title: Ageband
+          default: any
+        quote:
+          anyOf:
+          - $ref: '#/components/schemas/Quote'
+          - type: 'null'
+          description: Exact words of the law (<= 40 words, … where cut); bn or en
+        sourceUrl:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sourceurl
       type: object
       required:
       - status
@@ -707,6 +1835,25 @@ components:
       - name
       - summary
       title: Law
+    LawQuote:
+      properties:
+        section:
+          type: string
+          title: Section
+        url:
+          type: string
+          title: Url
+        text:
+          type: string
+          title: Text
+          description: Exact words of the Evidence Act 1872 (official text); … marks
+            a cut
+      type: object
+      required:
+      - section
+      - url
+      - text
+      title: LawQuote
     LegalDocument:
       properties:
         status:
@@ -732,6 +1879,17 @@ components:
           - type: string
           - type: 'null'
           title: Reviewedby
+        reviewStatus:
+          anyOf:
+          - type: string
+            enum:
+            - needs_human_review
+            - approved
+            - rejected
+          - type: 'null'
+          title: Reviewstatus
+          description: 'Library v2: needs_human_review = show ''confirm with a lawyer
+            / not yet verified''. null on rows from before library v2.'
         id:
           type: string
           title: Id
@@ -779,6 +1937,17 @@ components:
           - type: string
           - type: 'null'
           title: Reviewedby
+        reviewStatus:
+          anyOf:
+          - type: string
+            enum:
+            - needs_human_review
+            - approved
+            - rejected
+          - type: 'null'
+          title: Reviewstatus
+          description: 'Library v2: needs_human_review = show ''confirm with a lawyer
+            / not yet verified''. null on rows from before library v2.'
         id:
           type: string
           title: Id
@@ -853,6 +2022,18 @@ components:
           - type: 'null'
           default: null
           title: Reviewedby
+        reviewStatus:
+          anyOf:
+          - enum:
+            - needs_human_review
+            - approved
+            - rejected
+            type: string
+          - type: 'null'
+          default: null
+          description: 'Library v2: needs_human_review = show ''confirm with a lawyer
+            / not yet verified''. null on rows from before library v2.'
+          title: Reviewstatus
         id:
           title: Id
           type: string
@@ -905,6 +2086,21 @@ components:
       - name
       title: LegalService
       type: object
+    LinkRef:
+      properties:
+        authority:
+          type: string
+          title: Authority
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Url
+          description: 'null: the link is not yet verified; say so, show no link'
+      type: object
+      required:
+      - authority
+      title: LinkRef
     PlanIn:
       properties:
         abuseCode:
@@ -961,6 +2157,13 @@ components:
             $ref: '#/components/schemas/Law'
           type: array
           title: Laws
+        procedure:
+          items:
+            $ref: '#/components/schemas/Law'
+          type: array
+          title: Procedure
+          description: 'How to file: the same rows for every type (library v2)'
+          default: []
         services:
           items:
             $ref: '#/components/schemas/LegalService'
@@ -973,6 +2176,296 @@ components:
       - laws
       - services
       title: PlanOut
+    Question:
+      properties:
+        id:
+          type: string
+          enum:
+          - safe
+          - deadline
+          - evidence
+          - type
+          - complaint
+          - casefile
+          title: Id
+        text:
+          type: string
+          title: Text
+        options:
+          items:
+            $ref: '#/components/schemas/QuickOption'
+          type: array
+          title: Options
+      type: object
+      required:
+      - id
+      - text
+      - options
+      title: Question
+      description: 'One protocol question: `text` is in her language (bn, Banglish
+        or en); show `options` as buttons.'
+    QuickOption:
+      properties:
+        id:
+          title: Id
+          type: string
+        label:
+          $ref: '#/components/schemas/Bi'
+      required:
+      - id
+      - label
+      title: QuickOption
+      type: object
+    QuickReplyIn:
+      properties:
+        question:
+          type: string
+          enum:
+          - safe
+          - deadline
+          - evidence
+          - type
+          - complaint
+          - casefile
+          title: Question
+        option:
+          type: string
+          pattern: ^[a-z_]{1,32}$
+          title: Option
+      type: object
+      required:
+      - question
+      - option
+      title: QuickReplyIn
+      description: The quick-reply button she tapped (send its label as `message`
+        too, for the history).
+    Quote:
+      properties:
+        bn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Bn
+        en:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: En
+      type: object
+      title: Quote
+    ReportPackItem:
+      properties:
+        platform:
+          type: string
+          title: Platform
+        formUrl:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Formurl
+          description: 'null: report inside the app (see `how`)'
+        sourceUrl:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sourceurl
+          description: 'The platform''s own help page; null + under_review: not yet
+            verified'
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Checkedon
+          description: 'null + status under_review: page not confirmed; say ''not
+            yet verified'''
+        status:
+          type: string
+          enum:
+          - verified
+          - general
+          - under_review
+          - outdated
+          - missing_source
+          title: Status
+        how:
+          $ref: '#/components/schemas/Bi'
+        reportText:
+          $ref: '#/components/schemas/Bi'
+          description: For her to copy into the report; nothing is sent automatically
+      type: object
+      required:
+      - platform
+      - status
+      - how
+      - reportText
+      title: ReportPackItem
+    SafetyFirst:
+      properties:
+        text:
+          $ref: '#/components/schemas/Bi'
+        source:
+          $ref: '#/components/schemas/LinkRef'
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Checkedon
+      type: object
+      required:
+      - text
+      - source
+      title: SafetyFirst
+    SafetyStep:
+      properties:
+        id:
+          type: string
+          title: Id
+        text:
+          $ref: '#/components/schemas/Bi'
+        source:
+          $ref: '#/components/schemas/LinkRef'
+        status:
+          type: string
+          enum:
+          - verified
+          - general
+          - under_review
+          - outdated
+          - missing_source
+          title: Status
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Checkedon
+      type: object
+      required:
+      - id
+      - text
+      - source
+      - status
+      title: SafetyStep
+    SayInstead:
+      properties:
+        insteadOf:
+          $ref: '#/components/schemas/Bi'
+        say:
+          $ref: '#/components/schemas/Bi'
+      type: object
+      required:
+      - insteadOf
+      - say
+      title: SayInstead
+    SelfAnswer:
+      properties:
+        id:
+          type: string
+          enum:
+          - q1
+          - q2
+          - q3
+          - q4
+          - q5
+          - q6
+          - q7
+          - q8
+          title: Id
+        'yes':
+          type: boolean
+          title: 'Yes'
+      type: object
+      required:
+      - id
+      - 'yes'
+      title: SelfAnswer
+    SelfCheckIn:
+      properties:
+        answers:
+          items:
+            $ref: '#/components/schemas/SelfAnswer'
+          type: array
+          maxItems: 8
+          title: Answers
+        inDanger:
+          type: boolean
+          title: Indanger
+          description: 'The ''Are you in danger right now?'' toggle: true -> crisis
+            screen'
+          default: false
+        ageBand:
+          type: string
+          enum:
+          - adult
+          - under18
+          title: Ageband
+          default: adult
+      type: object
+      required:
+      - answers
+      title: SelfCheckIn
+    SelfCheckOut:
+      properties:
+        isLikelyAbuse:
+          type: boolean
+          title: Islikelyabuse
+        types:
+          items:
+            type: string
+            enum:
+            - sextortion
+            - leaked_image
+            - deepfake
+            - fake_profile
+            - hacked
+            - stalking
+            - threats
+            - doxxing
+          type: array
+          title: Types
+        message:
+          $ref: '#/components/schemas/Bi'
+        next:
+          type: string
+          const: story
+          title: Next
+          default: story
+        danger:
+          anyOf:
+          - $ref: '#/components/schemas/StoryDanger'
+          - type: 'null'
+      type: object
+      required:
+      - isLikelyAbuse
+      - types
+      - message
+      title: SelfCheckOut
+      description: 'Not a diagnosis. Show `message`, then offer the story box (`next:
+        story`). `danger` set: crisis screen only.'
+    SelfQuestion:
+      properties:
+        id:
+          type: string
+          title: Id
+        abuseCode:
+          type: string
+          enum:
+          - sextortion
+          - leaked_image
+          - deepfake
+          - fake_profile
+          - hacked
+          - stalking
+          - threats
+          - doxxing
+          title: Abusecode
+        text:
+          $ref: '#/components/schemas/Bi'
+      type: object
+      required:
+      - id
+      - abuseCode
+      - text
+      title: SelfQuestion
     SessionOut:
       properties:
         sessionId:
@@ -1021,6 +2514,17 @@ components:
           - type: string
           - type: 'null'
           title: Reviewedby
+        reviewStatus:
+          anyOf:
+          - type: string
+            enum:
+            - needs_human_review
+            - approved
+            - rejected
+          - type: 'null'
+          title: Reviewstatus
+          description: 'Library v2: needs_human_review = show ''confirm with a lawyer
+            / not yet verified''. null on rows from before library v2.'
         id:
           type: string
           title: Id
@@ -1036,6 +2540,146 @@ components:
       - order
       - text
       title: Step
+    StoryDanger:
+      properties:
+        type:
+          type: string
+          const: danger
+          title: Type
+          default: danger
+        kind:
+          type: string
+          enum:
+          - danger
+          - selfharm
+          title: Kind
+        message:
+          $ref: '#/components/schemas/Bi'
+        services:
+          items:
+            $ref: '#/components/schemas/LegalService'
+          type: array
+          title: Services
+      type: object
+      required:
+      - kind
+      - message
+      - services
+      title: StoryDanger
+    StoryIn:
+      properties:
+        sessionId:
+          anyOf:
+          - type: string
+            maxLength: 64
+            pattern: ^[A-Za-z0-9-]+$
+          - type: 'null'
+          title: Sessionid
+        who:
+          type: string
+          enum:
+          - self
+          - other
+          title: Who
+          default: self
+        ageBand:
+          type: string
+          enum:
+          - adult
+          - under18
+          title: Ageband
+        text:
+          anyOf:
+          - type: string
+            maxLength: 2000
+            minLength: 1
+          - type: 'null'
+          title: Text
+        transcript:
+          anyOf:
+          - type: string
+            maxLength: 2000
+            minLength: 1
+          - type: 'null'
+          title: Transcript
+          description: From /api/voice/transcribe, after she edited it
+      type: object
+      required:
+      - ageBand
+      title: StoryIn
+    StoryOut:
+      properties:
+        label:
+          anyOf:
+          - type: string
+            enum:
+            - sextortion
+            - leaked_image
+            - deepfake
+            - fake_profile
+            - hacked
+            - stalking
+            - threats
+            - doxxing
+            - unclear
+          - type: 'null'
+          title: Label
+        confidence:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Confidence
+        action:
+          anyOf:
+          - type: string
+            enum:
+            - confirm_with_user
+            - ask_or_show_cards
+          - type: 'null'
+          title: Action
+        top3:
+          items:
+            $ref: '#/components/schemas/LabelP'
+          type: array
+          title: Top3
+          default: []
+        reflection:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reflection
+        validation:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Validation
+        nextQuestion:
+          anyOf:
+          - $ref: '#/components/schemas/Question'
+          - type: 'null'
+        danger:
+          anyOf:
+          - $ref: '#/components/schemas/StoryDanger'
+          - type: 'null'
+      type: object
+      title: StoryOut
+      description: '`danger` set: show the crisis screen and nothing else. Otherwise
+        show `reflection` and `validation` as Bondhu
+
+        bubbles, then `nextQuestion` with its options as buttons, and continue in
+        /api/chat (send `quickReply`).'
+    TimelineItem:
+      properties:
+        when:
+          type: string
+          title: When
+        what:
+          $ref: '#/components/schemas/Bi'
+      type: object
+      required:
+      - when
+      - what
+      title: TimelineItem
     ValidationError:
       properties:
         loc:
@@ -1062,6 +2706,32 @@ components:
       - msg
       - type
       title: ValidationError
+    VoiceOut:
+      properties:
+        transcript:
+          type: string
+          title: Transcript
+        language:
+          type: string
+          title: Language
+          description: Whisper's language code, e.g. bn or en ('banglish' in MOCK)
+        durationMs:
+          type: integer
+          title: Durationms
+        danger:
+          anyOf:
+          - $ref: '#/components/schemas/StoryDanger'
+          - type: 'null'
+      type: object
+      required:
+      - transcript
+      - language
+      - durationMs
+      title: VoiceOut
+      description: 'Show `transcript` in the text box for her to read and edit, then
+        send it to /api/story as `transcript`.
+
+        `danger` set: show the crisis screen at once, before the transcript.'
     DangerEvent:
       description: Show the crisis screen (quick exit, numbers) and render nothing
         else from this turn.
@@ -1127,6 +2797,7 @@ components:
             - help
             - library
             - family
+            - casefile
             type: string
           - type: 'null'
           default: null
@@ -1135,6 +2806,35 @@ components:
       - name
       - args
       title: ToolCallEvent
+      type: object
+    QuickRepliesEvent:
+      description: Buttons for the question just asked in the tokens. Send the tapped
+        one back as `quickReply`.
+      properties:
+        type:
+          const: quick_replies
+          default: quick_replies
+          title: Type
+          type: string
+        question:
+          enum:
+          - safe
+          - deadline
+          - evidence
+          - type
+          - complaint
+          - casefile
+          title: Question
+          type: string
+        options:
+          items:
+            $ref: '#/components/schemas/QuickOption'
+          title: Options
+          type: array
+      required:
+      - question
+      - options
+      title: QuickRepliesEvent
       type: object
     SourceEvent:
       properties:
@@ -1206,6 +2906,7 @@ components:
       - $ref: '#/components/schemas/DangerEvent'
       - $ref: '#/components/schemas/TokenEvent'
       - $ref: '#/components/schemas/ToolCallEvent'
+      - $ref: '#/components/schemas/QuickRepliesEvent'
       - $ref: '#/components/schemas/SourceEvent'
       - $ref: '#/components/schemas/ErrorEvent'
       - $ref: '#/components/schemas/DoneEvent'
@@ -1215,6 +2916,205 @@ components:
           danger: '#/components/schemas/DangerEvent'
           token: '#/components/schemas/TokenEvent'
           tool_call: '#/components/schemas/ToolCallEvent'
+          quick_replies: '#/components/schemas/QuickRepliesEvent'
           source: '#/components/schemas/SourceEvent'
+          error: '#/components/schemas/ErrorEvent'
+          done: '#/components/schemas/DoneEvent'
+    CoachTeenEvent:
+      properties:
+        type:
+          const: teen
+          default: teen
+          title: Type
+          type: string
+        mood:
+          enum:
+          - open
+          - wary
+          - withdrawn
+          title: Mood
+          type: string
+        text:
+          $ref: '#/components/schemas/Bi'
+      required:
+      - mood
+      - text
+      title: CoachTeenEvent
+      type: object
+    CoachFeedbackEvent:
+      description: 'LIVES on the parent''s last message: show `helped` in green, `mightHurt`
+        + `trySaying` as gentle suggestions.'
+      properties:
+        type:
+          const: feedback
+          default: feedback
+          title: Type
+          type: string
+        lives:
+          additionalProperties:
+            type: boolean
+          propertyNames:
+            enum:
+            - listen
+            - inquire
+            - validate
+            - enhance
+            - support
+          title: Lives
+          type: object
+        harms:
+          items:
+            enum:
+            - blame
+            - shame
+            - punish
+            - minimise
+            - delete
+            - confront
+            type: string
+          title: Harms
+          type: array
+        helped:
+          items:
+            $ref: '#/components/schemas/Bi'
+          title: Helped
+          type: array
+        mightHurt:
+          items:
+            $ref: '#/components/schemas/Bi'
+          title: Mighthurt
+          type: array
+        trySaying:
+          items:
+            $ref: '#/components/schemas/Bi'
+          title: Trysaying
+          type: array
+      required:
+      - lives
+      - harms
+      - helped
+      - mightHurt
+      - trySaying
+      title: CoachFeedbackEvent
+      type: object
+    PlanStep:
+      properties:
+        text:
+          $ref: '#/components/schemas/Bi'
+        status:
+          enum:
+          - verified
+          - general
+          - under_review
+          - outdated
+          - missing_source
+          title: Status
+          type: string
+        source:
+          anyOf:
+          - $ref: '#/components/schemas/SourceRef'
+          - type: 'null'
+          default: null
+        checkedOn:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Checkedon
+        reviewStatus:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Reviewstatus
+      required:
+      - text
+      - status
+      title: PlanStep
+      type: object
+    SafetyPlan:
+      properties:
+        agreements:
+          items:
+            $ref: '#/components/schemas/Bi'
+          title: Agreements
+          type: array
+        steps:
+          description: Library steps for this type (family audience, under 18)
+          items:
+            $ref: '#/components/schemas/PlanStep'
+          title: Steps
+          type: array
+        contacts:
+          items:
+            $ref: '#/components/schemas/LegalService'
+          title: Contacts
+          type: array
+      required:
+      - agreements
+      - steps
+      - contacts
+      title: SafetyPlan
+      type: object
+    CoachSummaryEvent:
+      properties:
+        type:
+          const: summary
+          default: summary
+          title: Type
+          type: string
+        turns:
+          title: Turns
+          type: integer
+        lives:
+          additionalProperties:
+            type: integer
+          description: How many turns used each LIVES skill
+          title: Lives
+          type: object
+        harms:
+          items:
+            type: string
+          title: Harms
+          type: array
+        wentWell:
+          items:
+            $ref: '#/components/schemas/Bi'
+          title: Wentwell
+          type: array
+        tryNext:
+          items:
+            $ref: '#/components/schemas/Bi'
+          title: Trynext
+          type: array
+        beThere:
+          $ref: '#/components/schemas/Bi'
+        safetyPlan:
+          $ref: '#/components/schemas/SafetyPlan'
+      required:
+      - turns
+      - lives
+      - harms
+      - wentWell
+      - tryNext
+      - beThere
+      - safetyPlan
+      title: CoachSummaryEvent
+      type: object
+    CoachEvent:
+      oneOf:
+      - $ref: '#/components/schemas/DangerEvent'
+      - $ref: '#/components/schemas/CoachTeenEvent'
+      - $ref: '#/components/schemas/CoachFeedbackEvent'
+      - $ref: '#/components/schemas/CoachSummaryEvent'
+      - $ref: '#/components/schemas/ErrorEvent'
+      - $ref: '#/components/schemas/DoneEvent'
+      discriminator:
+        propertyName: type
+        mapping:
+          danger: '#/components/schemas/DangerEvent'
+          teen: '#/components/schemas/CoachTeenEvent'
+          feedback: '#/components/schemas/CoachFeedbackEvent'
+          summary: '#/components/schemas/CoachSummaryEvent'
           error: '#/components/schemas/ErrorEvent'
           done: '#/components/schemas/DoneEvent'

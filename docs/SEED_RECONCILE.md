@@ -77,7 +77,7 @@ A **MATCH** means a library step says the same thing. It is marked (unsourced) w
 | C11 | `r-privacy`: PCSW keeps the complainant's identity confidential. | — | MISSING | Add, verified on the Daily Star PCSW article (U6) or U1. |
 | C12 | `r-assistance`: women can contact PCSW; 999 in an emergency. | PCSW and 999 services | MATCH | — |
 | C13 | `r-evidence`: screenshots, links and dates help; don't delete the originals. | Screenshot steps on 6 codes (unsourced) | MATCH (unsourced) | — |
-| C14 | `r-legalaid`: NLASO toll-free number is **16699**, which replaced 16430. | Step leaked_image 4 names NLASO with no number | MISSING | Add the NLASO service, verified on nlaso.gov.bd (U14) or the BSS notice (U7). |
+| C14 | `r-legalaid`: NLASO toll-free number is **16699** (the older number is outdated). | Step leaked_image 4 names NLASO with no number | MISSING | Add the NLASO service, verified on nlaso.gov.bd (U14) or the BSS notice (U7). |
 | C15 | `r-child`: 1098 is open 24 hours; run by DSS with UNICEF support. | 1098 service without hours or operator | MATCH (number); **hours and operator MISSING** | Verify on U8. |
 | C16 | `r-complaint`: PCSW, or your **local police station**. | PCSW only | MATCH (PCSW); police station MISSING | Add as a step, verified on U1. |
 | C17 | `c-image`: StopNCII for adults and Take It Down for under-18s; fingerprint made on the phone. | Steps with age bands adult and under18, both sourced | MATCH | — |
@@ -101,7 +101,7 @@ A **MATCH** means a library step says the same thing. It is marked (unsourced) w
 | P2 | 999 | emergency:999, legal:faq-4, legal:r-assistance, legal:t-harassment, legal:t-stalking, legal:t-threats, resources:care-counselling, resources:emergency-999, resources:gov-333 | National emergency service · 999 · src TherapyRoute | MATCH | — |
 | P3 | 01320-000888 | emergency:pcsw, legal:faq-4, legal:pcsw, legal:r-complaint, legal:t-harassment | PCSW · 01320000888 · **no source_id** | MATCH | Number matches, but the library row has no source, so the gateway marks it `missing_source`. Add a source (police.portal.gov.bd PCSW page, which the seed already cites). |
 | P4 | 16699 | legal:faq-1, legal:faq-3, legal:faq-8, legal:nlaso, legal:r-legalaid | — | MISSING FROM LIBRARY | ADD (NLASO toll-free). Verify on nlaso.gov.bd or the BSS notice the seed cites. |
-| P5 | 16430 | legal:r-legalaid | — | MISSING FROM LIBRARY | Do not add: the seed itself says 16699 replaced it. Remove the mention, or add only as "old number" once 16699 is verified. |
+| P5 | old NLASO number | legal:r-legalaid | — | REMOVED | Outdated; replaced everywhere by 16699 (verified on nlaso.gov.bd, 12 Dec 2026). |
 | P6 | +880 2 8391970 | legal:blast | — | MISSING FROM LIBRARY | ADD (BLAST). Verify on blast.org.bd contact page. |
 | P7 | 109 | emergency:109, legal:helpline109 | VAW&C helpline · 109 · src TherapyRoute | MATCH | — |
 | P8 | 01724-415677 | legal:ask | — | MISSING FROM LIBRARY | ADD (ASK). Verify on askbd.org contact page. |

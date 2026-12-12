@@ -6,20 +6,21 @@ Request bodies and message text are never logged.
 """
 import json
 import os
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
 import httpx
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Path, Request, Response
+from fastapi import FastAPI, File, Form, HTTPException, Path, Query, Request, Response, UploadFile
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, StreamingResponse
+from starlette.formparsers import MultiPartParser
 from pydantic import BaseModel, ConfigDict, Field
 
-from api import agent, limits, llm, mock, safety
+from api import agent, coach, limits, llm, mock, modes, safety, voice
 from api import library as L
 
 AbuseCode = Literal["sextortion", "leaked_image", "deepfake", "fake_profile", "hacked", "stalking", "threats", "doxxing"]
@@ -29,7 +30,7 @@ AgeBand = Literal["adult", "under18"]
 Who = Literal["self", "other"]
 Status = Literal["verified", "general", "under_review", "outdated", "missing_source"]
 SID = r"^[0-9a-f]{32}$"  # server-issued session id: 128 random bits as hex
-ToolId = Literal["evidence", "takedown", "complaint", "help", "library", "family"]
+ToolId = Literal["evidence", "takedown", "complaint", "help", "library", "family", "casefile"]
 
 
 def is_mock():
@@ -51,11 +52,24 @@ class SourceRef(BaseModel):
     url: str
 
 
+class LinkRef(BaseModel):
+    authority: str
+    url: Optional[str] = Field(None, description="null: the link is not yet verified; say so, show no link")
+
+
 class Verified(BaseModel):
     status: Status
     source: Optional[SourceRef] = None
     checkedOn: Optional[str] = None
     reviewedBy: Optional[str] = None
+    reviewStatus: Optional[Literal["needs_human_review", "approved", "rejected"]] = Field(
+        None, description="Library v2: needs_human_review = show 'confirm with a lawyer / not yet verified'. "
+                          "null on rows from before library v2.")
+
+
+class Quote(BaseModel):
+    bn: Optional[str] = None
+    en: Optional[str] = None
 
 
 class Step(Verified):
@@ -69,7 +83,12 @@ class Law(Verified):
     name: str
     section: Optional[str] = None
     summary: Bi
-    maxPenalty: Optional[str] = None
+    maxPenalty: Optional[str] = Field(None, description="Copied from the official text (its language), or null")
+    abuseCode: Optional[AbuseCode] = Field(None, description="null for procedure and referral rows (every type)")
+    kind: Literal["offence", "definition", "remedy", "procedure", "referral", "note"] = "offence"
+    ageBand: Literal["any", "under18"] = "any"
+    quote: Optional[Quote] = Field(None, description="Exact words of the law (<= 40 words, … where cut); bn or en")
+    sourceUrl: Optional[str] = None
 
 
 class LegalService(Verified):
@@ -141,7 +160,17 @@ class PlanOut(BaseModel):
     abuseCode: AbuseCode
     steps: list[Step]
     laws: list[Law]
+    procedure: list[Law] = Field([], description="How to file: the same rows for every type (library v2)")
     services: list[LegalService]
+
+
+QuestionId = Literal["safe", "deadline", "evidence", "type", "complaint", "casefile"]
+
+
+class QuickReplyIn(BaseModel):
+    """The quick-reply button she tapped (send its label as `message` too, for the history)."""
+    question: QuestionId
+    option: str = Field(pattern=r"^[a-z_]{1,32}$")
 
 
 class ChatIn(BaseModel):
@@ -154,6 +183,123 @@ class ChatIn(BaseModel):
     safety: Optional[Literal["safe", "unsure", "danger"]] = None
     abuseCode: Optional[AbuseCode] = None
     message: str = Field(min_length=1, max_length=2000)
+    quickReply: Optional[QuickReplyIn] = None
+
+
+class QuickOption(BaseModel):
+    id: str
+    label: Bi
+
+
+class Question(BaseModel):
+    """One protocol question: `text` is in her language (bn, Banglish or en); show `options` as buttons."""
+    id: QuestionId
+    text: str
+    options: list[QuickOption]
+
+
+class StoryIn(BaseModel):
+    sessionId: Optional[str] = Field(None, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
+    who: Who = "self"
+    ageBand: AgeBand
+    text: Optional[str] = Field(None, min_length=1, max_length=2000)
+    transcript: Optional[str] = Field(None, min_length=1, max_length=2000, description="From /api/voice/transcribe, after she edited it")
+
+
+class StoryDanger(BaseModel):
+    type: Literal["danger"] = "danger"
+    kind: Literal["danger", "selfharm"]
+    message: Bi
+    services: list[LegalService]
+
+
+class StoryOut(BaseModel):
+    """`danger` set: show the crisis screen and nothing else. Otherwise show `reflection` and `validation` as Bondhu
+    bubbles, then `nextQuestion` with its options as buttons, and continue in /api/chat (send `quickReply`)."""
+    label: Optional[Label] = None
+    confidence: Optional[float] = None
+    action: Optional[Literal["confirm_with_user", "ask_or_show_cards"]] = None
+    top3: list[LabelP] = []
+    reflection: Optional[str] = None
+    validation: Optional[str] = None
+    nextQuestion: Optional[Question] = None
+    danger: Optional[StoryDanger] = None
+
+
+class VoiceOut(BaseModel):
+    """Show `transcript` in the text box for her to read and edit, then send it to /api/story as `transcript`.
+    `danger` set: show the crisis screen at once, before the transcript."""
+    transcript: str
+    language: str = Field(description="Whisper's language code, e.g. bn or en ('banglish' in MOCK)")
+    durationMs: int
+    danger: Optional[StoryDanger] = None
+
+
+class EvidenceItem(BaseModel):
+    """Metadata of one piece of evidence. The file itself never leaves her phone: the app hashes it there."""
+    kind: Literal["screenshot", "link", "message", "profile"]
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$", description="SHA-256 of the file, computed on the phone")
+    capturedAt: str = Field(max_length=40, pattern=r"^\d{4}-\d{2}-\d{2}T[0-9:.]+(Z|[+-]\d{2}:?\d{2})?$",
+                            description="ISO 8601, from the phone's clock")
+    capturedHow: Optional[Bi] = None
+    platform: str = Field(min_length=1, max_length=40)
+    url: Optional[str] = Field(None, max_length=500, pattern=r"^https?://\S+$")
+    note: Optional[str] = Field(None, max_length=300, description="Her words: crisis-checked, returned, never stored")
+
+
+class EvidenceIn(BaseModel):
+    items: list[EvidenceItem] = Field(min_length=1, max_length=200)
+    ageBand: AgeBand = "adult"
+
+
+class EvidenceRow(BaseModel):
+    n: int
+    kind: str
+    platform: str
+    url: Optional[str] = None
+    capturedAt: str
+    capturedHow: Optional[Bi] = None
+    sha256: str
+    note: Optional[str] = None
+
+
+class EvidenceLog(BaseModel):
+    rows: list[EvidenceRow]
+    logHash: str = Field(description="SHA-256 of the canonical JSON of rows: changes if any row or the order changes")
+
+
+class LawQuote(BaseModel):
+    section: str
+    url: str
+    text: str = Field(description="Exact words of the Evidence Act 1872 (official text); … marks a cut")
+
+
+class EvidenceOut(BaseModel):
+    """Show the log as a table with its logHash, then legalNote, the quotes (with the law card's source and date) and
+    certificateGuide. Never present it as proof that is enough for court; legalNote says who decides that."""
+    log: EvidenceLog
+    legalNote: Bi
+    certificateGuide: Bi
+    quotes: list[LawQuote]
+    law: Optional[Law] = Field(None, description="The library's Evidence Act s65A–65B row (source, checked date)")
+    captureTips: list[Bi]
+    reviewStatus: Literal["needs_human_review"] = "needs_human_review"
+    danger: Optional[StoryDanger] = Field(None, description="Set when a note needs the crisis screen: show it first")
+
+
+class SelfQuestion(BaseModel):
+    id: str
+    abuseCode: AbuseCode
+    text: Bi
+
+
+class SelfCheckOut(BaseModel):
+    """Not a diagnosis. Show `message`, then offer the story box (`next: story`). `danger` set: crisis screen only."""
+    isLikelyAbuse: bool
+    types: list[AbuseCode]
+    message: Bi
+    next: Literal["story"] = "story"
+    danger: Optional[StoryDanger] = None
 
 
 class DangerEvent(BaseModel):
@@ -183,6 +329,13 @@ class SourceEvent(BaseModel):
     title: Bi
 
 
+class QuickRepliesEvent(BaseModel):
+    """Buttons for the question just asked in the tokens. Send the tapped one back as `quickReply`."""
+    type: Literal["quick_replies"] = "quick_replies"
+    question: QuestionId
+    options: list[QuickOption]
+
+
 class ErrorEvent(BaseModel):
     """The turn failed on the server. Show `message` (or the app's own fallback) and these emergency numbers;
     `done` follows."""
@@ -197,7 +350,180 @@ class DoneEvent(BaseModel):
     disclaimer: Optional[Bi] = None  # set once per session
 
 
-EVENT_MODELS = (DangerEvent, TokenEvent, ToolCallEvent, SourceEvent, ErrorEvent, DoneEvent)  # ChatEvent in custom_openapi
+EVENT_MODELS = (DangerEvent, TokenEvent, ToolCallEvent, QuickRepliesEvent, SourceEvent, ErrorEvent, DoneEvent)  # ChatEvent in custom_openapi
+
+
+# ---- case file ----
+class CaseFacts(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+    summary: Optional[str] = Field(None, max_length=2000, description="Her words: crisis-checked, used in the drafts, never stored")
+    from_: Optional[str] = Field(None, alias="from", max_length=40)
+    to: Optional[str] = Field(None, max_length=40)
+
+
+class CaseBuildIn(BaseModel):
+    sessionId: str = Field(pattern=SID)
+    abuseCode: Optional[AbuseCode] = Field(None, description="Default: the type found in this session's story")
+    evidence: list[EvidenceItem] = Field([], max_length=200, description="The same items sent to /api/evidence/record")
+    facts: Optional[CaseFacts] = None
+    ageBand: AgeBand = "adult"
+
+
+class CaseQuestion(BaseModel):
+    id: Literal["abuseCode", "facts"]
+    text: Bi
+
+
+class TimelineItem(BaseModel):
+    when: str
+    what: Bi
+
+
+class ReportPackItem(BaseModel):
+    platform: str
+    formUrl: Optional[str] = Field(None, description="null: report inside the app (see `how`)")
+    sourceUrl: Optional[str] = Field(None, description="The platform's own help page; null + under_review: not yet verified")
+    checkedOn: Optional[str] = Field(None, description="null + status under_review: page not confirmed; say 'not yet verified'")
+    status: Status
+    how: Bi
+    reportText: Bi = Field(description="For her to copy into the report; nothing is sent automatically")
+
+
+class CaseDrafts(BaseModel):
+    pcsw: Bi
+    police: Bi
+
+
+class CaseFile(BaseModel):
+    abuseCode: AbuseCode
+    timeline: list[TimelineItem]
+    platforms: list[str]
+    links: list[str]
+    evidence: Optional[EvidenceLog] = None
+    actionsDone: list[Bi]
+    complaintDrafts: CaseDrafts
+    reportPack: list[ReportPackItem]
+    summary: Bi
+    legalNote: Bi
+
+
+class CaseBuildOut(BaseModel):
+    """Either `questions` (ask them, then call again) or `caseFile`. `danger` set: crisis screen only."""
+    questions: Optional[list[CaseQuestion]] = None
+    caseFile: Optional[CaseFile] = None
+    danger: Optional[StoryDanger] = None
+
+
+class Escalate(BaseModel):
+    to: Literal["pcsw", "tribunal", "legal_aid"]
+    reason: Bi
+    law: Optional[Law] = Field(None, description="The library row behind a legal claim (source, checked date)")
+
+
+class CaseNextOut(BaseModel):
+    nextStep: Bi
+    escalate: Optional[Escalate] = None
+    contacts: list[LegalService]
+
+
+# ---- device / account safety ----
+class SafetyStep(BaseModel):
+    id: str
+    text: Bi
+    source: LinkRef
+    status: Status
+    checkedOn: Optional[str] = None
+
+
+class SafetyFirst(BaseModel):
+    text: Bi
+    source: LinkRef
+    checkedOn: Optional[str] = None
+
+
+class DeviceSafetyOut(BaseModel):
+    """Show `safetyFirst` before any step, then the steps with their source links, then the PCSW contact."""
+    platform: Literal["android", "ios"]
+    concern: Literal["hacked", "tracked"]
+    safetyFirst: SafetyFirst
+    steps: list[SafetyStep]
+    contacts: list[LegalService]
+    reviewStatus: Literal["needs_human_review"] = "needs_human_review"
+
+
+# ---- parent practice coach ----
+class CoachScenario(BaseModel):
+    id: str
+    abuseCode: AbuseCode
+    title: Bi
+    setup: Bi = Field(description="What happened, for the parent; never graphic")
+    opener: Bi = Field(description="The teen's first line: show it as her bubble before the parent types")
+    ageBand: AgeBand
+
+
+class SayInstead(BaseModel):
+    insteadOf: Bi
+    say: Bi
+
+
+class CoachLesson(BaseModel):
+    id: str
+    title: Bi
+    points: list[Bi]
+    pairs: list[SayInstead]
+    contacts: list[LegalService] = Field([], description="selfharm_signs only: 999 and Kaan Pete Roi, from the library")
+    reviewStatus: Literal["needs_human_review"] = "needs_human_review"
+
+
+class CoachIn(BaseModel):
+    scenarioId: Literal[coach.SCENARIO_IDS]
+    turns: list[Annotated[str, Field(min_length=1, max_length=1000)]] = Field(
+        min_length=1, max_length=6, description="Every parent message so far, oldest first; kept on the phone, never stored")
+    finish: bool = Field(False, description="End now and get the summary (it also comes after 3 turns)")
+
+
+class CoachTeenEvent(BaseModel):
+    type: Literal["teen"] = "teen"
+    mood: Literal["open", "wary", "withdrawn"]
+    text: Bi
+
+
+class CoachFeedbackEvent(BaseModel):
+    """LIVES on the parent's last message: show `helped` in green, `mightHurt` + `trySaying` as gentle suggestions."""
+    type: Literal["feedback"] = "feedback"
+    lives: dict[Literal["listen", "inquire", "validate", "enhance", "support"], bool]
+    harms: list[Literal["blame", "shame", "punish", "minimise", "delete", "confront"]]
+    helped: list[Bi]
+    mightHurt: list[Bi]
+    trySaying: list[Bi]
+
+
+class PlanStep(BaseModel):
+    text: Bi
+    status: Status
+    source: Optional[SourceRef] = None
+    checkedOn: Optional[str] = None
+    reviewStatus: Optional[str] = None
+
+
+class SafetyPlan(BaseModel):
+    agreements: list[Bi]
+    steps: list[PlanStep] = Field(description="Library steps for this type (family audience, under 18)")
+    contacts: list[LegalService]
+
+
+class CoachSummaryEvent(BaseModel):
+    type: Literal["summary"] = "summary"
+    turns: int
+    lives: dict[str, int] = Field(description="How many turns used each LIVES skill")
+    harms: list[str]
+    wentWell: list[Bi]
+    tryNext: list[Bi]
+    beThere: Bi
+    safetyPlan: SafetyPlan
+
+
+COACH_EVENT_MODELS = (DangerEvent, CoachTeenEvent, CoachFeedbackEvent, CoachSummaryEvent, ErrorEvent, DoneEvent)
 
 
 class DraftFacts(BaseModel):
@@ -218,9 +544,11 @@ class ComplaintIn(BaseModel):
 
 
 class ComplaintOut(BaseModel):
-    draft: Bi
-    sendTo: LegalService
-    note: Bi
+    """`danger` set: show the crisis screen and nothing else (her words matched the crisis check)."""
+    draft: Optional[Bi] = None
+    sendTo: Optional[LegalService] = None
+    note: Optional[Bi] = None
+    danger: Optional[StoryDanger] = None
 
 
 class SessionOut(BaseModel):
@@ -228,7 +556,7 @@ class SessionOut(BaseModel):
 
 
 class ApiErrorDetail(BaseModel):
-    code: Literal["rate_limited", "session_unknown", "invalid_request"]
+    code: Literal["rate_limited", "session_unknown", "invalid_request", "too_large", "voice_unavailable", "not_ready"]
     message: Bi
     services: list[LegalService]  # emergency numbers, so a refusal never leaves someone without help
 
@@ -257,6 +585,22 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Pashe Thakbo API", version="0.2.0", lifespan=lifespan)
+# Starlette spools multipart file parts over 1 MB to a temp file; audio must stay in memory. With the body capped
+# below, a part can never reach this size, so nothing is written to disk.
+MultiPartParser.spool_max_size = voice.MAX_BYTES + 128 * 1024
+
+
+@app.middleware("http")
+async def voice_body_cap(request: Request, call_next):
+    """Audio must never touch disk and never be parsed past the cap: require Content-Length and reject over the
+    cap before Starlette reads the multipart body (uvicorn/h11 enforces that the body matches Content-Length)."""
+    if request.url.path == "/api/voice/transcribe" and request.method == "POST":
+        n = request.headers.get("content-length", "")
+        if not n.isdigit() or int(n) > voice.MAX_BYTES + 64 * 1024:
+            return JSONResponse({"detail": refusal("too_large", VOICE_TOO_LARGE)}, status_code=413)
+    return await call_next(request)
+
+
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST", "DELETE"],
                    allow_headers=["Content-Type"])
 
@@ -329,21 +673,42 @@ def rate_limit(kind: str, *keys: str, age: str = "adult") -> None:
         raise HTTPException(429, refusal("rate_limited", limits.MESSAGE, age), headers={"Retry-After": str(wait)})
 
 
+SSE_PATHS = ("/api/chat", "/api/coach", "/api/bystander")
+
+
+def _texts(x, out=None) -> list:
+    """Every string in a JSON body, for the crisis check (bounded: a body is at most a few MB)."""
+    out = [] if out is None else out
+    if isinstance(x, str):
+        out.append(x)
+    elif isinstance(x, dict):
+        for v in x.values():
+            _texts(v, out)
+    elif isinstance(x, list):
+        for v in x:
+            _texts(v, out)
+    return out
+
+
 @app.exception_handler(RequestValidationError)
 async def invalid_request(request: Request, exc: RequestValidationError):
-    """A chat body that fails validation (too long, a bad field) still gets the danger check and the numbers.
-    Other routes keep FastAPI's standard 422."""
-    if request.url.path != "/api/chat":
+    """A body that fails validation (too long, a bad field) on any route still gets the crisis check first, and the
+    refusal carries the numbers and never echoes her words. SSE routes answer a crisis as a stream, others as JSON."""
+    if not request.url.path.startswith("/api/"):
         return await request_validation_exception_handler(request, exc)
     body = exc.body if isinstance(exc.body, dict) else {}
-    age = body.get("age") if body.get("age") in ("adult", "under18") else "adult"
-    msg = body.get("message") if isinstance(body.get("message"), str) else ""
+    a = body.get("age") or body.get("ageBand")
+    age = a if a in ("adult", "under18") else "adult"
     if isinstance(exc.body, (bytes, str)):  # malformed JSON or a wrong content type: check the raw text
         msg = exc.body.decode("utf-8", "ignore") if isinstance(exc.body, bytes) else exc.body
-    d = safety.danger(msg[:4000]) or (("danger", False) if body.get("safety") == "danger" else None)
+    else:
+        msg = "\n".join(_texts(body))
+    d = safety.danger(msg[:8000]) or (("danger", False) if body.get("safety") == "danger" else None)
     if d:
-        return StreamingResponse(sse(agent.danger_events(d, age, None, is_mock(), count=False)), media_type="text/event-stream",
-                                 headers={"Cache-Control": "no-cache"})
+        ev = agent.danger_events(d, age, None, is_mock(), count=False)
+        if request.url.path in SSE_PATHS:
+            return StreamingResponse(sse(ev), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+        return JSONResponse({"danger": next(ev)})
     errors = [{"loc": list(e.get("loc", ())), "msg": e.get("msg", "")} for e in exc.errors()]  # never the input text
     return JSONResponse({"detail": {**refusal("invalid_request", INVALID, age), "errors": errors}}, status_code=422)
 
@@ -413,8 +778,209 @@ def chat(body: ChatIn, request: Request):
                              media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
+@app.post("/api/story", response_model=StoryOut, responses={**REFUSALS, 422: {"description": "Neither text nor transcript"}})
+def story(body: StoryIn, request: Request):
+    """Story first: her own words (typed, or a transcript she edited). Crisis check first, then classify, then a
+    reflection, a validation and the first protocol question. A danger story is never limited or refused."""
+    raw = "\n".join(x for x in (body.text, body.transcript) if x)  # both, if she sent both: neither escapes the check
+    if not raw:
+        raise HTTPException(422, refusal("invalid_request", INVALID, body.ageBand))
+    if not safety.danger(raw):
+        rate_limit("story", limits.client_ip(request), age=body.ageBand)
+        if not body.sessionId or agent.session(body.sessionId) is None:
+            raise HTTPException(404, refusal("session_unknown", SESSION_GONE, body.ageBand))
+    return agent.story(body, is_mock(), classify_raw)
+
+
+VOICE_TOO_LARGE = {"bn": "রেকর্ডিংটি অনেক বড়। ছোট করে আবার বলুন, বা লিখে জানান।",
+                   "en": "This recording is too large. Please record a shorter one, or type instead."}
+VOICE_OFF = {"bn": "এখন ভয়েস চালু নেই। দয়া করে লিখে জানান। জরুরি হলে নিচের নম্বরে ফোন করুন।",
+             "en": "Voice input is not available right now. Please type instead. If it is urgent, call a number below."}
+VOICE_BAD = {"bn": "রেকর্ডিংটি শোনা গেল না। আবার চেষ্টা করুন, বা লিখে জানান।",
+             "en": "This recording could not be played. Please try again, or type instead."}
+
+
+@app.post("/api/voice/transcribe", response_model=VoiceOut, responses={
+    429: REFUSALS[429], 413: {"model": ApiError, "description": "Over 10 MB"},
+    422: {"model": ApiError, "description": "Not audio"}, 503: {"model": ApiError, "description": "Voice is off here: keep the text box"}})
+def voice_transcribe(request: Request, audio: UploadFile = File(..., description="webm/ogg/m4a/wav/mp3, <= 10 MB"),
+                     ageBand: AgeBand = Form("adult"), lang: Optional[Literal["bn", "en"]] = Form(None)):
+    """Her spoken story -> text. Audio is read into memory, transcribed and dropped: never written, logged or stored.
+    The crisis check runs on the transcript first. Rate limited per IP (decoding is costly); the 429 still carries the
+    emergency numbers. MOCK=1: a fixed Banglish transcript, or upload a UTF-8 .txt file to simulate any words
+    (e.g. a crisis) without a model."""
+    rate_limit("voice", limits.client_ip(request), age=ageBand)
+    data = audio.file.read(voice.MAX_BYTES + 1)
+    if len(data) > voice.MAX_BYTES:
+        raise HTTPException(413, refusal("too_large", VOICE_TOO_LARGE, ageBand))
+    try:
+        if is_mock():
+            fake = data.decode("utf-8", "strict").strip() if (audio.content_type or "").startswith("text/") else ""
+            out = {**voice.MOCK, "transcript": fake[:2000]} if fake else dict(voice.MOCK)
+        else:
+            out = voice.transcribe(data, lang)
+    except voice.Unavailable:
+        raise HTTPException(503, refusal("voice_unavailable", VOICE_OFF, ageBand))
+    except (ValueError, UnicodeDecodeError):
+        raise HTTPException(422, refusal("invalid_request", VOICE_BAD, ageBand))
+    finally:
+        del data  # the audio leaves memory with this request
+    d = safety.danger(out["transcript"])
+    if d:
+        out["danger"] = next(agent.danger_events(d, ageBand, None, is_mock()))
+    L.bump("voice_transcribed")
+    return out
+
+
+@app.post("/api/evidence/record", response_model=EvidenceOut, responses={429: REFUSALS[429]})
+def evidence_record(body: EvidenceIn, request: Request):
+    """Her evidence list -> a numbered log with one hash over it, the s65B notes and capture tips. Nothing is stored:
+    the log comes back to her to download. Her notes get the crisis check first."""
+    notes = " \n ".join(i.note for i in body.items if i.note)
+    d = safety.danger(notes) if notes else None
+    if not d:
+        rate_limit("evidence", limits.client_ip(request), age=body.ageBand)
+    out = modes.evidence_log([i.model_dump() for i in body.items], lib())
+    if d:
+        out["danger"] = next(agent.danger_events(d, body.ageBand, None, is_mock()))
+    L.bump("evidence_logged")
+    return out
+
+
+@app.get("/api/selfcheck", response_model=list[SelfQuestion])
+def selfcheck_questions():
+    """'Is this abuse?': 8 yes/no questions, one per type. Show an 'Are you in danger right now?' toggle first."""
+    return modes.selfcheck_questions()
+
+
+@app.post("/api/selfcheck", response_model=SelfCheckOut)
+def selfcheck(body: modes.SelfCheckIn):
+    out = modes.selfcheck([a.model_dump() for a in body.answers])
+    if body.inDanger:
+        out["danger"] = next(agent.danger_events(("danger", False), body.ageBand, None, is_mock(), count=False))
+    L.bump("selfcheck_done")
+    return out
+
+
+def bystander_events(body: modes.BystanderIn):
+    """Crisis check first on what they typed; then the guidance (template, library numbers), sources, done."""
+    d = safety.danger(body.text) if body.text else None
+    if d:
+        yield from agent.danger_events(d, body.ageBand, body.sessionId, is_mock())
+        return
+    lang = body.lang or (agent.lang_of(body.text) if body.text else "bn")
+    text, services = modes.bystander_reply(lib(), body.situation, body.ageBand, lang)
+    yield {"type": "token", "text": text}
+    yield {"type": "tool_call", "name": "show_help", "args": {"audience": "bystander", "age_band": body.ageBand},
+           "tool": "help"}
+    seen = set()
+    for s in services:
+        if s["status"] == "general" and s["source"]["url"] not in seen:
+            seen.add(s["source"]["url"])
+            yield {"type": "source", "source": s["source"], "checkedOn": s["checkedOn"],
+                   "title": s["name"]}
+    L.bump("bystander_turn")
+    yield {"type": "done", "sessionId": body.sessionId, "disclaimer": None}
+
+
+@app.post("/api/bystander", response_class=StreamingResponse, responses={200: {
+    "description": "Server-sent events, the same ChatEvent types as /api/chat: danger | token | tool_call | source | done.",
+    "content": {"text/event-stream": {"schema": {"$ref": "#/components/schemas/ChatEvent"}}}}, 429: REFUSALS[429]})
+def bystander(body: modes.BystanderIn, request: Request):
+    """Someone who saw abuse happen to another person: what to do (and not do). Crisis check first; never limited
+    when it fires."""
+    if not (body.text and safety.danger(body.text)):
+        rate_limit("bystander", limits.client_ip(request), age=body.ageBand)
+    return StreamingResponse(sse(bystander_events(body)), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/device-safety", response_model=DeviceSafetyOut)
+def device_safety(platform: Literal["android", "ios"] = Query(...), concern: Literal["hacked", "tracked"] = Query(...)):
+    """Account and device safety for a hacked or tracked phone. Safety first (NNEDV): changes can make an abuser
+    more dangerous, so think before changing things. Every step links the official help page it comes from."""
+    L.bump("device_safety_shown")
+    return modes.device_safety(lib(), platform, concern)
+
+
+@app.get("/api/coach/scenarios", response_model=list[CoachScenario])
+def coach_scenarios():
+    return coach.scenarios()
+
+
+@app.get("/api/coach/lessons", response_model=list[CoachLesson])
+def coach_lessons():
+    """Learn mode: 8 lessons with 'say this instead' pairs, incl. 'Be there unconditionally' and self-harm warning signs."""
+    return coach.lessons(lib())
+
+
+def coach_events(body: CoachIn):
+    for t in body.turns:  # crisis check first, on every parent message
+        d = safety.danger(t)
+        if d or coach.teen_at_risk(t):
+            child = not d  # the teen may be at risk: 1098 too
+            yield from agent.danger_events(d or ("selfharm", True), "under18" if child else "adult", None, is_mock())
+            return
+    try:
+        yield from coach.turn_events(body.scenarioId, body.turns, body.finish, lib())
+    except Exception:  # noqa: BLE001 - a template bug must still end the stream politely, with no input echoed
+        yield {"type": "error", "message": {"bn": "কিছু একটা ভুল হয়েছে। আবার চেষ্টা করুন।", "en": "Something went wrong. Please try again."},
+               "services": agent.emergency(is_mock(), "under18")}
+    L.bump("coach_turn")
+    yield {"type": "done", "sessionId": None, "disclaimer": None}
+
+
+@app.post("/api/coach", response_class=StreamingResponse, responses={200: {
+    "description": "Server-sent events, CoachEvent: danger | feedback | teen | summary | error | done. "
+                   "One call per parent message; send all turns so far.",
+    "content": {"text/event-stream": {"schema": {"$ref": "#/components/schemas/CoachEvent"}}}}, 429: REFUSALS[429]})
+def coach_turn(body: CoachIn, request: Request):
+    if not any(safety.danger(t) or coach.teen_at_risk(t) for t in body.turns):
+        rate_limit("coach", limits.client_ip(request))
+    return StreamingResponse(sse(coach_events(body)), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+CASE_404 = SESSION_GONE
+
+
+@app.post("/api/case/build", response_model=CaseBuildOut, responses={**REFUSALS})
+def case_build(body: CaseBuildIn, request: Request):
+    """Her case file from this session's story, her evidence log and facts: timeline, links, complaint drafts for
+    PCSW and the CID cyber police, and a report pack of platform pages checked on the platforms' own help sites.
+    Crisis check first on her words. Nothing is sent or stored."""
+    words = " \n ".join([(body.facts.summary if body.facts and body.facts.summary else "")] +
+                         [i.note for i in body.evidence if i.note])
+    d = safety.danger(words) if words.strip() else None
+    if d:
+        return {"danger": next(agent.danger_events(d, body.ageBand, body.sessionId, is_mock()))}
+    rate_limit("case", limits.client_ip(request), age=body.ageBand)
+    s = agent.session(body.sessionId)
+    if s is None:
+        raise HTTPException(404, refusal("session_unknown", CASE_404, body.ageBand))
+    code = body.abuseCode or (s.get("proto") or {}).get("code")
+    facts = body.facts.model_dump(by_alias=True) if body.facts else {}
+    qs = ([modes.CASE_QUESTIONS["abuseCode"]] if not code else []) + \
+         ([modes.CASE_QUESTIONS["facts"]] if not body.evidence and not facts.get("summary") else [])
+    if qs:
+        return {"questions": qs}
+    L.bump("case_built")
+    return {"caseFile": modes.case_file(lib(), code, [i.model_dump() for i in body.evidence], facts, body.ageBand,
+                                        agent.complaint)}
+
+
+@app.post("/api/case/next", response_model=CaseNextOut)
+def case_next(body: modes.CaseNextIn):
+    """Pure rules: the next step for where her case is, when to escalate (each legal claim backed by a library row),
+    and who to contact (from the library)."""
+    L.bump("next_step_shown")
+    return modes.case_next(lib(), body.status, body.daysSince, body.abuseCode, body.ageBand)
+
+
 @app.post("/api/complaint/draft", response_model=ComplaintOut, responses={429: REFUSALS[429]})
 def complaint_draft(body: ComplaintIn, request: Request):
+    f = body.facts
+    d = safety.danger("\n".join(x for x in (f.summary, f.evidence, f.safety, f.platform) if x))
+    if d:  # crisis first: never limited or refused
+        return {"danger": next(agent.danger_events(d, "adult", None, is_mock()))}
     rate_limit("complaint", limits.client_ip(request))
     L.bump("complaint_drafted")
     return agent.complaint(lib(), body.abuseCode, body.facts.model_dump(by_alias=True))
@@ -431,13 +997,14 @@ def custom_openapi():
         return app.openapi_schema
     schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
     comps = schema.setdefault("components", {}).setdefault("schemas", {})
-    for m in EVENT_MODELS:
-        js = m.model_json_schema(ref_template="#/components/schemas/{model}")
-        comps.update(js.pop("$defs", {}))
-        comps[m.__name__] = js
-    comps["ChatEvent"] = {"oneOf": [{"$ref": f"#/components/schemas/{m.__name__}"} for m in EVENT_MODELS],
-                          "discriminator": {"propertyName": "type", "mapping": {
-                              m.model_fields["type"].default: f"#/components/schemas/{m.__name__}" for m in EVENT_MODELS}}}
+    for name, models in (("ChatEvent", EVENT_MODELS), ("CoachEvent", COACH_EVENT_MODELS)):
+        for m in models:
+            js = m.model_json_schema(ref_template="#/components/schemas/{model}")
+            comps.update(js.pop("$defs", {}))
+            comps[m.__name__] = js
+        comps[name] = {"oneOf": [{"$ref": f"#/components/schemas/{m.__name__}"} for m in models],
+                       "discriminator": {"propertyName": "type", "mapping": {
+                           m.model_fields["type"].default: f"#/components/schemas/{m.__name__}" for m in models}}}
     app.openapi_schema = schema
     return schema
 
