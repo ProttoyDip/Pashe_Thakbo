@@ -294,11 +294,12 @@ class SelfQuestion(BaseModel):
 
 
 class SelfCheckOut(BaseModel):
-    """Not a diagnosis. Show `message`, then offer the story box (`next: story`). `danger` set: crisis screen only."""
-    isLikelyAbuse: bool
-    types: list[AbuseCode]
-    message: Bi
-    next: Literal["story"] = "story"
+    """Not a diagnosis. Show `message`, then offer the story box (`next: story`). `danger` set: crisis screen only,
+    and every other field is null."""
+    isLikelyAbuse: Optional[bool] = None
+    types: Optional[list[AbuseCode]] = None
+    message: Optional[Bi] = None
+    next: Optional[Literal["story"]] = None
     danger: Optional[StoryDanger] = None
 
 
@@ -857,11 +858,10 @@ def selfcheck_questions():
 
 @app.post("/api/selfcheck", response_model=SelfCheckOut)
 def selfcheck(body: modes.SelfCheckIn):
-    out = modes.selfcheck([a.model_dump() for a in body.answers])
-    if body.inDanger:
-        out["danger"] = next(agent.danger_events(("danger", False), body.ageBand, None, is_mock(), count=False))
     L.bump("selfcheck_done")
-    return out
+    if body.inDanger:  # the crisis screen only: no result, no story box
+        return {"danger": next(agent.danger_events(("danger", False), body.ageBand, None, is_mock(), count=False))}
+    return modes.selfcheck([a.model_dump() for a in body.answers])
 
 
 def bystander_events(body: modes.BystanderIn):

@@ -79,8 +79,9 @@ def test_selfcheck_results(client):
     assert "not your fault" in yes["message"]["en"] and "not a verdict" in yes["message"]["en"]  # validating, non-diagnostic
     no = client.post("/api/selfcheck", json={"answers": [{"id": "q1", "yes": False}]}).json()
     assert not no["isLikelyAbuse"] and "still matters" in no["message"]["en"]
-    d = client.post("/api/selfcheck", json={"answers": [], "inDanger": True}).json()
+    d = client.post("/api/selfcheck", json={"answers": [{"id": "q1", "yes": True}], "inDanger": True}).json()
     assert d["danger"]["services"][0]["phone"] == "999"
+    assert {k for k, v in d.items() if v is not None} == {"danger"}  # the crisis screen only, no result or story box
     assert client.post("/api/selfcheck", json={"answers": [{"id": "q9", "yes": True}]}).status_code == 422
 
 

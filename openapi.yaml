@@ -2409,41 +2409,46 @@ components:
     SelfCheckOut:
       properties:
         isLikelyAbuse:
-          type: boolean
+          anyOf:
+          - type: boolean
+          - type: 'null'
           title: Islikelyabuse
         types:
-          items:
-            type: string
-            enum:
-            - sextortion
-            - leaked_image
-            - deepfake
-            - fake_profile
-            - hacked
-            - stalking
-            - threats
-            - doxxing
-          type: array
+          anyOf:
+          - items:
+              type: string
+              enum:
+              - sextortion
+              - leaked_image
+              - deepfake
+              - fake_profile
+              - hacked
+              - stalking
+              - threats
+              - doxxing
+            type: array
+          - type: 'null'
           title: Types
         message:
-          $ref: '#/components/schemas/Bi'
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
         next:
-          type: string
-          const: story
+          anyOf:
+          - type: string
+            const: story
+          - type: 'null'
           title: Next
-          default: story
         danger:
           anyOf:
           - $ref: '#/components/schemas/StoryDanger'
           - type: 'null'
       type: object
-      required:
-      - isLikelyAbuse
-      - types
-      - message
       title: SelfCheckOut
       description: 'Not a diagnosis. Show `message`, then offer the story box (`next:
-        story`). `danger` set: crisis screen only.'
+        story`). `danger` set: crisis screen only,
+
+        and every other field is null.'
     SelfQuestion:
       properties:
         id:

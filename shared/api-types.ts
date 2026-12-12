@@ -1328,20 +1328,17 @@ export interface components {
         };
         /**
          * SelfCheckOut
-         * @description Not a diagnosis. Show `message`, then offer the story box (`next: story`). `danger` set: crisis screen only.
+         * @description Not a diagnosis. Show `message`, then offer the story box (`next: story`). `danger` set: crisis screen only,
+         *     and every other field is null.
          */
         SelfCheckOut: {
             /** Islikelyabuse */
-            isLikelyAbuse: boolean;
+            isLikelyAbuse?: boolean | null;
             /** Types */
-            types: ("sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing")[];
-            message: components["schemas"]["Bi"];
-            /**
-             * Next
-             * @default story
-             * @constant
-             */
-            next: "story";
+            types?: ("sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing")[] | null;
+            message?: components["schemas"]["Bi"] | null;
+            /** Next */
+            next?: "story" | null;
             danger?: components["schemas"]["StoryDanger"] | null;
         };
         /** SelfQuestion */
