@@ -39,7 +39,7 @@ def fresh(monkeypatch):
 
 
 def events(r):
-    return [json.loads(l[6:]) for l in r.text.splitlines() if l.startswith("data: ")]
+    return [json.loads(x[6:]) for x in r.text.splitlines() if x.startswith("data: ")]
 
 
 def tokens(ev):

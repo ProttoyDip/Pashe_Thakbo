@@ -88,7 +88,7 @@ def test_selfcheck_results(client):
 # ---- bystander: golden, 3 situations x 3 languages ----
 def events(r):
     import json
-    return [json.loads(l[6:]) for l in r.text.splitlines() if l.startswith("data: ")]
+    return [json.loads(x[6:]) for x in r.text.splitlines() if x.startswith("data: ")]
 
 
 TEXTS = {"bn": "আমার এক বান্ধবীর ছবি একটা গ্রুপে ছড়িয়ে গেছে, আমি কী করব",

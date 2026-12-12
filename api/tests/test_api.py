@@ -20,7 +20,7 @@ def client(monkeypatch):
 
 
 def events(r):
-    return [json.loads(l[6:]) for l in r.text.splitlines() if l.startswith("data: ")]
+    return [json.loads(x[6:]) for x in r.text.splitlines() if x.startswith("data: ")]
 
 
 def new_sid(c, protocol_done=True):
@@ -70,7 +70,7 @@ def test_mock_endpoints(client):
     assert any(s["status"] == "general" and s["source"]["url"] for s in p["steps"])  # Take It Down step is sourced
     # library v2: unsourced steps are marked needs_human_review and shown behind a review notice
     assert any(s["status"] == "under_review" and s["reviewStatus"] == "needs_human_review" for s in p["steps"])
-    assert len(p["procedure"]) == 11 and all(l["kind"] == "procedure" and l["abuseCode"] is None for l in p["procedure"])
+    assert len(p["procedure"]) == 11 and all(r["kind"] == "procedure" and r["abuseCode"] is None for r in p["procedure"])
     d = client.post("/api/complaint/draft", json={"abuseCode": "hacked", "facts": {
         "summary": "x", "platform": "Facebook", "from": "2026-12-01", "to": "2026-12-05"}}).json()
     assert d["sendTo"]["phone"] == "01320000888" and "2026-12-01 – 2026-12-05" in d["draft"]["en"]
