@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.formparsers import MultiPartParser
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from api import agent, coach, limits, llm, mock, modes, safety, voice
 from api import library as L
@@ -246,6 +246,12 @@ class EvidenceItem(BaseModel):
     url: Optional[str] = Field(None, max_length=500, pattern=r"^https?://\S+$")
     note: Optional[str] = Field(None, max_length=300, description="Her words: crisis-checked, returned, never stored")
 
+    @field_validator("capturedAt")
+    @classmethod
+    def real_time(cls, v: str) -> str:
+        modes.captured_utc(v)  # ValueError -> 422: the case file orders by this instant
+        return v
+
 
 class EvidenceIn(BaseModel):
     items: list[EvidenceItem] = Field(min_length=1, max_length=200)
@@ -294,11 +300,12 @@ class SelfQuestion(BaseModel):
 
 
 class SelfCheckOut(BaseModel):
-    """Not a diagnosis. Show `message`, then offer the story box (`next: story`). `danger` set: crisis screen only."""
-    isLikelyAbuse: bool
-    types: list[AbuseCode]
-    message: Bi
-    next: Literal["story"] = "story"
+    """Not a diagnosis. Show `message`, then offer the story box (`next: story`). `danger` set: crisis screen only,
+    and every other field is null."""
+    isLikelyAbuse: Optional[bool] = None
+    types: Optional[list[AbuseCode]] = None
+    message: Optional[Bi] = None
+    next: Optional[Literal["story"]] = None
     danger: Optional[StoryDanger] = None
 
 
@@ -590,14 +597,21 @@ app = FastAPI(title="Pashe Thakbo API", version="0.2.0", lifespan=lifespan)
 MultiPartParser.spool_max_size = voice.MAX_BYTES + 128 * 1024
 
 
+JSON_MAX_BYTES = 1024 * 1024  # the largest real body (200 evidence items + a case summary) is ~350 KB
+
+
 @app.middleware("http")
-async def voice_body_cap(request: Request, call_next):
-    """Audio must never touch disk and never be parsed past the cap: require Content-Length and reject over the
-    cap before Starlette reads the multipart body (uvicorn/h11 enforces that the body matches Content-Length)."""
-    if request.url.path == "/api/voice/transcribe" and request.method == "POST":
+async def body_cap(request: Request, call_next):
+    """Every POST to /api/* must send Content-Length within its cap, checked before Starlette reads the body
+    (uvicorn/h11 enforces that the body matches Content-Length). Audio must never touch disk or be parsed past
+    10 MB; a JSON body is at most JSON_MAX_BYTES, which bounds the crisis check on an invalid body."""
+    if request.method == "POST" and request.url.path.startswith("/api/"):
+        voice_path = request.url.path == "/api/voice/transcribe"
+        cap = voice.MAX_BYTES + 64 * 1024 if voice_path else JSON_MAX_BYTES
         n = request.headers.get("content-length", "")
-        if not n.isdigit() or int(n) > voice.MAX_BYTES + 64 * 1024:
-            return JSONResponse({"detail": refusal("too_large", VOICE_TOO_LARGE)}, status_code=413)
+        if not n.isdigit() or int(n) > cap:
+            return JSONResponse({"detail": refusal("too_large", VOICE_TOO_LARGE if voice_path else BODY_TOO_LARGE)},
+                                status_code=413)
     return await call_next(request)
 
 
@@ -677,7 +691,7 @@ SSE_PATHS = ("/api/chat", "/api/coach", "/api/bystander")
 
 
 def _texts(x, out=None) -> list:
-    """Every string in a JSON body, for the crisis check (bounded: a body is at most a few MB)."""
+    """Every string in a JSON body, for the crisis check (bounded: body_cap admits at most JSON_MAX_BYTES)."""
     out = [] if out is None else out
     if isinstance(x, str):
         out.append(x)
@@ -703,7 +717,8 @@ async def invalid_request(request: Request, exc: RequestValidationError):
         msg = exc.body.decode("utf-8", "ignore") if isinstance(exc.body, bytes) else exc.body
     else:
         msg = "\n".join(_texts(body))
-    d = safety.danger(msg[:8000]) or (("danger", False) if body.get("safety") == "danger" else None)
+    # the whole text, not a prefix: body_cap admits at most JSON_MAX_BYTES
+    d = safety.danger(msg) or (("danger", False) if body.get("safety") == "danger" else None)
     if d:
         ev = agent.danger_events(d, age, None, is_mock(), count=False)
         if request.url.path in SSE_PATHS:
@@ -792,6 +807,8 @@ def story(body: StoryIn, request: Request):
     return agent.story(body, is_mock(), classify_raw)
 
 
+BODY_TOO_LARGE = {"bn": "বার্তাটি অনেক বড়। ছোট করে আবার পাঠান। জরুরি হলে নিচের নম্বরে ফোন করুন।",
+                  "en": "This message is too large. Please send a shorter one. If it is urgent, call a number below."}
 VOICE_TOO_LARGE = {"bn": "রেকর্ডিংটি অনেক বড়। ছোট করে আবার বলুন, বা লিখে জানান।",
                    "en": "This recording is too large. Please record a shorter one, or type instead."}
 VOICE_OFF = {"bn": "এখন ভয়েস চালু নেই। দয়া করে লিখে জানান। জরুরি হলে নিচের নম্বরে ফোন করুন।",
@@ -806,10 +823,10 @@ VOICE_BAD = {"bn": "রেকর্ডিংটি শোনা গেল না
 def voice_transcribe(request: Request, audio: UploadFile = File(..., description="webm/ogg/m4a/wav/mp3, <= 10 MB"),
                      ageBand: AgeBand = Form("adult"), lang: Optional[Literal["bn", "en"]] = Form(None)):
     """Her spoken story -> text. Audio is read into memory, transcribed and dropped: never written, logged or stored.
-    The crisis check runs on the transcript first. Rate limited per IP (decoding is costly); the 429 still carries the
+    The crisis check runs on the transcript first; only a transcript with no danger counts against the per-IP limit, so
+    a crisis is never refused (cost is bounded by the size cap and the 2 decode slots). The 429 still carries the
     emergency numbers. MOCK=1: a fixed Banglish transcript, or upload a UTF-8 .txt file to simulate any words
     (e.g. a crisis) without a model."""
-    rate_limit("voice", limits.client_ip(request), age=ageBand)
     data = audio.file.read(voice.MAX_BYTES + 1)
     if len(data) > voice.MAX_BYTES:
         raise HTTPException(413, refusal("too_large", VOICE_TOO_LARGE, ageBand))
@@ -828,6 +845,8 @@ def voice_transcribe(request: Request, audio: UploadFile = File(..., description
     d = safety.danger(out["transcript"])
     if d:
         out["danger"] = next(agent.danger_events(d, ageBand, None, is_mock()))
+    else:
+        rate_limit("voice", limits.client_ip(request), age=ageBand)
     L.bump("voice_transcribed")
     return out
 
@@ -855,11 +874,10 @@ def selfcheck_questions():
 
 @app.post("/api/selfcheck", response_model=SelfCheckOut)
 def selfcheck(body: modes.SelfCheckIn):
-    out = modes.selfcheck([a.model_dump() for a in body.answers])
-    if body.inDanger:
-        out["danger"] = next(agent.danger_events(("danger", False), body.ageBand, None, is_mock(), count=False))
     L.bump("selfcheck_done")
-    return out
+    if body.inDanger:  # the crisis screen only: no result, no story box
+        return {"danger": next(agent.danger_events(("danger", False), body.ageBand, None, is_mock(), count=False))}
+    return modes.selfcheck([a.model_dump() for a in body.answers])
 
 
 def bystander_events(body: modes.BystanderIn):

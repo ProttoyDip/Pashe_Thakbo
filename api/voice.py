@@ -8,6 +8,7 @@ wired: it needs the project lead's approval first.
 """
 import io
 import threading
+import time
 
 from api.library import env
 
@@ -15,6 +16,8 @@ MAX_BYTES = 10 * 1024 * 1024  # ~10 min of compressed speech; more is refused be
 MOCK = {"transcript": "amar chobi diye taka chaitese", "language": "banglish", "durationMs": 4200}  # MOCK=1
 MAX_SECONDS = 180  # longer recordings are cut: a story, not a meeting
 _model = None
+_failed = None  # (time, reason) of the last failed load: retried only after FAIL_TTL, so a broken install costs nothing
+FAIL_TTL = 60
 _lock = threading.Lock()
 _slots = threading.BoundedSemaphore(int(env("VOICE_CONCURRENCY") or 2))
 
@@ -27,21 +30,31 @@ def provider() -> str:
     return env("VOICE_PROVIDER") or "local"
 
 
+def _recent_failure():
+    if _failed and time.time() - _failed[0] < FAIL_TTL:
+        raise Unavailable(_failed[1])
+
+
 def model():
-    global _model
+    global _model, _failed
     if _model is None:
+        _recent_failure()  # at once, without waiting on the lock or retrying the load
         with _lock:
             if _model is None:
+                _recent_failure()
                 try:
                     from faster_whisper import WhisperModel
                 except ImportError as e:
-                    raise Unavailable("faster-whisper is not installed (pip install -r api/requirements-voice.txt)") from e
+                    _failed = (time.time(), "faster-whisper is not installed (pip install -r api/requirements-voice.txt)")
+                    raise Unavailable(_failed[1]) from e
                 try:
                     _model = WhisperModel(env("WHISPER_MODEL") or "small", device="cpu", compute_type="int8",
                                           download_root=env("WHISPER_DIR") or None,
                                           local_files_only=env("WHISPER_DOWNLOAD") != "1")
+                    _failed = None
                 except Exception as e:  # noqa: BLE001 - missing weights offline, a bad folder: same answer to the user
-                    raise Unavailable("whisper weights not found locally (run scripts/demo_local.ps1 once online)") from e
+                    _failed = (time.time(), "whisper weights not found locally (run scripts/demo_local.ps1 once online)")
+                    raise Unavailable(_failed[1]) from e
     return _model
 
 

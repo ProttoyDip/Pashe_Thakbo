@@ -258,8 +258,11 @@ paths:
       description: 'Her spoken story -> text. Audio is read into memory, transcribed
         and dropped: never written, logged or stored.
 
-        The crisis check runs on the transcript first. Rate limited per IP (decoding
-        is costly); the 429 still carries the
+        The crisis check runs on the transcript first; only a transcript with no danger
+        counts against the per-IP limit, so
+
+        a crisis is never refused (cost is bounded by the size cap and the 2 decode
+        slots). The 429 still carries the
 
         emergency numbers. MOCK=1: a fixed Banglish transcript, or upload a UTF-8
         .txt file to simulate any words
@@ -2406,41 +2409,46 @@ components:
     SelfCheckOut:
       properties:
         isLikelyAbuse:
-          type: boolean
+          anyOf:
+          - type: boolean
+          - type: 'null'
           title: Islikelyabuse
         types:
-          items:
-            type: string
-            enum:
-            - sextortion
-            - leaked_image
-            - deepfake
-            - fake_profile
-            - hacked
-            - stalking
-            - threats
-            - doxxing
-          type: array
+          anyOf:
+          - items:
+              type: string
+              enum:
+              - sextortion
+              - leaked_image
+              - deepfake
+              - fake_profile
+              - hacked
+              - stalking
+              - threats
+              - doxxing
+            type: array
+          - type: 'null'
           title: Types
         message:
-          $ref: '#/components/schemas/Bi'
+          anyOf:
+          - $ref: '#/components/schemas/Bi'
+          - type: 'null'
         next:
-          type: string
-          const: story
+          anyOf:
+          - type: string
+            const: story
+          - type: 'null'
           title: Next
-          default: story
         danger:
           anyOf:
           - $ref: '#/components/schemas/StoryDanger'
           - type: 'null'
       type: object
-      required:
-      - isLikelyAbuse
-      - types
-      - message
       title: SelfCheckOut
       description: 'Not a diagnosis. Show `message`, then offer the story box (`next:
-        story`). `danger` set: crisis screen only.'
+        story`). `danger` set: crisis screen only,
+
+        and every other field is null.'
     SelfQuestion:
       properties:
         id:

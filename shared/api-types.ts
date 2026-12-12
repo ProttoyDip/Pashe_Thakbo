@@ -210,7 +210,8 @@ export interface paths {
         /**
          * Voice Transcribe
          * @description Her spoken story -> text. Audio is read into memory, transcribed and dropped: never written, logged or stored.
-         *     The crisis check runs on the transcript first. Rate limited per IP (decoding is costly); the 429 still carries the
+         *     The crisis check runs on the transcript first; only a transcript with no danger counts against the per-IP limit, so
+         *     a crisis is never refused (cost is bounded by the size cap and the 2 decode slots). The 429 still carries the
          *     emergency numbers. MOCK=1: a fixed Banglish transcript, or upload a UTF-8 .txt file to simulate any words
          *     (e.g. a crisis) without a model.
          */
@@ -1327,20 +1328,17 @@ export interface components {
         };
         /**
          * SelfCheckOut
-         * @description Not a diagnosis. Show `message`, then offer the story box (`next: story`). `danger` set: crisis screen only.
+         * @description Not a diagnosis. Show `message`, then offer the story box (`next: story`). `danger` set: crisis screen only,
+         *     and every other field is null.
          */
         SelfCheckOut: {
             /** Islikelyabuse */
-            isLikelyAbuse: boolean;
+            isLikelyAbuse?: boolean | null;
             /** Types */
-            types: ("sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing")[];
-            message: components["schemas"]["Bi"];
-            /**
-             * Next
-             * @default story
-             * @constant
-             */
-            next: "story";
+            types?: ("sextortion" | "leaked_image" | "deepfake" | "fake_profile" | "hacked" | "stalking" | "threats" | "doxxing")[] | null;
+            message?: components["schemas"]["Bi"] | null;
+            /** Next */
+            next?: "story" | null;
             danger?: components["schemas"]["StoryDanger"] | null;
         };
         /** SelfQuestion */

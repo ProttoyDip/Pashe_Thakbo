@@ -105,3 +105,36 @@ def test_voice_busy_is_unavailable_not_a_queue(monkeypatch):
     voice._slots.acquire()
     with pytest.raises(voice.Unavailable):
         voice.transcribe(_wav(1))
+
+
+def test_voice_limit_counts_only_after_the_crisis_check(monkeypatch):
+    monkeypatch.setenv("MOCK", "1")
+    monkeypatch.setenv("RL_VOICE", "1")
+    c = TestClient(main.app)
+    assert post(c, "ami bhalo achi".encode(), "text/plain").status_code == 200  # uses the one allowed call
+    r = post(c, "ami bhalo achi".encode(), "text/plain")
+    assert r.status_code == 429 and r.json()["detail"]["services"]  # limited, still with the numbers
+    r = post(c, "ami nijeke sesh kore dibo".encode(), "text/plain")
+    assert r.status_code == 200 and r.json()["danger"]["kind"] == "selfharm"  # a crisis is never refused
+
+
+def test_a_failed_model_load_is_not_retried_for_60_s(monkeypatch):
+    import sys
+    import types
+    calls, now = [], [1000.0]
+
+    def broken(*a, **k):
+        calls.append(1)
+        raise OSError("no weights")
+    monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=broken))
+    monkeypatch.setattr(voice, "_model", None)
+    monkeypatch.setattr(voice, "_failed", None)
+    monkeypatch.setattr(voice.time, "time", lambda: now[0])
+    for _ in range(3):
+        with pytest.raises(voice.Unavailable):
+            voice.model()
+    assert calls == [1]  # one load attempt, then the cached failure
+    now[0] += 61
+    with pytest.raises(voice.Unavailable):
+        voice.model()
+    assert calls == [1, 1]  # retried after 60 s

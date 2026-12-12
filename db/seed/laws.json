@@ -88,6 +88,24 @@
     "is_active": false
   },
   {
+    "id": "d38f51b1-f20f-5693-b6ba-08251f53bc0a",
+    "abuse_code": "fake_profile",
+    "law_name": "Personal Data Protection Act 2026",
+    "section": "s13(2)(ঘ)",
+    "summary_en": "You can ask whoever holds your personal data to erase it when it is being processed unlawfully.",
+    "summary_bn": "আপনার ব্যক্তিগত তথ্য বেআইনিভাবে ব্যবহার হলে, যার কাছে তথ্য আছে তাকে তা মুছে ফেলতে বলতে পারেন।",
+    "max_penalty": null,
+    "source_id": "0f9e7eb6-2723-5f50-b34b-86a16183df9e",
+    "is_active": false,
+    "quote_bn": "… পদ্ধতিতে তাহার নিকট সংরক্ষিত সংশ্লিষ্ট উপাত্তধারীর সকল ব্যক্তিগত উপাত্ত মুছিয়া ফেলিবেন, যদি— … (ঘ) ব্যক্তিগত উপাত্ত বেআইনিভাবে প্রক্রিয়াকরণ করা হয়; এবং",
+    "quote_en": null,
+    "source_url": "https://bdlaws.minlaw.gov.bd/act-1692.html",
+    "verified_on": "2026-12-12",
+    "review_status": "needs_human_review",
+    "kind": "remedy",
+    "age_band": "any"
+  },
+  {
     "id": "9b60f9a7-533c-55cd-9793-81b8ebf40ae8",
     "abuse_code": "sextortion",
     "law_name": "Cyber Security Act 2026",
@@ -409,24 +427,6 @@
     "verified_on": "2026-12-12",
     "review_status": "needs_human_review",
     "kind": "offence",
-    "age_band": "any"
-  },
-  {
-    "id": "d38f51b1-f20f-5693-b6ba-08251f53bc0a",
-    "abuse_code": "fake_profile",
-    "law_name": "Personal Data Protection Act 2026",
-    "section": "s13(2)(ঘ)",
-    "summary_en": "You can ask whoever holds your personal data to erase it when it is being processed unlawfully.",
-    "summary_bn": "আপনার ব্যক্তিগত তথ্য বেআইনিভাবে ব্যবহার হলে, যার কাছে তথ্য আছে তাকে তা মুছে ফেলতে বলতে পারেন।",
-    "max_penalty": null,
-    "source_id": "0f9e7eb6-2723-5f50-b34b-86a16183df9e",
-    "is_active": true,
-    "quote_bn": "… পদ্ধতিতে তাহার নিকট সংরক্ষিত সংশ্লিষ্ট উপাত্তধারীর সকল ব্যক্তিগত উপাত্ত মুছিয়া ফেলিবেন, যদি— … (ঘ) ব্যক্তিগত উপাত্ত বেআইনিভাবে প্রক্রিয়াকরণ করা হয়; এবং",
-    "quote_en": null,
-    "source_url": "https://bdlaws.minlaw.gov.bd/act-1692.html",
-    "verified_on": "2026-12-12",
-    "review_status": "needs_human_review",
-    "kind": "remedy",
     "age_band": "any"
   },
   {

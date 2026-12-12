@@ -20,7 +20,7 @@ def client(monkeypatch):
 
 
 def events(r):
-    return [json.loads(l[6:]) for l in r.text.splitlines() if l.startswith("data: ")]
+    return [json.loads(x[6:]) for x in r.text.splitlines() if x.startswith("data: ")]
 
 
 def new_sid(c, protocol_done=True):
@@ -59,7 +59,7 @@ def text(ev):
 
 def test_mock_endpoints(client):
     h = client.get("/api/health").json()
-    assert h["mock"] is True and h["libraryOrigin"] == "seed" and h["library"]["laws"] == 62 and len(h["gaps"]) == 2
+    assert h["mock"] is True and h["libraryOrigin"] == "seed" and h["library"]["laws"] == 61 and len(h["gaps"]) == 2
     cards = client.get("/api/cards").json()
     assert [c["order"] for c in cards] == list(range(1, 9)) and set(cards[0]["name"]) == {"bn", "en"}
     c = client.post("/api/classify", json={"text": "he is blackmailing me"}).json()
@@ -70,7 +70,7 @@ def test_mock_endpoints(client):
     assert any(s["status"] == "general" and s["source"]["url"] for s in p["steps"])  # Take It Down step is sourced
     # library v2: unsourced steps are marked needs_human_review and shown behind a review notice
     assert any(s["status"] == "under_review" and s["reviewStatus"] == "needs_human_review" for s in p["steps"])
-    assert len(p["procedure"]) == 11 and all(l["kind"] == "procedure" and l["abuseCode"] is None for l in p["procedure"])
+    assert len(p["procedure"]) == 11 and all(r["kind"] == "procedure" and r["abuseCode"] is None for r in p["procedure"])
     d = client.post("/api/complaint/draft", json={"abuseCode": "hacked", "facts": {
         "summary": "x", "platform": "Facebook", "from": "2026-12-01", "to": "2026-12-05"}}).json()
     assert d["sendTo"]["phone"] == "01320000888" and "2026-12-01 – 2026-12-05" in d["draft"]["en"]
@@ -80,7 +80,7 @@ def test_mock_endpoints(client):
 def test_legal_endpoints_shapes(client):
     entries = client.get("/api/legal/entries").json()
     laws = [e for e in entries if e["id"].startswith("law-")]
-    assert len(laws) == 62 and all(e["status"] == "general" and e["source"]["url"] and e["checkedOn"] for e in laws)
+    assert len(laws) == 61 and all(e["status"] == "general" and e["source"]["url"] and e["checkedOn"] for e in laws)
     assert {"ncii", "fake"} <= {t for e in entries for t in e["topicIds"]}
     svc = client.get("/api/legal/services").json()
     pcsw = next(s for s in svc if s["phone"] == "01320000888")

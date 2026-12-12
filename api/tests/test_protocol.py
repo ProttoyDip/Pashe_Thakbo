@@ -39,7 +39,7 @@ def fresh(monkeypatch):
 
 
 def events(r):
-    return [json.loads(l[6:]) for l in r.text.splitlines() if l.startswith("data: ")]
+    return [json.loads(x[6:]) for x in r.text.splitlines() if x.startswith("data: ")]
 
 
 def tokens(ev):
@@ -206,3 +206,17 @@ def test_llm_mirror_with_facts_questions_or_wrong_language_falls_back(monkeypatc
     sid = c.post("/api/session").json()["sessionId"]
     d = c.post("/api/story", json={"sessionId": sid, "ageBand": "adult", "text": "he is blackmailing me with my photos"}).json()
     assert d["reflection"] == f"{P.REFLECT['sextortion']['en']} {P.NO_BLAME['self']['en']}"
+
+
+@pytest.mark.parametrize("qr", [{"question": "safe", "option": "foo"}, {"question": "deadline", "option": "yes"}])
+def test_a_tap_that_is_not_a_shown_option_is_asked_again(qr):
+    c = TestClient(main.app)
+    sid = c.post("/api/session").json()["sessionId"]
+    d = c.post("/api/story", json={"sessionId": sid, "ageBand": "adult", "text": "he is blackmailing me with my photos"}).json()
+    assert d["nextQuestion"]["id"] == "safe"
+    ev = events(c.post("/api/chat", json={"sessionId": sid, "age": "adult", "message": "x", "quickReply": qr}))
+    q = next(e for e in ev if e["type"] == "quick_replies")
+    assert q["question"] == "safe" and [o["id"] for o in q["options"]] == [o["id"] for o in d["nextQuestion"]["options"]]
+    assert tokens(ev).strip() == d["nextQuestion"]["text"].strip()
+    st = agent.SESSIONS[sid]["proto"]
+    assert st["pending"] == "safe" and "safe" not in st["answers"]

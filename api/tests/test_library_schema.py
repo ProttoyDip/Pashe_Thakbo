@@ -1,4 +1,6 @@
 """library.py must read the old schema (current Supabase) and library v2 (kind, age_band, review_status, null abuse_code)."""
+import pytest
+
 from api import library as L
 
 SRC = {"id": "s1", "title": "Act", "publisher": "bdlaws", "url": "https://bdlaws.minlaw.gov.bd/x", "last_checked": "2026-12-12",
@@ -126,6 +128,30 @@ def test_link_inactive_row_shows_not_verified_never_fallback():
     assert ln["url"] is None and ln["status"] == "under_review" and ln["checkedOn"] is None
 
 
+@pytest.mark.parametrize("url", [None, ""])
+def test_link_row_without_url_shows_not_verified_never_fallback(url):
+    from api import modes
+    sid = modes.link_id("report:whatsapp")
+    ln = modes.link(_lib_with([{"id": sid, "title": "WA", "url": url, "last_checked": "2026-12-13"}]), "report:whatsapp")
+    assert ln["url"] is None and ln["status"] == "under_review"
+
+
+def test_link_rejected_or_inactive_row_shows_not_verified(monkeypatch):
+    from api import modes
+    rows = {t: L.load(offline=True)[t] for t in L.TABLES}
+    rej, off = modes.link_id("report:whatsapp"), modes.link_id("report:youtube")
+    rows["sources"] = rows["sources"] + [
+        {"id": rej, "title": "WA", "url": "https://faq.whatsapp.com/x", "is_active": True, "review_status": "rejected"},
+        {"id": off, "title": "YT", "url": "https://support.google.com/youtube/x", "is_active": False}]
+    monkeypatch.setattr(L, "_cache", {})
+    monkeypatch.setattr(L, "_live", lambda: rows)
+    lib = L.load(offline=False)
+    assert lib["origin"] == "supabase"
+    for key in ("report:whatsapp", "report:youtube"):
+        ln = modes.link(lib, key)
+        assert ln["url"] is None and ln["status"] == "under_review", key
+
+
 def test_link_offline_fallback_only_for_checked():
     from api import modes
     lib = _lib_with()
@@ -170,4 +196,10 @@ def test_links_sql_matches_registry():
     assert up.count("begin;") == 1 and up.count("commit;") == 1 and "on conflict (id) do update" in up
     assert all(modes.link_id(k) in up and modes.link_id(k) in down for k in modes.LINKS)
     assert up == (ROOT / "db" / "migrations" / "2026_12_12_links_to_library.sql").read_text("utf-8")  # committed file is current
+    # F6: a re-run never overwrites a reviewer's is_active / review_status
+    assert all("is_active = excluded" not in c and "review_status = excluded" not in c for c in up.split("on conflict")[1:])
+    # F2: the header counts are the rows written; the APPLIED line survives a re-run
+    assert up.splitlines()[0] == m.APPLIED and f"({up.count('insert into public.sources')} links written, " in up
+    active = up.count("true, 'needs_human_review')")
+    assert active == sum(1 for *_, c in modes.LINKS.values() if c) and f"{active} active on insert" in up
     assert "delete from public.sources;" not in down  # never rewrite the table: other rows are FK targets

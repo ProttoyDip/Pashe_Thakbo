@@ -6,6 +6,7 @@ phone, returned to her, and forgotten.
 import hashlib
 import json
 import uuid
+from datetime import datetime, timezone
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -88,7 +89,7 @@ def evidence_log(items: list[dict], lib) -> dict:
             for i, x in enumerate(items)]
     # hash of the canonical log: any later change to a row (or its order) changes it
     log_hash = hashlib.sha256(json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    plats = sorted({x["platform"].lower() for x in items} & PLATFORM_TIPS.keys())
+    plats = sorted({x["platform"].strip().lower() for x in items} & PLATFORM_TIPS.keys())
     law = evidence_source(lib)
     backed = bool(law and law["status"] == "general")  # the library row is the switch: a rejected row hides the quotes
     return {"log": {"rows": rows, "logHash": log_hash}, "legalNote": LEGAL_NOTE,
@@ -207,14 +208,15 @@ def link_id(key: str) -> str:
 
 
 def link(lib, key: str) -> dict:
-    """{authority, url, status, checkedOn}. Live row -> its url; row inactive/rejected -> no url ("not yet verified");
-    no live row (library unreachable or migration not applied) -> the checked in-code url, or none."""
+    """{authority, url, status, checkedOn}. Live row with a url -> its url; a row without a url, inactive or rejected
+    -> no url ("not yet verified"); no row at all (library unreachable or migration not applied) -> the checked
+    in-code url, or none."""
     title, _, fallback, checked = LINKS[key]
     sid = link_id(key)
     row = next((r for r in lib["sources"] if r["id"] == sid), None)
     if row and row.get("url"):
         return {"authority": row["title"], "url": row["url"], "status": "general", "checkedOn": row.get("last_checked")}
-    if sid in lib.get("hidden_sources", ()) or not checked:
+    if row or sid in lib.get("hidden_sources", ()) or not checked:
         return {"authority": title, "url": None, "status": "under_review", "checkedOn": None}
     return {"authority": title, "url": fallback, "status": "general", "checkedOn": LINKS_CHECKED}
 
@@ -432,9 +434,15 @@ def report_pack(lib, code: str, platforms: list[str], links: list[str], age: str
     return out
 
 
+def captured_utc(s: str) -> datetime:
+    """capturedAt as a UTC instant, for ordering only (the raw string is what she sees). No offset = taken as given."""
+    d = datetime.fromisoformat(s)
+    return d.astimezone(timezone.utc) if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
 def case_file(lib, code: str, items: list[dict], facts: dict, age: str, complaint) -> dict:
     """Everything she has, in one place, to copy, download or take to the police. Nothing is sent or stored."""
-    items = sorted(items, key=lambda x: x["capturedAt"])
+    items = sorted(items, key=lambda x: captured_utc(x["capturedAt"]))
     log = evidence_log(items, lib) if items else None
     platforms = sorted({x["platform"].strip().lower() for x in items})
     links = [x["url"] for x in items if x.get("url")]

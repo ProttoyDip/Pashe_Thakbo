@@ -16,7 +16,7 @@ need a lawyer's eye.
 | sextortion | 5 | 4 |
 | leaked_image | 5 | 0 |
 | deepfake | 4 | 0 |
-| fake_profile | 5 | 9 |
+| fake_profile | 4 | 9 |
 | hacked | 2 | 1 |
 | stalking | 7 | 0 |
 | threats | 5 | 0 |
@@ -25,7 +25,7 @@ need a lawyer's eye.
 | trafficking | 1 | 0 |
 | procedure | 11 | 0 |
 
-SQL rows: 62 (the 4 under18 rows are attached to sextortion, leaked_image, deepfake with `age_band = 'under18'`; procedure and trafficking rows have no abuse_code).
+SQL rows: 61 (the 4 under18 rows are attached to sextortion, leaked_image, deepfake with `age_band = 'under18'`; procedure and trafficking rows have no abuse_code).
 
 ## sextortion
 
@@ -68,7 +68,6 @@ SQL rows: 62 (the 4 under18 rows are attached to sextortion, leaked_image, deepf
 | Cyber Security Act 2026 | 22 | kept | … ডিজিটাল ডিভাইস, ডিজিটাল সিস্টেম, ডিজিটাল নেটওয়ার্কে, ই-কমার্সে বা সামাজিক যোগাযোগ মাধ্যমের কোনো তথ্য পরিবর্তন করা, মুছিয়া ফেলা, নূতন কোনো তথ্যের সংযুক্তি বা বিকৃতি ঘটাইবার মাধ্যমে উহার মূল্য বা উপযোগিতা হ্রাস করা, তাহার নিজের বা অন্য কোনো ব্যক্তির আর্থিক বা অন্য … | Cyber fraud, including changing or adding information on social media to deceive, is a crime. | অনধিক ৫ (পাঁচ) বৎসর কারাদণ্ডে, বা অনধিক ৫০ (পঞ্চাশ) লক্ষ টাকা অর্থদণ্ডে, বা উভয় দণ্ডে দণ্ডিত হইবেন। | cyber fraud; the explanation names changing or adding information on social media | https://bdlaws.minlaw.gov.bd/act-1710.html |
 | Penal Code 1860 | 416 | kept | … to "cheat by personation" if he cheats by pretending to be some other person, or by knowingly substituting one person for another, or representing that he or any other person is a person other than he or such other person … | Cheating by pretending to be someone else, whether that person is real or imaginary, is a crime. |  | cheating by personation, real or imaginary person | https://bdlaws.minlaw.gov.bd/act-11.html |
 | Penal Code 1860 | 419 | kept | 419. Whoever cheats by personation shall be punished with imprisonment of either description for a term which may extend to three years, or with fine, or with both. | The punishment for cheating by personation. | imprisonment of either description for a term which may extend to three years, or with fine, or with both. | punishment for s416 | https://bdlaws.minlaw.gov.bd/act-11.html |
-| Personal Data Protection Act 2026 | 13(2)(ঘ) | kept | … পদ্ধতিতে তাহার নিকট সংরক্ষিত সংশ্লিষ্ট উপাত্তধারীর সকল ব্যক্তিগত উপাত্ত মুছিয়া ফেলিবেন, যদি— … (ঘ) ব্যক্তিগত উপাত্ত বেআইনিভাবে প্রক্রিয়াকরণ করা হয়; এবং | You can ask whoever holds your personal data to erase it when it is being processed unlawfully. |  | a right against whoever holds the data (e.g. a platform); not an offence | https://bdlaws.minlaw.gov.bd/act-1692.html |
 | Penal Code 1860 | 463 | **dropped** | 463. Whoever makes any false document or part of a document, with intent to cause damage or injury, to the public or to any person, or to support any claim or title, or to cause any person to part with … |  |  | forgery of a 'document'; the text does not say a social media profile is a document, and CSA s21 covers cyber forgery | https://bdlaws.minlaw.gov.bd/act-11.html |
 | Penal Code 1860 | 464 | **dropped** | … A person is said to make a false document Firstly.-Who dishonesty or fraudulently makes, signs, seals or executes a document or part of a document, or makes any mark denoting the execution of a document, with the intention of causing … |  |  | forgery of a 'document'; the text does not say a social media profile is a document, and CSA s21 covers cyber forgery | https://bdlaws.minlaw.gov.bd/act-11.html |
 | Penal Code 1860 | 465 | **dropped** |  |  |  | forgery of a 'document'; the text does not say a social media profile is a document, and CSA s21 covers cyber forgery | https://bdlaws.minlaw.gov.bd/act-11.html |

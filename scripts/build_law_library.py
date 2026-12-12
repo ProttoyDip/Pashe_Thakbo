@@ -191,7 +191,6 @@ MAPPINGS = [
       bn="অন্য কেউ সেজে প্রতারণা করা অপরাধ, সেই ব্যক্তি বাস্তব হোক বা কাল্পনিক।"),
     M("fake_profile", 11, "419", "419", "Whoever cheats by personation", pen=PC_PEN, why="punishment for s416",
       en="The punishment for cheating by personation.", bn="অন্য কেউ সেজে প্রতারণার শাস্তি।"),
-    M("fake_profile", 1692, "13", "13(2)(ঘ)", why="a right against whoever holds the data (e.g. a platform); not an offence", **ERASE),
     *[M("fake_profile", 11, s, s, "document", keep=False,
         why="forgery of a 'document'; the text does not say a social media profile is a document, and CSA s21 covers cyber forgery")
       for s in ("463", "464", "465", "466", "467", "468", "469", "470", "471")],
@@ -371,7 +370,9 @@ def uid(*parts) -> str:
 
 
 def build(acts: dict) -> list:
-    """Each mapping checked against the official text: kept only if its section exists and contains the evidence."""
+    """Each mapping checked against the official text: kept only if its section exists and contains the evidence.
+    A kept row with no quote, an over-long summary, or a penalty term that is not in the text stops the build on
+    purpose (BuildError, also under python -O): a row is never written with a missing or invented penalty."""
     out, cache = [], {}
     for m in MAPPINGS:
         r = dict(m, name=NAME[m["act"]], url=acts[m["act"]]["url"], quote=None, penalty=None)
@@ -389,11 +390,19 @@ def build(acts: dict) -> list:
                 r["penalty"] = penalty(cls, m["ev"], m["pen"])
         out.append(r)
     for r in out:  # self-check: the rules the brief sets for every kept row
-        if r["keep"]:
-            assert r["quote"] and words(r["quote"]) <= 40, (r["label"], r["quote"])
-            assert r["en"] and r["bn"] and words(r["en"]) <= 40 and words(r["bn"]) <= 40, r["label"]
-            assert not r["pen"] or r["penalty"], (r["label"], "penalty term not found")
+        if not r["keep"]:
+            continue
+        if not (r["quote"] and words(r["quote"]) <= 40):
+            raise BuildError(f"{r['label']}: no quote, or over 40 words")
+        if not (r["en"] and r["bn"] and words(r["en"]) <= 40 and words(r["bn"]) <= 40):
+            raise BuildError(f"{r['label']}: summary missing or over 40 words")
+        if r["pen"] and not r["penalty"]:
+            raise BuildError(f"{r['label']}: penalty term not found in the official text")
     return out
+
+
+class BuildError(Exception):
+    """A kept row breaks a library rule; the build stops instead of writing it."""
 
 
 def lit(v) -> str:
@@ -494,17 +503,49 @@ def sql(rows: list, acts: dict, seed: dict) -> str:
         "commit;", ""])
 
 
-def rollback() -> str:
+# columns the forward migrations added (not in the backups), and laws.is_active, which step 5 set on every v1 row
+ADDED = {"laws": ("quote_bn", "quote_en", "source_url", "verified_on", "review_status", "kind", "age_band", "is_active"),
+         "steps": ("review_status",), "services": ("review_status",), "sources": ("is_active", "review_status")}
+UUID = r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
+
+
+def made_by(applied_sql: str) -> dict:
+    """Ids of the rows the forward migration inserted or updated by id, per table (read from the applied file)."""
+    out = {t: set() for t in ADDED}
+    for t, i in re.findall(r"insert into public\.(\w+) \([^)]*\) values \('" + UUID, applied_sql):
+        out.setdefault(t, set()).add(i)
+    for t, i in re.findall(r"update public\.(\w+) set [^;]*? where id = '" + UUID, applied_sql):
+        out.setdefault(t, set()).add(i)
+    return out
+
+
+def rollback(applied_sql: str) -> str:
+    made = made_by(applied_sql)
     restore = []
     for t in ("sources", "services", "steps", "laws"):  # parents first on the way back in
         restore.append(f"insert into public.{t} select * from public.{t}{SUFFIX};")
+    checks = []
+    for t in ("laws", "steps", "services", "sources"):
+        strip = "array[" + ", ".join(lit(c) for c in ADDED[t]) + "]"
+        skip = ", ".join(lit(i) for i in sorted(made[t])) or "''"
+        checks += [
+            f"  select count(*) into n from (select id::text, to_jsonb(x) - {strip} j from public.{t} x) cur",
+            f"    full join (select id::text, to_jsonb(b) - {strip} j from public.{t}{SUFFIX} b) bak using (id)",
+            f"    where id not in ({skip}) and cur.j is distinct from bak.j;",
+            f"  if n > 0 and not forced then raise exception 'rollback refused: % {t} rows changed since the backup "
+            f"(not by library_v2); set pashe.force_rollback to override', n; end if;"]
     return "\n".join([
         "-- Rollback for 2026_12_12_library_v2.sql: puts laws, services, sources and steps back exactly as they were",
         "-- (from the backup tables made in its step 0) and removes the added columns. ONE transaction.",
+        "-- WARNING: this replaces all four tables with their 12 Dec backups. Any row added or edited since then (other",
+        "-- than by library_v2 itself), e.g. the links_to_library sources or a reviewer's change, would be lost, so the",
+        "-- pre-check below refuses. To roll back anyway, add this line right after `begin;`:",
+        "--   select set_config('pashe.force_rollback', 'on', true);",
         "-- The backup tables are kept; drop them by hand once you are sure.",
         "begin;",
-        "do $$ begin",
+        "do $$ declare n int; forced bool := coalesce(current_setting('pashe.force_rollback', true), '') = 'on'; begin",
         f"  if to_regclass('public.laws{SUFFIX}') is null then raise exception 'no backup tables: nothing to roll back'; end if;",
+        *checks,
         "end $$;",
         "alter table public.laws drop constraint if exists laws_v2_check;",
         "alter table public.laws drop column if exists quote_bn, drop column if exists quote_en, drop column if exists source_url,",
@@ -622,8 +663,11 @@ if __name__ == "__main__":
         sys.exit()
     R = build(A)
     SEED_DATA = {t: json.loads((SEED / f"{t}.json").read_text("utf-8")) for t in ("sources", "laws", "services", "steps")}
-    (ROOT / "db" / "migrations" / "2026_12_12_library_v2.sql").write_text(sql(R, A, SEED_DATA), "utf-8", newline="\n")
-    (ROOT / "db" / "migrations" / "2026_12_12_library_v2_rollback.sql").write_text(rollback(), "utf-8", newline="\n")
+    fwd = ROOT / "db" / "migrations" / "2026_12_12_library_v2.sql"
+    if not fwd.read_text("utf-8").startswith("-- APPLIED"):  # an applied migration is the record: never rewritten
+        fwd.write_text(sql(R, A, SEED_DATA), "utf-8", newline="\n")
+    (ROOT / "db" / "migrations" / "2026_12_12_library_v2_rollback.sql").write_text(
+        rollback(fwd.read_text("utf-8")), "utf-8", newline="\n")
     if "--seed" in sys.argv:
         write_seed(R, A, SEED_DATA)
     (ROOT / "docs" / "LIBRARY_REVIEW.md").write_text(

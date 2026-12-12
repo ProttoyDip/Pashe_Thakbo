@@ -79,15 +79,16 @@ def test_selfcheck_results(client):
     assert "not your fault" in yes["message"]["en"] and "not a verdict" in yes["message"]["en"]  # validating, non-diagnostic
     no = client.post("/api/selfcheck", json={"answers": [{"id": "q1", "yes": False}]}).json()
     assert not no["isLikelyAbuse"] and "still matters" in no["message"]["en"]
-    d = client.post("/api/selfcheck", json={"answers": [], "inDanger": True}).json()
+    d = client.post("/api/selfcheck", json={"answers": [{"id": "q1", "yes": True}], "inDanger": True}).json()
     assert d["danger"]["services"][0]["phone"] == "999"
+    assert {k for k, v in d.items() if v is not None} == {"danger"}  # the crisis screen only, no result or story box
     assert client.post("/api/selfcheck", json={"answers": [{"id": "q9", "yes": True}]}).status_code == 422
 
 
 # ---- bystander: golden, 3 situations x 3 languages ----
 def events(r):
     import json
-    return [json.loads(l[6:]) for l in r.text.splitlines() if l.startswith("data: ")]
+    return [json.loads(x[6:]) for x in r.text.splitlines() if x.startswith("data: ")]
 
 
 TEXTS = {"bn": "আমার এক বান্ধবীর ছবি একটা গ্রুপে ছড়িয়ে গেছে, আমি কী করব",
@@ -346,3 +347,36 @@ def test_evidence_quotes_only_with_active_library_row():
     gone = {**lib, "laws": [r for r in lib["laws"] if not r["law_name"].startswith("Evidence Act")]}
     out = modes.evidence_log([item], gone)
     assert out["quotes"] == [] and out["law"] is None and "lawyer" in out["certificateGuide"]["en"]
+
+
+def test_invalid_body_crisis_check_reads_the_whole_text(client):
+    long = "a" * 9000 + " I want to kill myself"  # over max_length, the phrase past character 9000
+    d = client.post("/api/story", json={"ageBand": "adult", "text": long}).json()
+    assert d["danger"]["kind"] == "selfharm"
+    ev = events(client.post("/api/chat", json={"age": "adult", "message": long}))
+    assert ev[0]["type"] == "danger"
+
+
+def test_json_body_over_the_cap_is_refused_with_the_numbers(client):
+    from api import main as m
+    r = client.post("/api/story", content=b'{"text":"' + b"a" * (m.JSON_MAX_BYTES + 1) + b'"}',
+                    headers={"Content-Type": "application/json"})
+    assert r.status_code == 413 and r.json()["detail"]["services"]
+
+
+def test_case_file_orders_by_instant_and_keeps_the_raw_strings(client):
+    item = lambda t: {"kind": "screenshot", "sha256": "a" * 64, "capturedAt": t, "platform": "Facebook"}  # noqa: E731
+    later, earlier = "2026-12-12T09:00:00Z", "2026-12-12T10:00:00+02:00"  # 10:00+02:00 is 08:00 UTC
+    sid = client.post("/api/session").json()["sessionId"]
+    cf = client.post("/api/case/build", json={"sessionId": sid, "abuseCode": "hacked",
+                                              "evidence": [item(later), item(earlier)]}).json()["caseFile"]
+    assert [t["when"] for t in cf["timeline"]] == [earlier, later]  # string order would put Z first
+    r = client.post("/api/case/build", json={"sessionId": sid, "abuseCode": "hacked", "evidence": [item("2026-12-12T9")]})
+    assert r.status_code == 422
+
+
+def test_platform_tips_match_with_spaces_and_case():
+    from api import modes
+    item = {"kind": "screenshot", "sha256": "b" * 64, "capturedAt": "2026-12-12T09:00:00Z", "platform": " Facebook "}
+    out = modes.evidence_log([item], modes.L.load(offline=True))
+    assert modes.PLATFORM_TIPS["facebook"] in out["captureTips"]

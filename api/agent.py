@@ -478,7 +478,11 @@ def protocol_turn(lib, s: dict, ctx: dict, body, text: str, offline: bool, class
         if pending == "type":
             st["code"] = qr.option if qr and qr.option in CODES else (st["code"] or ctx["code"])
         elif pending:
-            st["answers"][pending] = qr.option if qr and qr.question == pending else "free"  # typed, not tapped
+            shown = {o["id"] for o in P.question(pending, st)["options"]}
+            if qr and not (qr.question == pending and qr.option in shown):  # a tap that is not a shown option
+                quick = P.question(pending, st)
+                return quick["text"], [], [], quick  # leave it unanswered and ask the same question again
+            st["answers"][pending] = qr.option if qr else "free"  # typed, not tapped
         st["answers"].update({q: "yes" for q, rx in P.PRE.items() if q not in st["answers"] and rx.search(safety._fold(body.message))})
         st["pending"] = None
     q = P.next_question(st) or (None if st["code"] else "type")
