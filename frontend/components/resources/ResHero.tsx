@@ -65,11 +65,8 @@ export function ResHero({ checkedOn, stats }: Props) {
             <BookOpen className="size-4" aria-hidden="true" />
             {tx(ui.hero.eyebrow, lang)}
           </motion.p>
-          <motion.h1
+          <h1
             id="res-title"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.05 }}
             className="mt-3 text-[clamp(2rem,4.6vw,3.4rem)] font-bold leading-[1.15] text-heading"
           >
             <RevealWords text={tx(ui.hero.title, lang)} delay={0.1} />
@@ -77,7 +74,7 @@ export function ResHero({ checkedOn, stats }: Props) {
               {lang === "bn" ? "জানুন " : "Learn "}
               <RotatingWords words={heroWords.map((w) => w[lang])} />
             </span>
-          </motion.h1>
+          </h1>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-3 max-w-xl text-[16px] leading-relaxed text-muted">
             {tx(ui.hero.desc, lang)}
           </motion.p>

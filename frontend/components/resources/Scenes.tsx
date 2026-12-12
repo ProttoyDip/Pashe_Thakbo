@@ -1,7 +1,8 @@
 "use client";
 
 import { Sparkles } from "lucide-react";
-import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from "motion/react";
+import { AnimatePresence, useMotionValue, useSpring, useTransform } from "motion/react";
+import { motion } from "@/lib/reveal";
 import Image from "next/image";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Leaf } from "@/components/animations/Decor";
@@ -27,21 +28,24 @@ const b = (bn: string, en: string): Bi => ({ bn, en });
 /* Animated text                                                       */
 /* ------------------------------------------------------------------ */
 
-/** Word-by-word blur/rise reveal. Words stay readable to screen readers as one string. */
+/** Word-by-word rise reveal (scroll only). Words stay readable to screen readers as one string. */
 export function RevealWords({ text, className = "", delay = 0, inView = false }: { text: string; className?: string; delay?: number; inView?: boolean }) {
   const reduce = useReducedMotionSafe();
   const words = text.split(" ");
-  const show = { opacity: 1, y: 0, filter: "blur(0px)" };
+  const show = { opacity: 1, y: 0 };
+  // Headings and mount-time lines never animate (UI review item 3): only scroll reveals (inView) move.
+  if (!inView) return <span className={className}>{text}</span>;
   return (
-    <span className={className} aria-label={text}>
+    <span className={className}>
+      <span className="sr-only">{text}</span>
       {words.map((w, i) => (
         <motion.span
           key={`${w}-${i}`}
           aria-hidden="true"
           className="inline-block whitespace-pre"
-          initial={reduce ? false : { opacity: 0, y: "0.45em", filter: "blur(6px)" }}
-          {...(inView ? { whileInView: show, viewport: { once: true, margin: "0px 0px -60px 0px" } } : { animate: show })}
-          transition={{ duration: 0.55, delay: delay + i * 0.07, ease: [0.22, 1, 0.36, 1] }}
+          initial={reduce ? false : { opacity: 0, y: "0.45em" }}
+          whileInView={show}
+          transition={{ duration: 0.3, delay: Math.min(0.3, delay + i * 0.03), ease: [0.22, 1, 0.36, 1] }}
         >
           {w}
           {i < words.length - 1 ? " " : ""}

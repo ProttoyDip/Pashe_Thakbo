@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, Eye, HandCoins, ImageOff, KeyRound, MapPinned, MessageSquareWarning, RotateCw, ScanFace, UserX, type LucideIcon } from "lucide-react";
-import { motion } from "motion/react";
+import { motion } from "@/lib/reveal";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";

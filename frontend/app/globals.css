@@ -15,7 +15,7 @@
   --primary-hover: #145c55;
   --primary-dark: #164b49;
   --text-primary: #244b49;
-  --text-secondary: #64736e;
+  --text-secondary: #5b6a65; /* ≥4.5:1 on white, sage and peach */
   --surface: #ffffff;
   --surface-sage: #e8f1ec;
   --surface-mint: #dcece5;
@@ -39,6 +39,7 @@
   --color-mint: var(--surface-mint);
   --color-peach: var(--surface-peach);
   --color-coral: var(--accent-coral);
+  --color-coral-ink: #b3472d; /* coral for small text: ≥4.5:1 on light surfaces */
   --color-sun: var(--accent-yellow);
   --color-ink: var(--text-primary);
   --color-heading: var(--primary-dark);
@@ -180,6 +181,14 @@ body {
 
 :lang(bn) {
   line-height: 1.75;
+}
+
+/* Headings: 1.3 everywhere (1.25–1.35 keeps Bangla vowel signs unclipped). Unlayered like the rule above, so it wins. */
+:lang(bn) h1,
+:lang(bn) h2,
+h1,
+h2 {
+  line-height: 1.3;
 }
 
 ::selection {
@@ -365,4 +374,22 @@ html:not(.lenis) {
 .overflow-x-auto::-webkit-scrollbar,
 .overflow-x-scroll::-webkit-scrollbar {
   display: none;
+}
+
+/* Touch targets >= 44x44 (UI review item 21): on touch screens every button, tab, summary, `.tap` and control-styled link (flex / rounded-full; plain text links are exempt)
+   gets an invisible hit area of at least 44px centred on it. No layout change. In the base layer, so a
+   position utility (absolute/fixed/sticky) on the element still wins. */
+@layer base {
+  @media (pointer: coarse) {
+    :where(button, [role="button"], [role="tab"], summary, .tap, a[href][class*="flex"], a[href][class*="rounded-full"]) { position: relative; }
+    :where(button, [role="button"], [role="tab"], summary, .tap, a[href][class*="flex"], a[href][class*="rounded-full"])::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
+  }
 }

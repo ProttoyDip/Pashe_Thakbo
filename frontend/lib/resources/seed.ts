@@ -40,8 +40,7 @@ export const seedResources: Resource[] = [
     title: b("জাতীয় জরুরি সেবা ৯৯৯", "National emergency service 999"),
     summary: b("তাৎক্ষণিক বিপদে ফোন করুন — নারী, শিশু বা তাদের পক্ষে যে কেউ ফোন করতে পারেন।", "Call in immediate danger — women, children or anyone on their behalf can call."),
     forWhom: b("যে কেউ, যিনি এখনই বিপদে আছেন বা কাউকে বিপদে দেখছেন।", "Anyone in danger right now, or seeing someone in danger."),
-    steps: [b("শান্ত থেকে আপনার অবস্থান জানান।", "Stay calm and say where you are."), b("কী ঘটছে সংক্ষেপে বলুন।", "Briefly say what is happening.")],
-    safety: [b("নিরাপদ জায়গায় না থাকলে আগে সরে যান, তারপর ফোন করুন।", "If you are not somewhere safe, move first, then call.")],
+    steps: [b("নিরাপদ জায়গায় না থাকলে আগে সরে যান।", "If you are not somewhere safe, move there first."), b("তারপর ৯৯৯-এ ফোন করে শান্তভাবে আপনার অবস্থান জানান।", "Then call 999 and calmly say where you are."), b("কী ঘটছে সংক্ষেপে বলুন।", "Briefly say what is happening.")],
     keywords: "999 emergency jorur bipod police জরুরি বিপদ পুলিশ",
   },
   {

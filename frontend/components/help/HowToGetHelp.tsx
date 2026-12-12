@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, BookOpen } from "lucide-react";
-import { motion } from "motion/react";
+import { motion } from "@/lib/reveal";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useTranslations } from "next-intl";

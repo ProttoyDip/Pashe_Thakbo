@@ -87,9 +87,26 @@ def session(sid: str) -> dict | None:
         return s
 
 
+FORGET_WAIT_S = 5
+
+
 def forget(sid: str) -> None:
+    """Delete chat: the session is unreachable at once (a later turn with this id gets session_unknown). Its contents
+    are then wiped under the session's turn lock, so a turn still streaming cannot race the wipe; if that turn holds
+    the lock past FORGET_WAIT_S the dict is left to it and garbage-collected when it ends. Never logs the id."""
     with _SLOCK:
-        SESSIONS.pop(sid, None)
+        s = SESSIONS.pop(sid, None)
+    if not s:
+        return
+    lock = s.get("lock")
+    got = lock.acquire(timeout=FORGET_WAIT_S) if lock else True
+    if not got:
+        return
+    try:
+        s.clear()
+    finally:
+        if lock:
+            lock.release()
 
 
 def lang_of(text: str) -> str:

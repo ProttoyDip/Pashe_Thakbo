@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
+import { metaFor } from "@/lib/pageMeta";
 import { CaseScreen } from "@/components/agent/CaseScreen";
 
-// Neutral title on purpose (DESIGN.md §10).
-export const metadata: Metadata = { title: "Pashe Thakbo" };
+export const metadata: Metadata = metaFor("/case");
 
 /** Case file from /api/case/build: drafts to copy, nothing sent or kept. */
 export default function Page() {

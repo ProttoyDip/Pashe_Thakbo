@@ -9,7 +9,7 @@ import { documentCategories, documentIds } from "@/lib/legal/topics";
 import { ReviewNotice, SectionHeading, SourceChips, StatusBadge, pick, useLang } from "./shared";
 
 /** Book-spine colours (brand tokens only). */
-const spineTones = ["bg-teal text-sun", "bg-coral text-teal-dark", "bg-sun text-teal-dark", "bg-teal-dark text-mint", "bg-mint text-teal-dark", "bg-peach text-teal-dark"];
+const spineTones = ["bg-teal text-sun", "bg-coral text-[#0e3533]", "bg-sun text-teal-dark", "bg-teal-dark text-mint", "bg-mint text-teal-dark", "bg-peach text-teal-dark"];
 
 type Row = { id: string; categoryId: string; name: string; doc?: LegalDocument };
 
@@ -57,7 +57,7 @@ export function DocumentLibrary({ documents }: { documents: LegalDocument[] }) {
       </div>
 
       {/* the bookshelf */}
-      <p className="mt-6 text-[13px] font-medium text-coral">{t("docs.shelfHint")}</p>
+      <p className="mt-6 text-[13px] font-medium text-coral-ink">{t("docs.shelfHint")}</p>
       <div className="relative mt-3">
         <div className="-mx-4 overflow-x-auto overflow-y-hidden px-4 pb-2">
           <ul className="flex w-full min-w-max items-end justify-center gap-3 px-2 pt-6" style={{ perspective: 900 }}>

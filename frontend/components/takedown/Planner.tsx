@@ -14,23 +14,24 @@ import { exportNames } from "@/lib/takedown/tracker";
 import { routes } from "@/lib/routes";
 import { smoothScrollTo } from "@/lib/smoothScroll";
 import { copyText, downloadText, platformReady, Title, useTakedownData } from "./shared";
+import { digits } from "@/lib/i18n/digits";
 
 const chip =
   "flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[12.5px] sm:px-3 sm:text-[13.5px] font-semibold leading-snug transition has-[:checked]:border-teal has-[:checked]:bg-teal has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-teal border-line bg-white text-teal-dark hover:border-teal/50 hover:bg-mint";
 
 /** Progress ring for the plan (no animation loops — it only moves when a step is ticked). */
-function Ring({ done, total }: { done: number; total: number }) {
+function Ring({ done, total, lang }: { done: number; total: number; lang: string }) {
   const r = 22;
   const c = 2 * Math.PI * r;
   const pct = total ? done / total : 0;
   return (
-    <div className="relative grid size-12 shrink-0 place-items-center rounded-full bg-white sm:size-14" role="img" aria-label={`${done}/${total}`}>
+    <div className="relative grid size-12 shrink-0 place-items-center rounded-full bg-white sm:size-14" role="img" aria-label={`${digits(done, lang)}/${digits(total, lang)}`}>
       <svg viewBox="0 0 56 56" className="absolute inset-0 -rotate-90" aria-hidden="true">
         <circle cx="28" cy="28" r={r} fill="none" stroke="var(--color-line)" strokeWidth="6" />
         <circle cx="28" cy="28" r={r} fill="none" stroke="var(--color-teal)" strokeWidth="6" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} className="transition-[stroke-dashoffset] duration-500" />
       </svg>
       <span className="text-[13px] font-bold text-heading">
-        {done}/{total}
+        {digits(done, lang)}/{digits(total, lang)}
       </span>
     </div>
   );
@@ -292,7 +293,7 @@ export function Planner() {
         {/* live plan */}
         <div className="relative overflow-hidden rounded-3xl border border-teal/15 bg-linear-to-br from-teal-dark via-teal to-teal-600 p-3 shadow-lift sm:p-5" aria-live="polite">
           <div className="flex items-center gap-4">
-            <Ring done={doneCount} total={plan.length} />
+            <Ring done={doneCount} total={plan.length} lang={lang} />
             <div className="min-w-0 flex-1">
               <h3 className="text-[17px] font-bold text-white sm:text-[19px]">{tx(planner.planTitle, lang)}</h3>
               <p className="text-[13px] text-white/80">

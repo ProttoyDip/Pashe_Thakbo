@@ -135,7 +135,7 @@ export function ClassifyCard({ status, suggestions, onConfirm }: { status: Class
                   </span>
                   <span className="block text-[13px] leading-snug text-muted">{tx(typeMeta[t].desc, lang)}</span>
                   {en && lang === "bn" && (
-                    <span lang="en" className="mt-0.5 block text-[12px] text-muted/80">
+                    <span lang="en" className="mt-0.5 block text-[12px] text-muted">
                       {typeMeta[t].title.en} — {typeMeta[t].desc.en}
                     </span>
                   )}

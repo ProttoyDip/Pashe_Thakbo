@@ -6,6 +6,7 @@ import { tx, useLang } from "@/components/resources/shared";
 import { matches } from "@/lib/resources/search";
 import { ResourceMini, useChatData } from "../data";
 import type { ToolProps } from "./types";
+import { digits } from "@/lib/i18n/digits";
 
 /** Verified library search — runs in memory; the words are never sent, stored or logged. */
 export default function LibraryTool({ age }: ToolProps) {
@@ -26,7 +27,7 @@ export default function LibraryTool({ age }: ToolProps) {
       <div className="grid gap-2">
         {list.length ? list.map((r) => <ResourceMini key={r.id} r={r} />) : <p className="text-[13.5px] text-muted">{lang === "bn" ? "কিছু পাওয়া যায়নি। অন্য শব্দে চেষ্টা করুন।" : "Nothing found. Try other words."}</p>}
       </div>
-      <p className="sr-only" aria-live="polite">{tx({ bn: `${list.length}টি ফলাফল`, en: `${list.length} results` }, lang)}</p>
+      <p className="sr-only" aria-live="polite">{tx({ bn: `${digits(list.length, "bn")}টি ফলাফল`, en: `${list.length} results` }, lang)}</p>
     </div>
   );
 }

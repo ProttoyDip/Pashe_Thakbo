@@ -1,7 +1,8 @@
 "use client";
 
 import { ArrowRight, Footprints, Users, X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
+import { motion } from "@/lib/reveal";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -188,7 +189,7 @@ export function KnowYourRights({ entries }: { entries: LegalEntry[] }) {
         subtitle={t("rights.subtitle")}
         center
       />
-      <p className="mt-2 text-center text-[13px] font-medium text-coral">
+      <p className="mt-2 text-center text-[13px] font-medium text-coral-ink">
         {t("rights.hint")}
       </p>
 
@@ -289,13 +290,8 @@ export function KnowYourRights({ entries }: { entries: LegalEntry[] }) {
                           <span className="rounded-full bg-white/90 p-0.5 inline-flex">
                             <StatusBadge status={shownStatus(e)} />
                           </span>
+                          {/* Visual cue only: the card itself is the button that opens the sourced entry panel. */}
                           <span
-                            role="link"
-                            tabIndex={-1}
-                            onClick={(ev) => {
-                              ev.stopPropagation();
-                              setOpen(id);
-                            }}
                             className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-[14px] font-semibold text-teal shadow-soft transition-transform hover:translate-x-1"
                           >
                             {t("rights.more")}

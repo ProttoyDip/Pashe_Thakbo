@@ -430,7 +430,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Session */
+        /**
+         * Delete Session
+         * @description Delete chat: the server forgets the session now. 204 whether or not the id existed (no oracle for which ids
+         *     are live); the id and any content are never logged.
+         */
         delete: operations["delete_session_api_session__session_id__delete"];
         options?: never;
         head?: never;
@@ -2517,6 +2521,17 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    /** @description Seconds to wait */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };

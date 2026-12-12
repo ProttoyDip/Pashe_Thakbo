@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ApiRefusal, dangerOf, getJSON, postJSON, postSSE, type AbuseCode, type Danger, type S } from "@/lib/api/client";
 import { setMemory, useMemory } from "@/lib/api/memory";
 import { bi, btn, btnGhost, Busy, CallList, card, CrisisScreen, field, Page, Refusal, ReviewBadge, SourceLink, tx, useLang, useT } from "./ui";
+import { digits } from "@/lib/i18n/digits";
 
 /* ------------------------------------------------------------------ bystander: POST /api/bystander (SSE) */
 
@@ -259,7 +260,7 @@ export function DeviceSafetyScreen() {
           <ol className="mt-3 space-y-2">
             {out.steps.map((s, i) => (
               <li key={s.id} className="rounded-2xl border border-line bg-white p-3 text-[15.5px]">
-                {i + 1}. {tx(s.text, lang)}
+                {digits(i + 1, lang)}. {tx(s.text, lang)}
                 <p className="mt-1"><SourceLink url={s.source.url} label={s.source.authority} checkedOn={s.checkedOn} /></p>
               </li>
             ))}

@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { AnimatedHeading, Marquee } from "@/components/animations/AnimatedText";
 import { Reveal } from "@/components/animations/Reveal";
 import { HeartOutline, Leaf } from "@/components/animations/Decor";
+import { openChat } from "@/lib/chat/conversation";
 import { routes } from "@/lib/routes";
 
 export function ClosingCta() {
@@ -22,7 +23,10 @@ export function ClosingCta() {
           <p className="relative mx-auto mt-3 max-w-xl text-[16.5px] text-ink/85">{t("closing.body")}</p>
           <div className="relative mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             <Link
-              href={routes.help}
+              href={routes.assistant}
+              onClick={(e) => {
+                if (openChat()) e.preventDefault(); // the panel opened over this page
+              }}
               className="group inline-flex min-h-13 items-center justify-center gap-2.5 rounded-2xl bg-teal px-7 text-[16.5px] font-semibold text-white shadow-[0_10px_24px_-12px_rgb(23_111_101/0.7)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-teal-600"
             >
               <ShieldCheck className="size-5" aria-hidden="true" />

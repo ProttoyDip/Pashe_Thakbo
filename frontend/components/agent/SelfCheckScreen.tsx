@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { dangerOf, getJSON, postJSON, type Danger, type S } from "@/lib/api/client";
 import { useMemory } from "@/lib/api/memory";
 import { bi, btn, btnGhost, Busy, card, CrisisScreen, Page, Refusal, tx, useLang, useT } from "./ui";
+import { digits } from "@/lib/i18n/digits";
 
 type Id = S["SelfAnswer"]["id"];
 
@@ -68,7 +69,7 @@ export function SelfCheckScreen() {
             <ol className="mt-4 space-y-3">
               {qs.map((q, i) => (
                 <li key={q.id} className="rounded-2xl border border-line bg-white p-3">
-                  <p className="text-[16px] text-ink">{i + 1}. {tx(q.text, lang)}</p>
+                  <p className="text-[16px] text-ink">{digits(i + 1, lang)}. {tx(q.text, lang)}</p>
                   <div className="mt-2 flex gap-2">
                     {[true, false].map((v) => (
                       <button key={String(v)} type="button" aria-pressed={answers[q.id] === v} onClick={() => setAnswers((a) => ({ ...a, [q.id]: v }))} className={`${yesNo} ${answers[q.id] === v ? "border-teal bg-teal text-white" : "border-line bg-white text-heading"}`}>

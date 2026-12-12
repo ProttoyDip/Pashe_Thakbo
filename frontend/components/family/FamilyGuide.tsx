@@ -1,7 +1,8 @@
 "use client";
 
 import { ArrowDown, Heart, HeartHandshake, Lock, MessageCircleHeart, Sparkles } from "lucide-react";
-import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
+import { useMotionValue, useSpring, useTransform } from "motion/react";
+import { motion } from "@/lib/reveal";
 import { useRef, type PointerEvent } from "react";
 import Image from "next/image";
 import { BondhuFace } from "@/components/chat/BondhuFace";
@@ -81,13 +82,13 @@ export function FamilyGuide() {
               <HeartHandshake className="size-4" aria-hidden="true" />
               {lang === "bn" ? "পরিবারের জন্য" : "For families"}
             </motion.p>
-            <motion.h1 id="fam-title" {...rise(0.06)} className="mt-3 text-[clamp(1.8rem,4vw,2.8rem)] font-bold leading-[1.15] text-heading">
+            <h1 id="fam-title" className="mt-3 text-[clamp(1.8rem,4vw,2.8rem)] font-bold leading-[1.15] text-heading">
               <RevealWords text={lang === "bn" ? "আপনার পাশে থাকাই তার সবচেয়ে বড় শক্তি" : "You being there is their greatest strength"} delay={0.1} />
               <span className="mt-1 block text-[0.66em] leading-tight text-heading/90">
                 {lang === "bn" ? "সবচেয়ে বড় সাহায্য — " : "The biggest help — "}
                 <RotatingWords words={words.map((w) => w[lang])} />
               </span>
-            </motion.h1>
+            </h1>
             <motion.p {...rise(0.14)} className="mt-3 max-w-xl text-[16px] leading-relaxed text-muted">
               {lang === "bn"
                 ? "প্রিয়জন যখন অনলাইনে হয়রানির কথা বলে, প্রথম কয়েকটি কথাই সবচেয়ে গুরুত্বপূর্ণ। নিচে বন্ধুর সাথে অনুশীলন করে নিন।"

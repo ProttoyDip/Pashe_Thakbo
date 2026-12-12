@@ -55,9 +55,9 @@ export function LegalHero() {
             <Scale className="size-3.5" aria-hidden="true" />
             {t("eyebrow")}
           </motion.p>
-          <motion.h1 id="legal-title" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.08, ease }} className="mt-4 text-[clamp(2.1rem,4.6vw,3.4rem)] font-bold leading-[1.15] text-heading">
+          <h1 id="legal-title" className="mt-4 text-[clamp(2.1rem,4.6vw,3.4rem)] font-bold leading-[1.15] text-heading">
             {t("title")}
-          </motion.h1>
+          </h1>
           <motion.p initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.16, ease }} className="mt-4 max-w-xl text-[17px] leading-[1.8] text-ink/85">
             {t("intro")}
           </motion.p>

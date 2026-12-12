@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, Cpu, Fingerprint, ImageOff, Info, LockKeyhole, LogOut, MessageSquareOff, UserX, type LucideIcon } from "lucide-react";
-import { motion } from "motion/react";
+import { motion } from "@/lib/reveal";
 import Image from "next/image";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -93,9 +93,11 @@ function FingerprintLab() {
       <p className="mt-4 text-[12.5px] font-semibold text-muted">{t("hashLabel")}</p>
       <p
         className="mt-1.5 grid grid-cols-16 gap-y-0.5 rounded-xl bg-teal-dark px-3 py-3 font-mono text-[12px] leading-5 text-[#dce6df] sm:text-[12.5px]"
-        aria-live="polite"
-        aria-label={hash ? `SHA-256: ${hash}` : undefined}
+        role="group"
+        aria-label="SHA-256"
       >
+        {/* read once as a value, not as 64 letters; no live region (it would re-read on every keystroke) */}
+        <span className="sr-only">{hash}</span>
         {chars.map((c, i) => {
           const changed = prevHash !== "" && prevHash[i] !== c;
           return (

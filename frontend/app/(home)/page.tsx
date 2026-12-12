@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { metaFor } from "@/lib/pageMeta";
 import { Reveal } from "@/components/animations/Reveal";
 import { AbuseTypes } from "@/components/home/AbuseTypes";
 import { BeliefSection } from "@/components/home/BeliefSection";
@@ -10,6 +12,8 @@ import { SceneGallery } from "@/components/home/SceneGallery";
 import { StepsSection } from "@/components/home/StepsSection";
 import { SupportCircle } from "@/components/home/SupportCircle";
 import { AffirmationBand, ClosingCta } from "@/components/home/StorySections";
+
+export const metadata: Metadata = metaFor("/");
 
 export default function HomePage() {
   return (

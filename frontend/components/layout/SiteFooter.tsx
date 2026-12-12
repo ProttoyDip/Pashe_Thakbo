@@ -1,9 +1,9 @@
 "use client";
 
 import { ArrowUp, Heart, Phone } from "lucide-react";
-import { motion } from "motion/react";
+import { motion } from "@/lib/reveal";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Leaf } from "@/components/animations/Decor";
 import { LogoMark } from "@/components/brand/Logo";
 import { useIsCrisisScreen } from "@/hooks/useIsCrisisScreen";
@@ -11,6 +11,7 @@ import { emergencyContacts } from "@/lib/emergency";
 import { routes } from "@/lib/routes";
 import { smoothScrollTo } from "@/lib/smoothScroll";
 import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
+import { digits } from "@/lib/i18n/digits";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
@@ -35,14 +36,17 @@ function Wave({ className, fill }: { className: string; fill: string }) {
 
 export function SiteFooter() {
   const t = useTranslations();
+  const lang = useLocale();
   const reduce = useReducedMotionSafe();
   const crisis = useIsCrisisScreen();
-  const still = crisis || !!reduce;
+  // The footer never animates (UI review item 3): every block, the tagline included, renders in its final state.
+  const still = true;
+  void reduce;
   const view = { once: true, margin: "0px 0px -40px 0px" } as const;
 
   /** Each block animates on its own when it scrolls into view (no reliance on parent variants). */
   const rise = (delay = 0, y = 18) =>
-    crisis
+    crisis || still
       ? {}
       : {
           initial: { opacity: 0, y },
@@ -169,7 +173,7 @@ export function SiteFooter() {
                       <Phone className="size-3 group-hover:animate-wiggle" aria-hidden="true" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-[14px] font-semibold leading-tight text-white group-hover:text-sun">{c.display}</span>
+                      <span className="block text-[14px] font-semibold leading-tight text-white group-hover:text-sun">{digits(c.display, lang)}</span>
                       <span className="mt-0.5 block text-[12px] leading-snug text-[#dce6df]">{t(`emergencyNumbers.${c.id}`)}</span>
                     </span>
                   </a>
@@ -195,8 +199,8 @@ export function SiteFooter() {
         >
           <p className="max-w-2xl">{t("footer.disclaimer")}</p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Link href={routes.privacy} className="link-grow hover:text-sun">{t("footer.privacy")}</Link>
-            <Link href={routes.safety} className="link-grow hover:text-sun">{t("footer.safety")}</Link>
+            <Link href={routes.privacy} className="link-grow inline-flex min-h-11 items-center hover:text-sun">{t("footer.privacy")}</Link>
+            <Link href={routes.safety} className="link-grow inline-flex min-h-11 items-center hover:text-sun">{t("footer.safety")}</Link>
             <a
               href="#main"
               onClick={(e) => {
@@ -204,7 +208,7 @@ export function SiteFooter() {
                 smoothScrollTo(0, { immediate: still });
                 document.getElementById("main")?.focus({ preventScroll: true });
               }}
-              className="group inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 font-medium text-white transition hover:-translate-y-0.5 hover:bg-white/20"
+              className="group inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 font-medium text-white transition hover:-translate-y-0.5 hover:bg-white/20"
             >
               <ArrowUp className="size-3.5 transition-transform group-hover:-translate-y-0.5" aria-hidden="true" />
               {t("footer.backToTop")}

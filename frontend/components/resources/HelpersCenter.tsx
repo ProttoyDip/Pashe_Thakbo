@@ -1,7 +1,8 @@
 "use client";
 
 import { Ear, HeartHandshake, LockKeyhole, MessageCircleHeart, MessageSquareOff, MessageSquareText, Siren, Stethoscope } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
+import { motion } from "@/lib/reveal";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import type { Bi } from "@/lib/legal/types";
@@ -48,10 +49,10 @@ const tabs: Tab[] = ["family", "friends", "teachers"];
 function Card({ Icon, title, children, tone }: { Icon: typeof Ear; title: string; children: ReactNode; tone: string }) {
   return (
     <div className={`rounded-2xl border border-line p-4 shadow-soft transition hover:-translate-y-0.5 hover:shadow-lift ${tone}`}>
-      <h4 className="flex items-center gap-2 text-[14.5px] font-bold text-heading">
+      <h3 className="flex items-center gap-2 text-[14.5px] font-bold text-heading">
         <Icon className="size-4.5 text-teal" aria-hidden="true" />
         {title}
-      </h4>
+      </h3>
       <div className="mt-1.5 text-[14px] leading-relaxed text-ink">{children}</div>
     </div>
   );

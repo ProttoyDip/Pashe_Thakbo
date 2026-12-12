@@ -1,7 +1,8 @@
 "use client";
 
 import { Camera, Clock, ExternalLink, Info, LockKeyhole, ShieldCheck } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
+import { motion } from "@/lib/reveal";
 import { useState } from "react";
 import { ReviewNotice, SourceChips, StatusBadge } from "@/components/legal/shared";
 import { isPublishable, shownStatus } from "@/lib/legal/types";
@@ -24,7 +25,7 @@ export function PlatformCenter({ platforms, audience, onOpen }: { platforms: Pla
             const Icon = resIcons[x.icon];
             const on = x.id === sel;
             return (
-              <li key={x.id}>
+              <li key={x.id} role="presentation">
                 <motion.button
                   type="button"
                   role="tab"
@@ -68,7 +69,7 @@ export function PlatformCenter({ platforms, audience, onOpen }: { platforms: Pla
                 <div>
                   <h3 className="text-[21px] font-bold text-heading">{tx(p.name, lang)}</h3>
                   <p className="text-[13.5px] text-muted">{tx(p.desc, lang)}</p>
-                  <p className="text-[12.5px] text-muted/80">{lang === "bn" ? p.desc.en : p.desc.bn}</p>
+                  <p className="text-[12.5px] text-muted">{lang === "bn" ? p.desc.en : p.desc.bn}</p>
                 </div>
                 <StatusBadge status={shownStatus(p)} />
               </div>

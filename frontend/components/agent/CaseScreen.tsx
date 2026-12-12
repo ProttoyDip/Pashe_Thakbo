@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { ApiRefusal, dangerOf, getJSON, getSession, postJSON, resetSession, type AbuseCode, type Danger, type S } from "@/lib/api/client";
 import { setMemory, useMemory } from "@/lib/api/memory";
-import { bi, btn, Busy, card, CopyButton, CrisisScreen, field, Page, Refusal, SourceLink, tx, useLang, useT } from "./ui";
+import { bi, btn, Busy, card, CopyButton, CrisisScreen, field, Hash, Page, Refusal, SourceLink, tx, useLang, useT } from "./ui";
+import { digits } from "@/lib/i18n/digits";
 
 export function CaseScreen() {
   const lang = useLang();
@@ -79,7 +80,7 @@ export function CaseScreen() {
             <label className="text-[15px] text-muted">{t(bi("কবে পর্যন্ত", "To"))}<input type="date" className={field} value={to} onChange={(e) => setTo(e.target.value)} /></label>
           </div>
           <p className="mt-3 text-[14.5px] text-muted">
-            {t(bi(`প্রমাণের তালিকা থেকে ${mem.evidence.length}টি আইটেম যোগ হবে।`, `${mem.evidence.length} item(s) from your evidence log will be included.`))}
+            {t(bi(`প্রমাণের তালিকা থেকে ${digits(mem.evidence.length, "bn")}টি আইটেম যোগ হবে।`, `${mem.evidence.length} item(s) from your evidence log will be included.`))}
           </p>
           <button type="button" className={`${btn} mt-4`} disabled={busy} onClick={build}>
             {t(questions.length ? bi("উত্তর দিয়ে আবার চেষ্টা করুন", "Answer and try again") : bi("কেস ফাইল তৈরি করুন", "Build my case file"))}
@@ -133,7 +134,7 @@ function CaseFileView({ file }: { file: S["CaseFile"] }) {
         <div className={card}>
           <h2 className={h2}>{t(bi("প্রমাণ", "Evidence"))}</h2>
           <ol className="mt-2 space-y-1 text-[14.5px]">
-            {file.evidence.rows.map((r) => <li key={r.n}>{r.n}. {r.kind} · {r.platform} · {r.capturedAt} · <span className="font-mono">{r.sha256.slice(0, 12)}…</span></li>)}
+            {file.evidence.rows.map((r) => <li key={r.n}>{r.n}. {r.kind} · {r.platform} · {r.capturedAt} · <Hash value={r.sha256} short /></li>)}
           </ol>
         </div>
       )}

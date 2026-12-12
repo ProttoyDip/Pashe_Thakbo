@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
 import { isPublishable, type FaqAnswer } from "@/lib/legal/types";
 import { SectionHeading, SourceChips, useLang } from "./shared";
+import { digits } from "@/lib/i18n/digits";
 
 function BondhuFace({ size = "size-9" }: { size?: string }) {
   return (
@@ -54,7 +55,7 @@ export function LegalFaq({ answers }: { answers: FaqAnswer[] }) {
             {items.map((it, i) => {
               const sel = i === active;
               return (
-                <li key={it.q} className="shrink-0 lg:shrink">
+                <li key={it.q} role="presentation" className="shrink-0 lg:shrink">
                   <button
                     type="button"
                     role="tab"
@@ -80,14 +81,14 @@ export function LegalFaq({ answers }: { answers: FaqAnswer[] }) {
             <BondhuFace />
             <div className="leading-tight">
               <p className="text-[15px] font-bold text-heading">{t("faq.bondhu")}</p>
-              <p className="text-[12px] text-muted">{t("faq.title")}</p>
+              <p className="text-[12px] text-teal-dark">{t("faq.title")}</p>
             </div>
           </div>
           <AnimatePresence mode="wait">
             <motion.div key={active} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="mb-5 flex flex-col gap-3" aria-live="polite">
               {/* the visitor's question */}
               <motion.div initial={{ opacity: 0, y: 10, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.3 }} className="ml-auto max-w-[85%]">
-                <p className="mb-1 text-right text-[11.5px] font-semibold text-muted">{t("faq.you")}</p>
+                <p className="mb-1 text-right text-[11.5px] font-semibold text-teal-dark">{t("faq.you")}</p>
                 <div className="rounded-2xl rounded-br-md bg-teal px-4 py-2.5 text-white shadow-soft">
                   <p className="text-[15px] font-semibold leading-snug">{items[active].q}</p>
                 </div>
@@ -121,8 +122,8 @@ export function LegalFaq({ answers }: { answers: FaqAnswer[] }) {
 
           {/* footer bar — keeps the chat the same height as the question list */}
           <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-4">
-            <span className="text-[12.5px] font-semibold text-muted">
-              {active + 1} / {items.length}
+            <span className="text-[12.5px] font-semibold text-teal-dark">
+              {digits(active + 1, lang)} / {digits(items.length, lang)}
             </span>
             <button
               type="button"

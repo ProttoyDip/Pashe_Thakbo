@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowRight, Ear, Heart, HeartHandshake, Mail, Phone, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
-import { motion } from "motion/react";
+import { ArrowRight, Ear, Heart, HeartHandshake, Mail, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
+import { motion } from "@/lib/reveal";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { BondhuFace } from "@/components/chat/BondhuFace";
 import { RevealWords } from "@/components/resources/Scenes";
 import { SectionTitle, useLang } from "@/components/resources/shared";
@@ -35,6 +35,8 @@ function Polaroid({ m, i, size = "card" }: { m: Member; i: number; size?: "card"
 }
 
 
+const noop = () => () => {};
+
 function FbIcon({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
@@ -48,9 +50,11 @@ function FlipCard({ m, i }: { m: Member; i: number }) {
   const lang = useLang();
   const [flipped, setFlipped] = useState(false);
   const c = m.contact;
+  // The address is joined only in the browser after hydration, so it never appears as plain text in the server HTML.
+  const hydrated = useSyncExternalStore(noop, () => true, () => false);
+  const email = hydrated && c.email ? c.email.join("@") : "";
   const rows = [
-    c.email && { key: "email", Icon: Mail, label: c.email, href: `mailto:${c.email}`, tone: "bg-mint text-teal" },
-    c.phone && { key: "phone", Icon: Phone, label: c.whatsapp ? `${c.phone} · ${lang === "bn" ? "হোয়াটসঅ্যাপ" : "WhatsApp"}` : c.phone, href: `tel:${c.phone.replace(/[^\d+]/g, "")}`, tone: "bg-peach text-coral" },
+    email && { key: "email", Icon: Mail, label: email, href: `mailto:${email}`, tone: "bg-mint text-teal" },
     c.facebook && { key: "fb", Icon: FbIcon, label: lang === "bn" ? "ফেসবুক প্রোফাইল" : "Facebook profile", href: c.facebook, tone: "bg-sun/60 text-teal-dark" },
   ].filter((r): r is { key: string; Icon: typeof Mail; label: string; href: string; tone: string } => !!r);
 
@@ -81,14 +85,14 @@ function FlipCard({ m, i }: { m: Member; i: number }) {
 
         {/* back: contact */}
         <div
-          aria-hidden={!flipped}
+          inert={!flipped}
           onClick={(e) => {
             if (!(e.target as HTMLElement).closest("a")) setFlipped(false);
           }}
           className="col-start-1 row-start-1 flex min-w-0 cursor-pointer flex-col overflow-hidden bg-white p-2 shadow-lift [backface-visibility:hidden] [transform:rotateY(180deg)] sm:p-2.5"
         >
           <span aria-hidden="true" className={`absolute -top-2.5 left-1/2 z-10 h-5 w-16 -translate-x-1/2 -rotate-2 rounded-[2px] opacity-90 shadow-sm ${m.tape}`} />
-          <div className="flex min-w-0 flex-1 flex-col items-center rounded-sm bg-linear-to-b from-cream-2 to-white px-1.5 pb-2 pt-4 text-center">
+          <div className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-sm bg-linear-to-b from-cream-2 to-white px-1.5 pb-2 pt-4 text-center">
             <span className="block size-16 overflow-hidden rounded-full border-4 border-white shadow-soft"><Image src={`/team/${m.id}.webp`} alt="" width={480} height={600} sizes="128px" className="size-full scale-[1.55] object-cover" style={{ objectPosition: m.face, transformOrigin: m.face }} /></span>
             <p className="mt-2 font-hand text-[clamp(1rem,1.6vw,1.15rem)] leading-tight text-teal-dark">{m.name[lang]}</p>
             <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold leading-snug ${m.tone}`}>{m.role[lang]}</span>

@@ -289,7 +289,7 @@ export const mythUi = {
   title: b("যা শুনেছেন, আর যা আসলে সত্য", "What you may have heard, and what is true"),
   myth: b("ভুল ধারণা", "Myth"),
   fact: b("সত্য", "Fact"),
-  team: b("পাশে থাকো দলের কথা", "From the Pashe Thakbo team"),
+  team: b("পাশে থাকবো দলের কথা", "From the Pashe Thakbo team"),
 };
 
 export const notRemoved = {

@@ -2,7 +2,8 @@
 
 import { ArrowRight, Check, ExternalLink, HeartHandshake, Phone, Users } from "lucide-react";
 import Image from "next/image";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
+import { motion } from "@/lib/reveal";
 import { SourceChips } from "@/components/legal/shared";
 import { isPublishable } from "@/lib/legal/types";
 import type { Audience, CategoryId, Resource } from "@/lib/resources/types";
@@ -35,10 +36,11 @@ export function CategoryExplorer({ counts, cat, setCat }: { counts: Record<Categ
           return (
             <motion.li
               key={c}
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
+              // no opacity: cards scrolled off to the side in the phone snap-row must never sit invisible
+              initial={{ y: 18 }}
+              whileInView={{ y: 0 }}
               viewport={{ once: true, margin: "0px 0px -40px 0px" }}
-              transition={{ duration: 0.4, delay: (i % 5) * 0.05 }}
+              transition={{ duration: 0.3, delay: (i % 5) * 0.05 }}
               className="w-60 shrink-0 snap-start sm:w-auto"
               style={{ perspective: 700 }}
             >

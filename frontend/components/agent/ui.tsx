@@ -1,11 +1,13 @@
 "use client";
 
 import { Check, Copy, ExternalLink, Loader2, LogOut, Phone } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLang, type Lang } from "@/components/legal/shared";
 import { ApiRefusal, type Bi, type Danger, type Service } from "@/lib/api/client";
 import { emergencyContacts } from "@/lib/emergency";
 import { quickExit } from "@/lib/quickExit";
+import { digits } from "@/lib/i18n/digits";
 
 export { useLang };
 export type { Lang };
@@ -23,8 +25,9 @@ const telOf = (phone: string) => phone.replace(/[^\d+]/g, "");
 export function CallList({ services, big = false }: { services: Service[]; big?: boolean }) {
   const lang = useLang();
   const t = useT();
+  const tn = useTranslations("emergencyNumbers");
   const lines = services.filter((s) => s.phone).map((s) => ({ key: s.id, label: tx(s.name, lang), display: s.phone!, tel: telOf(s.phone!) }));
-  const shown = lines.length ? lines : emergencyContacts.map((c) => ({ key: c.id, label: c.id === "pcsw" || c.id === "cid" ? c.id.toUpperCase() : "", display: c.display, tel: c.tel }));
+  const shown = lines.length ? lines : emergencyContacts.map((c) => ({ key: c.id, label: tn(c.id), display: c.display, tel: c.tel }));
   // Every service the response carried is shown: one with only a website (e.g. Kaan Pete Roi) as a link row.
   const web = services.filter((s) => !s.phone && s.website);
   return (
@@ -46,7 +49,7 @@ export function CallList({ services, big = false }: { services: Service[]; big?:
           >
             <Phone className="size-5 shrink-0" aria-hidden="true" />
             <span className="min-w-0 flex-1">
-              <span className={`block font-bold leading-none tracking-wide ${big ? "text-[22px]" : "text-[18px]"}`}>{l.display}</span>
+              <span className={`block font-bold leading-none tracking-wide ${big ? "text-[22px]" : "text-[18px]"}`}>{digits(l.display, lang)}</span>
               {l.label && <span className={`mt-1 block text-[14px] ${big && i === 0 ? "text-white/90" : "text-muted"}`}>{l.label}</span>}
             </span>
             <span className="text-[14px] font-bold">{t(bi("কল করুন", "Call"))}</span>
@@ -147,6 +150,20 @@ export function Page({ title, intro, children }: { title: Bi; intro?: Bi; childr
       {intro && <p className="mt-2 text-[16px] leading-relaxed text-muted">{t(intro)}</p>}
       {children}
     </section>
+  );
+}
+
+/**
+ * A SHA-256 value: screen readers hear one label and the value once (not 64 separate letters);
+ * the visible letters are aria-hidden. `short` shows the first 16 characters.
+ */
+export function Hash({ value, short = false, className = "" }: { value: string; short?: boolean; className?: string }) {
+  const lang = useLang();
+  return (
+    <span role="group" aria-label={lang === "bn" ? "ডিজিটাল ছাপ (SHA-256)" : "Fingerprint (SHA-256)"} className={`break-all font-mono ${className}`}>
+      <span className="sr-only">{value}</span>
+      <span aria-hidden="true">{short ? `${value.slice(0, 16)}…` : value}</span>
+    </span>
   );
 }
 

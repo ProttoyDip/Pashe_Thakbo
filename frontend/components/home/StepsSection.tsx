@@ -1,7 +1,8 @@
 "use client";
 
 import { Check, CircleX, FileText, Scale, ShieldCheck, type LucideIcon } from "lucide-react";
-import { AnimatePresence, motion, useInView } from "motion/react";
+import { AnimatePresence, useInView } from "motion/react";
+import { motion } from "@/lib/reveal";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -166,7 +167,7 @@ export function StepsSection({ className = "" }: { className?: string }) {
                 <h3 className="font-bangla text-[16px] font-bold leading-snug">
                   <Link
                     href={href}
-                    className={`relative inline-block transition-colors duration-300 ${current ? "text-teal" : "text-heading hover:text-teal"}`}
+                    className={`tap relative inline-block transition-colors duration-300 ${current ? "text-teal" : "text-heading hover:text-teal"}`}
                   >
                     {t(`${key}.title`)}
                     <motion.span

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
+import { metaFor } from "@/lib/pageMeta";
 import { BystanderScreen } from "@/components/agent/HelperScreens";
 
-// Neutral title on purpose (DESIGN.md §10).
-export const metadata: Metadata = { title: "Pashe Thakbo" };
+export const metadata: Metadata = metaFor("/bystander");
 
 /** Bystander help (/api/bystander). */
 export default function Page() {

@@ -109,16 +109,40 @@ export function dangerOf(x: unknown): Danger | null {
 }
 
 let sessionPromise: Promise<string> | null = null;
+let sessionId: string | null = null;
 /** Server-issued session id, kept in memory for this tab only. */
 export function getSession(): Promise<string> {
-  sessionPromise ??= postJSON<S["SessionOut"]>("/api/session", {})
-    .then((s) => s.sessionId)
+  if (sessionPromise) return sessionPromise;
+  const p: Promise<string> = postJSON<S["SessionOut"]>("/api/session", {})
+    .then((s) => {
+      if (sessionPromise === p) sessionId = s.sessionId;
+      return s.sessionId;
+    })
     .catch((e) => {
-      sessionPromise = null;
+      if (sessionPromise === p) sessionPromise = null;
       throw e;
     });
-  return sessionPromise;
+  sessionPromise = p;
+  return p;
 }
 export function resetSession() {
   sessionPromise = null;
+  sessionId = null;
+}
+
+/**
+ * Forget this tab's session here and ask the server to forget it now (DELETE, 204 even if unknown).
+ * The id is read before the first await, so a caller may wipe everything right after calling this.
+ * False when the server could not be reached: its copy then expires 30 minutes after the last turn.
+ */
+export async function endServerSession(keepalive = false): Promise<boolean> {
+  const sid = sessionId;
+  resetSession();
+  if (!sid) return true;
+  try {
+    await call(`/api/session/${encodeURIComponent(sid)}`, { method: "DELETE", keepalive });
+    return true;
+  } catch {
+    return false;
+  }
 }

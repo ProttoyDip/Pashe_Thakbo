@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "motion/react";
+import { motion } from "@/lib/reveal";
 import Image from "next/image";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { SectionTitle } from "@/components/resources/shared";

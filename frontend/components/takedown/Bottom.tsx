@@ -2,7 +2,7 @@
 
 import { ArrowRight, ChevronDown, CircleHelp, Coffee, Ear, HandHeart, HeartHandshake, Lock, FolderLock, MessageCircleHeart, Scale, ShieldCheck, Siren, Users } from "lucide-react";
 import Link from "next/link";
-import { motion } from "motion/react";
+import { motion } from "@/lib/reveal";
 import { BondhuFace } from "@/components/chat/BondhuFace";
 import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
 import { useState } from "react";
@@ -47,7 +47,7 @@ function FlipCard({ m, i }: { m: (typeof myths)[number]; i: number }) {
           <p className="mt-2 flex-1 text-[13px] font-semibold sm:text-[15px] leading-snug text-heading">“{tx(m.myth, lang)}”</p>
         </div>
         {/* back: the fact */}
-        <div aria-hidden={!flipped} className="col-start-1 row-start-1 flex flex-col rounded-2xl border border-teal/25 bg-linear-to-br from-mint to-sage p-3 shadow-soft sm:p-4 [backface-visibility:hidden] [transform:rotateY(180deg)]">
+        <div inert={!flipped} className="col-start-1 row-start-1 flex flex-col rounded-2xl border border-teal/25 bg-linear-to-br from-mint to-sage p-3 shadow-soft sm:p-4 [backface-visibility:hidden] [transform:rotateY(180deg)]">
           <span className="flex w-fit items-center gap-1 rounded-full bg-teal px-2.5 py-0.5 text-[12px] font-bold text-white">
             <ShieldCheck className="size-3.5" aria-hidden="true" />
             {tx(mythUi.fact, lang)}

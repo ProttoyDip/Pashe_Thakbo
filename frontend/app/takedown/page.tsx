@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
+import { metaFor } from "@/lib/pageMeta";
 import { TakedownGuide } from "@/components/takedown/TakedownGuide";
 import { getResourceLibrary } from "@/lib/resources/library";
 
-// Neutral title on purpose (DESIGN.md §10).
-export const metadata: Metadata = { title: "Pashe Thakbo" };
+export const metadata: Metadata = metaFor("/takedown");
 
 /**
  * Guide to removing harmful content. Services, platform steps and sources come from the verified

@@ -17,25 +17,35 @@ import { useChatData } from "./data";
 
 /* ------------------------------------------------------------------ sheet / dialog */
 
+/** Open sheets, innermost last: only the top one handles Esc and Tab (a confirm can open inside the chat panel). */
+const openSheets: object[] = [];
+
 /**
  * Accessible modal: bottom sheet on mobile, side panel (or centred card) on desktop.
  * Focus moves in and is restored on close; Tab is trapped; Escape closes the dialog and calls
  * preventDefault so the global Esc quick-exit isn't triggered.
  */
-export function Sheet({ open, onClose, title, children, side = "right", wide = false }: { open: boolean; onClose: () => void; title: string; children: ReactNode; side?: "right" | "center"; wide?: boolean }) {
+export function Sheet({ open, onClose, title, children, side = "right", wide = false, bare = false, actions }: { open: boolean; onClose: () => void; title: string; children: ReactNode; side?: "right" | "center"; wide?: boolean; /** children manage their own scrolling (the chat panel) */ bare?: boolean; /** extra header buttons, before close */ actions?: ReactNode }) {
   const lang = useLang();
   const reduce = useReducedMotionSafe();
   const ref = useRef<HTMLDivElement>(null);
   const id = useId();
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
+    const me = {};
+    openSheets.push(me);
     lockScroll(true);
-    const t = setTimeout(() => ref.current?.querySelector<HTMLElement>("[data-autofocus], button, a, input, textarea")?.focus(), 30);
+    const t = setTimeout(() => (ref.current?.querySelector<HTMLElement>("[data-autofocus]") ?? ref.current?.querySelector<HTMLElement>("button, a, input, textarea"))?.focus(), 30);
     const onKey = (e: KeyboardEvent) => {
+      if (openSheets.at(-1) !== me) return;
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        close.current();
       }
       if (e.key === "Tab" && ref.current) {
         const f = [...ref.current.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], input, textarea, select, [tabindex='0']")];
@@ -55,10 +65,11 @@ export function Sheet({ open, onClose, title, children, side = "right", wide = f
     return () => {
       clearTimeout(t);
       document.removeEventListener("keydown", onKey);
-      lockScroll(false);
+      openSheets.splice(openSheets.indexOf(me), 1);
+      if (!openSheets.length) lockScroll(false);
       prev?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   return (
     <AnimatePresence>
@@ -81,14 +92,19 @@ export function Sheet({ open, onClose, title, children, side = "right", wide = f
           >
             <div className="flex items-center justify-between gap-2 border-b border-line bg-white px-5 py-3">
               <span aria-hidden="true" className="absolute left-1/2 top-1.5 h-1 w-10 -translate-x-1/2 rounded-full bg-line sm:hidden" />
-              <h2 id={id} className="text-[17px] font-bold text-heading">{title}</h2>
+              <h2 id={id} className="min-w-0 flex-1 text-[17px] font-bold text-heading">{title}</h2>
+              {actions}
               <button type="button" onClick={onClose} className="grid size-11 place-items-center rounded-full text-muted hover:bg-sage hover:text-teal" aria-label={tx(privacy.close, lang)}>
                 <X className="size-5" aria-hidden="true" />
               </button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5" data-lenis-prevent>
-              {children}
-            </div>
+            {bare ? (
+              <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+            ) : (
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5" data-lenis-prevent>
+                {children}
+              </div>
+            )}
           </motion.div>
         </div>
       )}

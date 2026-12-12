@@ -7,6 +7,7 @@ import { tx, useLang } from "@/components/resources/shared";
 import { eui } from "@/lib/evidence/ui";
 import { FingerprintArt } from "./Art";
 import { hashFile, type HashJob } from "./hasher";
+import { Hash } from "@/components/agent/ui";
 
 export type FileRec = {
   id: string;
@@ -141,7 +142,7 @@ export function Files({ files, supported, onAdd, onCancel, onRemove }: Props) {
                     {(f.status === "done" || f.status === "dup") && f.hash && (
                       <div className="mt-2 rounded-2xl bg-cream-2 p-2.5">
                         <p className="text-[11.5px] font-semibold text-teal-dark">SHA-256</p>
-                        <p className="break-all font-mono text-[11.5px] leading-relaxed text-ink">{f.hash}</p>
+                        <p className="text-[11.5px] leading-relaxed text-ink"><Hash value={f.hash} /></p>
                       </div>
                     )}
                     {f.status === "dup" && <p className="mt-2 flex items-center gap-1.5 text-[13px] text-teal-dark"><FileWarning className="size-4" aria-hidden="true" />{tx(eui.dup, lang)}</p>}
@@ -227,11 +228,11 @@ export function Verify({ files, supported }: { files: FileRec[]; supported: bool
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div className="flex flex-col items-center rounded-2xl bg-cream-2 p-3">
                 <FingerprintArt hash={ref?.hash} size={96} tone={result.state === "done" ? (match ? "sage" : "teal") : "teal"} />
-                <p className="mt-1 break-all text-center font-mono text-[10.5px] text-muted">{ref?.hash?.slice(0, 16)}…</p>
+                <p className="mt-1 text-center text-[10.5px] text-muted">{ref?.hash && <Hash value={ref.hash} short />}</p>
               </div>
               <div className="flex flex-col items-center rounded-2xl bg-cream-2 p-3">
                 <FingerprintArt hash={result.state === "done" ? result.hash : null} size={96} tone={result.state === "done" ? (match ? "sage" : "warn") : "teal"} />
-                <p className="mt-1 break-all text-center font-mono text-[10.5px] text-muted">{result.state === "done" ? `${result.hash.slice(0, 16)}…` : `${Math.round(result.progress * 100)}%`}</p>
+                <p className="mt-1 break-all text-center font-mono text-[10.5px] text-muted">{result.state === "done" ? <Hash value={result.hash} short /> : `${Math.round(result.progress * 100)}%`}</p>
               </div>
               <AnimatePresence mode="wait">
                 {result.state === "done" && (
