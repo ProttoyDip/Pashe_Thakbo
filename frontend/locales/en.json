@@ -17,6 +17,9 @@
     "language": "Language",
     "skip": "Skip to main content"
   },
+  "offline": {
+    "body": "Bondhu and the online tools are not available right now. Emergency numbers (the “Emergency” button above), the exit button and the information pages still work."
+  },
   "quickExit": {
     "label": "Quick exit",
     "short": "Exit",

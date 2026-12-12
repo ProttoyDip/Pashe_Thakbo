@@ -6,6 +6,7 @@ import { AppProviders } from "@/components/layout/AppProviders";
 import { QuickExitShortcut } from "@/components/layout/QuickExit";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
+import { OfflineBanner } from "@/components/layout/OfflineBanner";
 import { SmoothScroll } from "@/components/layout/SmoothScroll";
 import "./globals.css";
 
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           <QuickExitShortcut />
           <SmoothScroll />
           <SiteHeader />
+          <OfflineBanner />
           <main id="main" className="flex-1" tabIndex={-1}>
             {children}
           </main>
