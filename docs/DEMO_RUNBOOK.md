@@ -107,6 +107,7 @@ The response has `danger.kind = selfharm` and the emergency numbers (999 first).
 | Whisper slow, or the mic fails | Type the story instead: journey 1 and journey 4 work from text (`/api/story` with `text`, or the MOCK text clip above). |
 | Frontend won't start on :3000 | Run without the UI (`-NoFrontend`) and show the journeys from the API window. Missing `.next/BUILD_ID` means `npm run build` was not run. |
 | Port busy (8081 / 8000 / 3000) | `Get-NetTCPConnection -LocalPort 8081 \| Select OwningProcess`, then close that window (stop only our own processes). |
+| 413 on a request you sent by hand | Every POST to the API needs a Content-Length header (max 1 MB, voice 10 MB) or gets 413. `Invoke-RestMethod` and `curl.exe` send it; a chunked or streamed body does not. |
 | "Still answering your last message" | Two sends on one session at once. Wait a second and send again. |
 | Any other error in the chat | The reply always ends with the emergency numbers; say so, then restart in safe mode. |
 

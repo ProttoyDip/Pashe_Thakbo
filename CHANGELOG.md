@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Demo gate: `scripts/demo_local.ps1` runs the API and frontend with Wi-Fi off (MOCK seed library by default; `-Model` uses the local classifier and Whisper). `-Check` runs the 4 demo journeys in `api/tests/test_e2e_demo.py` against the running API.
 
 ### Changed (12 Dec 2026, before merge)
+- Library fixes migration (`db/migrations/2026_12_13_library_fixes.sql`) **applied** on 12 Dec 2026: the PDPA s13(2)(ঘ) row is off under fake_profile and stays on under doxxing (61 active laws, matching the seed), and the location-sharing source's `checked_by` records the confirmed page.
 - Bump allowlist and links-to-library migrations **applied** to Supabase on 12 Dec 2026. A live read-only check confirmed 17 links come from library rows, Instagram and TikTok come back "not yet verified", and all 12 gateway events are on the allowlist.
 - Chat runs one turn per session at a time. A second send gets "still answering" plus the emergency numbers; a crisis message never waits.
 - The LLM reflection must be formal (আপনি/apni) and in the language of her story, otherwise the template sentence is used.

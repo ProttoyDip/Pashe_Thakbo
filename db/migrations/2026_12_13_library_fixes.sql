@@ -1,4 +1,4 @@
--- DRAFT, NOT APPLIED. Library fixes from the 13 Dec review (Graphify F1, F7). Review, then apply by hand (Supabase SQL editor).
+-- APPLIED 2026-12-12 by hand (Supabase SQL editor). Library fixes from the 13 Dec review (Graphify F1, F7).
 -- F1: the Personal Data Protection Act s13(2)(ঘ) row under fake_profile is switched off (an erasure right against
 --     the data holder, not an offence; it stays under doxxing). The row is kept, only is_active changes.
 -- F7: the Google location-sharing link's checked_by records that its content was confirmed (the in-code URL
