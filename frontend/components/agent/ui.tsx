@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy, ExternalLink, Loader2, LogOut, Phone } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLang, type Lang } from "@/components/legal/shared";
 import { ApiRefusal, type Bi, type Danger, type Service } from "@/lib/api/client";
@@ -23,8 +24,9 @@ const telOf = (phone: string) => phone.replace(/[^\d+]/g, "");
 export function CallList({ services, big = false }: { services: Service[]; big?: boolean }) {
   const lang = useLang();
   const t = useT();
+  const tn = useTranslations("emergencyNumbers");
   const lines = services.filter((s) => s.phone).map((s) => ({ key: s.id, label: tx(s.name, lang), display: s.phone!, tel: telOf(s.phone!) }));
-  const shown = lines.length ? lines : emergencyContacts.map((c) => ({ key: c.id, label: c.id === "pcsw" || c.id === "cid" ? c.id.toUpperCase() : "", display: c.display, tel: c.tel }));
+  const shown = lines.length ? lines : emergencyContacts.map((c) => ({ key: c.id, label: tn(c.id), display: c.display, tel: c.tel }));
   // Every service the response carried is shown: one with only a website (e.g. Kaan Pete Roi) as a link row.
   const web = services.filter((s) => !s.phone && s.website);
   return (

@@ -8,6 +8,7 @@
 import { BadgeCheck, CalendarCheck, Check, CheckCheck, Info } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
+import { CrisisScreen, bi } from "@/components/agent/ui";
 import type { HelpPath } from "@/lib/helpPath";
 
 function Shell({ children, label }: { children: ReactNode; label?: string }) {
@@ -45,6 +46,13 @@ export function SafetyChips({ path }: { path: HelpPath }) {
         ))}
       </div>
       <Hint>{pick === "no" ? t("preview.safetyNo") : pick === "notSure" ? t("preview.safetyNotSure") : pick === "yes" ? t("preview.safetyYes") : " "}</Hint>
+      {/* "No" in the demo shows the real crisis screen with real call buttons, exactly as in the chat. */}
+      {pick === "no" && (
+        <CrisisScreen
+          danger={{ type: "danger", kind: "danger", message: bi("আপনি নিরাপদ নন বললেন। এখনই নিচের যেকোনো নম্বরে ফোন করুন।", "You said you are not safe. Call one of the numbers below now."), services: [] }}
+          onClose={() => setPick(null)}
+        />
+      )}
     </Shell>
   );
 }
