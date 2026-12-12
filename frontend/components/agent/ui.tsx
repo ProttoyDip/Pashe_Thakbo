@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Loader2, LogOut, Phone } from "lucide-react";
+import { Check, Copy, ExternalLink, Loader2, LogOut, Phone } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLang, type Lang } from "@/components/legal/shared";
 import { ApiRefusal, type Bi, type Danger, type Service } from "@/lib/api/client";
@@ -25,8 +25,19 @@ export function CallList({ services, big = false }: { services: Service[]; big?:
   const t = useT();
   const lines = services.filter((s) => s.phone).map((s) => ({ key: s.id, label: tx(s.name, lang), display: s.phone!, tel: telOf(s.phone!) }));
   const shown = lines.length ? lines : emergencyContacts.map((c) => ({ key: c.id, label: c.id === "pcsw" || c.id === "cid" ? c.id.toUpperCase() : "", display: c.display, tel: c.tel }));
+  // Every service the response carried is shown: one with only a website (e.g. Kaan Pete Roi) as a link row.
+  const web = services.filter((s) => !s.phone && s.website);
   return (
-    <ul className="mt-3 space-y-2">
+    <ul className="mt-3 flex flex-col gap-2">
+      {web.map((s) => (
+        <li key={s.id} className="order-last">
+          <a href={s.website!} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center gap-3 rounded-2xl border-2 border-line bg-white px-4 py-2 text-heading">
+            <ExternalLink className="size-5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1 text-[16px] font-semibold">{tx(s.name, lang)}</span>
+            <span className="text-[14px] font-bold">{t(bi("খুলুন", "Open"))}</span>
+          </a>
+        </li>
+      ))}
       {shown.map((l, i) => (
         <li key={l.key}>
           <a
