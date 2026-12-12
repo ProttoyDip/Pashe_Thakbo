@@ -1,5 +1,6 @@
 import { isPublishable, type Source, type VerificationStatus } from "../legal/types.ts";
 import type { AbuseType, Bi, Context } from "./types";
+import { API_HEADERS } from "../api/headers.ts";
 
 /**
  * Laws that may apply to the confirmed sign types, from the gateway's POST /api/plan (library `laws` table:
@@ -56,7 +57,7 @@ export async function fetchLaws(apiBase: string, types: AbuseType[], ctx: Contex
       types.map(async (t) => {
         const res = await fetcher(`${apiBase.replace(/\/$/, "")}/api/plan`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...API_HEADERS },
           // only the sign type and the two optional answers are sent — never the story
           body: JSON.stringify({ abuseCode: apiCode[t], who: ctx.who === "other" ? "other" : "self", age: ctx.age === "under18" ? "under18" : "adult" }),
           signal: ctrl.signal,

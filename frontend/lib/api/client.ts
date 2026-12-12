@@ -5,6 +5,7 @@
  * (the API answers 413 without it). Nothing here logs, stores or puts her words in a URL.
  */
 import type { components } from "../../../shared/api-types";
+import { API_HEADERS } from "./headers";
 
 export type S = components["schemas"];
 export type Bi = S["Bi"];
@@ -12,7 +13,9 @@ export type Service = S["LegalService"];
 export type Danger = S["StoryDanger"];
 export type AbuseCode = S["Card"]["code"];
 
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8081").replace(/\/+$/, "");
+/** Same origin: Next.js rewrites /api/* to the API on the server side (next.config.ts, API_ORIGIN). */
+export const API_URL = "";
+
 
 /** Any 4xx/5xx (or no connection): its message and the numbers to show with it. Never blank. */
 export class ApiRefusal extends Error {
@@ -51,7 +54,7 @@ async function refusal(res: Response): Promise<ApiRefusal> {
 async function call(path: string, init: RequestInit): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, { ...init, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+    res = await fetch(`${API_URL}${path}`, { ...init, headers: { ...API_HEADERS, ...init.headers }, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
     throw new ApiRefusal(0, OFFLINE, []);

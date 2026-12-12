@@ -316,6 +316,34 @@ def test_rate_limits_per_ip(client, monkeypatch, kind, call):
     assert call(client).status_code == 429
 
 
+def test_local_proxy_passes_the_real_ip_and_a_remote_spoof_is_ignored():
+    from types import SimpleNamespace as NS
+    spoof = NS(headers={"x-forwarded-for": "9.9.9.9"}, client=NS(host="8.8.8.8"))
+    assert limits.client_ip(spoof) == "8.8.8.8"  # a LAN/internet peer cannot pick its own limit key
+    # ngrok -> Next.js -> API: the phone wrote 9.9.9.9, ngrok appended the real 8.8.4.4
+    local = NS(headers={"x-forwarded-for": "9.9.9.9, 8.8.4.4, 127.0.0.1"}, client=NS(host="127.0.0.1"))
+    assert limits.client_ip(local) == "8.8.4.4"
+    assert limits.client_ip(NS(headers={"x-forwarded-for": "192.168.1.5"}, client=NS(host="::1"))) == "::1"  # private only
+    assert limits.client_ip(NS(headers={}, client=NS(host="127.0.0.1"))) == "127.0.0.1"  # the laptop's own browser
+
+
+def test_two_phones_behind_the_local_proxy_get_their_own_limits_and_crisis_is_never_limited(monkeypatch):
+    monkeypatch.setenv("MOCK", "1")
+    monkeypatch.setenv("RL_CLASSIFY", "1")
+    monkeypatch.setenv("RL_CHAT", "1")
+    proxy = TestClient(main.app, client=("127.0.0.1", 40000))
+    a, b = {"x-forwarded-for": "8.8.4.4"}, {"x-forwarded-for": "1.0.0.1"}
+    assert proxy.post("/api/classify", json={"text": "my id got hacked"}, headers=a).status_code == 200
+    assert proxy.post("/api/classify", json={"text": "my id got hacked"}, headers=a).status_code == 429
+    assert proxy.post("/api/classify", json={"text": "my id got hacked"}, headers=b).status_code == 200  # other phone
+    sid = proxy.post("/api/session", headers=a).json()["sessionId"]
+    body = {"sessionId": sid, "age": "adult"}
+    assert proxy.post("/api/chat", json={**body, "message": "he is blackmailing me"}, headers=a).status_code == 200
+    assert proxy.post("/api/chat", json={**body, "message": "he is blackmailing me"}, headers=a).status_code == 429
+    r = proxy.post("/api/chat", json={**body, "message": "he will kill me"}, headers=a)
+    assert r.status_code == 200 and events(r)[0]["type"] == "danger"
+
+
 def test_rate_limit_per_session_and_proxy_ip(monkeypatch):
     from types import SimpleNamespace as NS
     req = NS(headers={"x-forwarded-for": "1.2.3.4, 10.0.0.1", "cf-connecting-ip": ""}, client=NS(host="10.0.0.9"))

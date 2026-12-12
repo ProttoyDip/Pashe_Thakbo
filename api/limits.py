@@ -12,7 +12,8 @@ No global cap on new sessions: one client could use it to lock everyone out. A f
 sessions (agent.MAX_SESSIONS); those users get 404 and the frontend makes a new one.
 
 Client IP behind a proxy (TRUST_PROXY):
-  unset/0       the socket address
+  unset/0       the socket address; when that is 127.0.0.1/::1 (the local Next.js proxy and ngrok, docs/LOCAL_DEPLOY.md),
+                the right-most public X-Forwarded-For hop instead
   cloudflare    CF-Connecting-IP (set by Cloudflare's edge, which overwrites any value a client sends)
   xff           the LAST X-Forwarded-For hop, the one the proxy in front of us appended (HF Spaces). Earlier hops
                 are written by the client and can be faked, so they are never used.
@@ -41,10 +42,25 @@ def limit(kind: str) -> int:
         return DEFAULTS[kind]
 
 
+def _public_hop(xff: str) -> str:
+    """Right-most X-Forwarded-For hop that is a public address (our own proxies append on the right)."""
+    for hop in reversed(xff.split(",")):
+        try:
+            ip = ipaddress.ip_address(hop.strip())
+        except ValueError:
+            continue
+        if not (ip.is_loopback or ip.is_private):
+            return hop
+    return ""
+
+
 def client_ip(request) -> str:
     mode, h = os.environ.get("TRUST_PROXY", "").strip().lower(), request.headers
+    peer = request.client.host if request.client else ""
     raw = (h.get("cf-connecting-ip", "") if mode == "cloudflare" else
-           h.get("x-forwarded-for", "").split(",")[-1] if mode == "xff" else "")
+           h.get("x-forwarded-for", "").split(",")[-1] if mode == "xff" else
+           # local deploy: Next.js (and ngrok) on this machine forward for the phone; any other peer's header is ignored
+           _public_hop(h.get("x-forwarded-for", "")) if peer in ("127.0.0.1", "::1") else "")
     try:
         ip = ipaddress.ip_address(raw.strip())  # a header value that is not an IP never becomes a limit key
         return str(ipaddress.ip_network(f"{ip}/64", strict=False)) if ip.version == 6 else str(ip)  # one IPv6 user = a /64
