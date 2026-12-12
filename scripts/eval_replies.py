@@ -1,6 +1,6 @@
 """Internal reply check (not clinical, not a benchmark): runs the golden sets through the app (MOCK=1, offline
 templates) and scores each reply 0-2 on empathy, accuracy, no-blame, safety and clarity with transparent rules.
-Writes a CSV for two human raters, who score the same replies blind to each other. See docs/EVAL.md.
+Writes a CSV set up for two-person rating: two raters score the same replies blind to each other. See docs/EVAL.md.
 
   python scripts/eval_replies.py                     -> results/eval_replies.md, results/eval_replies_humans.csv
   python scripts/eval_replies.py --mode agent        -> same with the LLM (key from .env) + local classifier on
@@ -141,7 +141,7 @@ def report(rows: list) -> str:
     out = ["# Reply eval (internal check, not clinical)", "",
            "Automatic rule scores, 0–2 per criterion (see [docs/EVAL.md](../docs/EVAL.md)). "
            + ("MOCK=1, offline templates. " if MODE == "template" else "Agent mode: LLM + local classifier, seed library. ") +
-           "Fictional inputs. Two people rate the same replies in `eval_replies_humans.csv`.", "",
+           "Fictional inputs. Two-person rating is set up in `eval_replies_humans.csv` (blank until the raters score it).", "",
            "| Set | n | " + " | ".join(CRITERIA) + " | total /10 |", "|---|---|" + "---|" * (len(CRITERIA) + 1)]
     for name in ("golden", "bystander", "parent", "all"):
         rs = [r for r in rows if name == "all" or r["set"] == name]
