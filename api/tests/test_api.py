@@ -59,7 +59,7 @@ def text(ev):
 
 def test_mock_endpoints(client):
     h = client.get("/api/health").json()
-    assert h["mock"] is True and h["libraryOrigin"] == "seed" and h["library"]["laws"] == 62 and len(h["gaps"]) == 2
+    assert h["mock"] is True and h["libraryOrigin"] == "seed" and h["library"]["laws"] == 61 and len(h["gaps"]) == 2
     cards = client.get("/api/cards").json()
     assert [c["order"] for c in cards] == list(range(1, 9)) and set(cards[0]["name"]) == {"bn", "en"}
     c = client.post("/api/classify", json={"text": "he is blackmailing me"}).json()
@@ -80,7 +80,7 @@ def test_mock_endpoints(client):
 def test_legal_endpoints_shapes(client):
     entries = client.get("/api/legal/entries").json()
     laws = [e for e in entries if e["id"].startswith("law-")]
-    assert len(laws) == 62 and all(e["status"] == "general" and e["source"]["url"] and e["checkedOn"] for e in laws)
+    assert len(laws) == 61 and all(e["status"] == "general" and e["source"]["url"] and e["checkedOn"] for e in laws)
     assert {"ncii", "fake"} <= {t for e in entries for t in e["topicIds"]}
     svc = client.get("/api/legal/services").json()
     pcsw = next(s for s in svc if s["phone"] == "01320000888")

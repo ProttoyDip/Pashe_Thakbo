@@ -191,7 +191,6 @@ MAPPINGS = [
       bn="অন্য কেউ সেজে প্রতারণা করা অপরাধ, সেই ব্যক্তি বাস্তব হোক বা কাল্পনিক।"),
     M("fake_profile", 11, "419", "419", "Whoever cheats by personation", pen=PC_PEN, why="punishment for s416",
       en="The punishment for cheating by personation.", bn="অন্য কেউ সেজে প্রতারণার শাস্তি।"),
-    M("fake_profile", 1692, "13", "13(2)(ঘ)", why="a right against whoever holds the data (e.g. a platform); not an offence", **ERASE),
     *[M("fake_profile", 11, s, s, "document", keep=False,
         why="forgery of a 'document'; the text does not say a social media profile is a document, and CSA s21 covers cyber forgery")
       for s in ("463", "464", "465", "466", "467", "468", "469", "470", "471")],
