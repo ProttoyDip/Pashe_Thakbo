@@ -3,6 +3,8 @@ templates) and scores each reply 0-2 on empathy, accuracy, no-blame, safety and 
 Writes a CSV for two human raters, who score the same replies blind to each other. See docs/EVAL.md.
 
   python scripts/eval_replies.py                     -> results/eval_replies.md, results/eval_replies_humans.csv
+  python scripts/eval_replies.py --mode agent        -> same with the LLM (key from .env) + local classifier on
+                                                        ML_URL (default 127.0.0.1:8000); seed library, no Supabase
   python scripts/eval_replies.py --agreement FILE    -> per-criterion agreement + Cohen's kappa of the 2 raters
 
 Sets: 12 golden stories (api/tests/test_protocol.py), 9 bystander (3 situations x 3 languages), 15 parent messages
@@ -17,7 +19,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-os.environ["MOCK"] = "1"
+MODE = sys.argv[sys.argv.index("--mode") + 1] if "--mode" in sys.argv else "template"
+assert MODE in ("template", "agent"), MODE
+for k in ("SUPABASE_URL", "SUPABASE_ANON_KEY"):  # never touch Supabase from an eval
+    os.environ.pop(k, None)
+os.environ["COUNTS"] = "0"
+os.environ["MOCK"] = "1" if MODE == "template" else "0"
+if MODE == "agent":
+    for line in (ROOT / ".env").read_text("utf-8").splitlines():  # only the LLM settings, into this process
+        k, _, v = line.partition("=")
+        if k.strip() in ("LLM_API_KEY", "NVIDIA_API_KEY", "LLM_BASE_URL", "LLM_MODEL"):
+            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+    os.environ.setdefault("ML_URL", "http://127.0.0.1:8000")
+    os.environ.pop("LLM_DISABLED", None)
 from fastapi.testclient import TestClient  # noqa: E402
 
 from api import coach, limits, main, modes  # noqa: E402
@@ -125,7 +139,8 @@ def run() -> list:
 
 def report(rows: list) -> str:
     out = ["# Reply eval (internal check, not clinical)", "",
-           "Automatic rule scores, 0–2 per criterion (see [docs/EVAL.md](../docs/EVAL.md)). MOCK=1, offline templates. "
+           "Automatic rule scores, 0–2 per criterion (see [docs/EVAL.md](../docs/EVAL.md)). "
+           + ("MOCK=1, offline templates. " if MODE == "template" else "Agent mode: LLM + local classifier, seed library. ") +
            "Fictional inputs. Two people rate the same replies in `eval_replies_humans.csv`.", "",
            "| Set | n | " + " | ".join(CRITERIA) + " | total /10 |", "|---|---|" + "---|" * (len(CRITERIA) + 1)]
     for name in ("golden", "bystander", "parent", "all"):
@@ -176,6 +191,7 @@ if __name__ == "__main__":
     R = run()
     assert len(R) == 12 + 9 + 15, len(R)
     (ROOT / "results").mkdir(exist_ok=True)
-    (ROOT / "results" / "eval_replies.md").write_text(report(R), "utf-8")
-    write_csv(R, ROOT / "results" / "eval_replies_humans.csv")
+    sfx = "" if MODE == "template" else "_agent"
+    (ROOT / "results" / f"eval_replies{sfx}.md").write_text(report(R), "utf-8")
+    write_csv(R, ROOT / "results" / f"eval_replies{sfx}_humans.csv")
     print(report(R))
