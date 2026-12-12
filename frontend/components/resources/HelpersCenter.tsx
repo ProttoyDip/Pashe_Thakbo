@@ -1,7 +1,8 @@
 "use client";
 
 import { Ear, HeartHandshake, LockKeyhole, MessageCircleHeart, MessageSquareOff, MessageSquareText, Siren, Stethoscope } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
+import { motion } from "@/lib/reveal";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import type { Bi } from "@/lib/legal/types";

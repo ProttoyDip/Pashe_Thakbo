@@ -1,7 +1,8 @@
 "use client";
 
 import { ArrowDown, ArrowRight, Ban, Flag, Scale, FileText, HardDrive, Share2, Clock3, EyeOff, FolderPen, Keyboard, MessageSquare, Smartphone, UserRound, Check, ChevronDown, ExternalLink, Phone, ThumbsUp, X, ClipboardCheck, Download, Fingerprint, LockKeyhole, NotebookPen, Sparkles, Trash2, WifiOff, type LucideIcon } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
+import { motion } from "@/lib/reveal";
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -283,7 +284,7 @@ export function EvidenceKit({ resources }: { resources: Resource[] }) {
               <Fingerprint className="size-4" aria-hidden="true" />
               {tx(eui.eyebrow, lang)}
             </motion.p>
-            <motion.h1 id="ev-title" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05, duration: 0.5 }} className="mt-3 flex flex-wrap items-center gap-x-3 text-[clamp(1.9rem,4.4vw,3.2rem)] font-bold leading-[1.15] text-heading">
+            <h1 id="ev-title" className="mt-3 flex flex-wrap items-center gap-x-3 text-[clamp(1.9rem,4.4vw,3.2rem)] font-bold leading-[1.15] text-heading">
               <span className="inline-flex items-center gap-3">
                 <span className="grid size-[1.15em] place-items-center rounded-2xl bg-mint">
                   <HeroPrint className="size-[0.85em] text-teal" />
@@ -291,7 +292,7 @@ export function EvidenceKit({ resources }: { resources: Resource[] }) {
                 {tx(eui.title, lang)}
               </span>
               <RotatingWords words={eui.titleWords.map((w) => tx(w, lang))} />
-            </motion.h1>
+            </h1>
             <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-3 max-w-xl text-[16px] leading-relaxed text-muted">
               {tx(eui.sub, lang)}
             </motion.p>

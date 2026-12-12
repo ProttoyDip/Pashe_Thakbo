@@ -1,7 +1,7 @@
 "use client";
 
 import { Heart } from "lucide-react";
-import { motion } from "motion/react";
+import { motion } from "@/lib/reveal";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { HeartOutline, Leaf, Sparkle } from "@/components/animations/Decor";

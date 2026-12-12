@@ -1,7 +1,8 @@
 "use client";
 
 import { CalendarDays, Check, FileArchive, FileText, Fingerprint, LayoutList, ListChecks, NotebookPen, Pencil, Plus, Printer, Table2, Trash2 } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
+import { motion } from "@/lib/reveal";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { Sheet } from "@/components/chat/Overlays";
 import { printArea, tx, useLang } from "@/components/resources/shared";

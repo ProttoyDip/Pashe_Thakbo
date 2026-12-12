@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, HeartHandshake, Scale, ShieldCheck, Users, type LucideIcon } from "lucide-react";
-import { motion } from "motion/react";
+import { motion } from "@/lib/reveal";
 import Image from "next/image";
 import Link from "next/link";
 import { useTranslations } from "next-intl";

@@ -1,7 +1,7 @@
 "use client";
 
 import { BadgeCheck, CalendarCheck, Info, Phone, Scale, type LucideIcon } from "lucide-react";
-import { motion } from "motion/react";
+import { motion } from "@/lib/reveal";
 import { useTranslations } from "next-intl";
 import type { LegalLibrary } from "@/lib/legal/types";
 import { isPublishable } from "@/lib/legal/types";

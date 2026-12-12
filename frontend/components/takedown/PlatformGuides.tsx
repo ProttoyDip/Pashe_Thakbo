@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, ChevronLeft, ChevronRight, Clock, Footprints, Globe, ListOrdered, NotebookPen, Search } from "lucide-react";
-import { motion } from "motion/react";
+import { motion } from "@/lib/reveal";
 import { useCallback, useState } from "react";
 import { Sheet } from "@/components/chat/Overlays";
 import { SourceChips } from "@/components/legal/shared";

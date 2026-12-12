@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, Ear, Heart, HeartHandshake, Mail, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
-import { motion } from "motion/react";
+import { motion } from "@/lib/reveal";
 import Image from "next/image";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";

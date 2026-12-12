@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUp, Heart, Phone } from "lucide-react";
-import { motion } from "motion/react";
+import { motion } from "@/lib/reveal";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Leaf } from "@/components/animations/Decor";
@@ -37,12 +37,14 @@ export function SiteFooter() {
   const t = useTranslations();
   const reduce = useReducedMotionSafe();
   const crisis = useIsCrisisScreen();
-  const still = crisis || !!reduce;
+  // The footer never animates (UI review item 3): every block, the tagline included, renders in its final state.
+  const still = true;
+  void reduce;
   const view = { once: true, margin: "0px 0px -40px 0px" } as const;
 
   /** Each block animates on its own when it scrolls into view (no reliance on parent variants). */
   const rise = (delay = 0, y = 18) =>
-    crisis
+    crisis || still
       ? {}
       : {
           initial: { opacity: 0, y },

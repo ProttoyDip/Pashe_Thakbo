@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "motion/react";
+import { motion } from "@/lib/reveal";
 import type { ReactNode } from "react";
 import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
 

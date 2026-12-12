@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-import { motion } from "motion/react";
+import { motion } from "@/lib/reveal";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { HeartOutline, Leaf, Sparkle } from "@/components/animations/Decor";

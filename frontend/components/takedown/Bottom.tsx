@@ -2,7 +2,7 @@
 
 import { ArrowRight, ChevronDown, CircleHelp, Coffee, Ear, HandHeart, HeartHandshake, Lock, FolderLock, MessageCircleHeart, Scale, ShieldCheck, Siren, Users } from "lucide-react";
 import Link from "next/link";
-import { motion } from "motion/react";
+import { motion } from "@/lib/reveal";
 import { BondhuFace } from "@/components/chat/BondhuFace";
 import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
 import { useState } from "react";

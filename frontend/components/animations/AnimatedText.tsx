@@ -1,6 +1,7 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
+import { motion } from "@/lib/reveal";
 import { useEffect, useState } from "react";
 import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
 
@@ -16,20 +17,30 @@ type AnimatedHeadingProps = {
 };
 
 /**
- * Word-by-word rise + un-blur. Splits on spaces only, so Bangla conjuncts are never broken,
+ * Word-by-word rise (opacity/translate, 300 ms, once). Splits on spaces only, so Bangla conjuncts are never broken,
  * and the real spaces stay in the DOM so screen readers read the heading normally.
  */
 export function AnimatedHeading({ as = "h2", text, id, className, delay = 0, immediate }: AnimatedHeadingProps) {
+  // h1s and on-mount headings never animate (UI review item 3): plain, always-visible text.
+  if (as === "h1" || immediate) {
+    const Plain = as;
+    return (
+      <Plain id={id} className={className}>
+        {text}
+      </Plain>
+    );
+  }
+  void delay;
   const Tag = motion[as];
   const words = text.split(" ");
-  const trigger = immediate ? { animate: "show" } : { whileInView: "show", viewport: { once: true, margin: "0px 0px -60px 0px" } };
+  const trigger = { whileInView: "show" };
   return (
     <Tag
       id={id}
       className={className}
       initial="hidden"
       {...trigger}
-      transition={{ staggerChildren: 0.08, delayChildren: delay }}
+      transition={{ staggerChildren: 0.03 }}
     >
       {words.map((w, i) => (
         <span key={`${w}-${i}`}>
@@ -37,8 +48,8 @@ export function AnimatedHeading({ as = "h2", text, id, className, delay = 0, imm
             <motion.span
               className="inline-block"
               variants={{
-                hidden: { y: "105%", opacity: 0, filter: "blur(6px)" },
-                show: { y: "0%", opacity: 1, filter: "blur(0px)", transition: { duration: 0.75, ease: [0.22, 1, 0.36, 1] } },
+                hidden: { y: "40%", opacity: 0 },
+                show: { y: "0%", opacity: 1, transition: { duration: 0.3, ease: [0.22, 1, 0.36, 1] } },
               }}
             >
               {w}

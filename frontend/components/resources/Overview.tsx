@@ -2,7 +2,8 @@
 
 import { ArrowRight, Check, ExternalLink, HeartHandshake, Phone, Users } from "lucide-react";
 import Image from "next/image";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
+import { motion } from "@/lib/reveal";
 import { SourceChips } from "@/components/legal/shared";
 import { isPublishable } from "@/lib/legal/types";
 import type { Audience, CategoryId, Resource } from "@/lib/resources/types";

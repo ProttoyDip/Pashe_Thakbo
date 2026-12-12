@@ -1,7 +1,7 @@
 "use client";
 
 import { Bookmark, BookmarkCheck, BookOpen, Layers, MessageCircleHeart, Printer } from "lucide-react";
-import { motion } from "motion/react";
+import { motion } from "@/lib/reveal";
 import Link from "next/link";
 import { formatDate, SourceChips } from "@/components/legal/shared";
 import { isPublishable } from "@/lib/legal/types";

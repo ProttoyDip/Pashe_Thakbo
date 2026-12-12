@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowRight, EyeOff, FileSearch, Heart, Lock, ShieldCheck, Sparkles, Trash2, UserRoundX } from "lucide-react";
-import { motion } from "motion/react";
+import { motion } from "@/lib/reveal";
 import Link from "next/link";
 import { RevealWords } from "@/components/resources/Scenes";
 import { tx, useLang } from "@/components/resources/shared";

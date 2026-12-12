@@ -1,7 +1,8 @@
 "use client";
 
 import { Camera, Clock, ExternalLink, Info, LockKeyhole, ShieldCheck } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
+import { motion } from "@/lib/reveal";
 import { useState } from "react";
 import { ReviewNotice, SourceChips, StatusBadge } from "@/components/legal/shared";
 import { isPublishable, shownStatus } from "@/lib/legal/types";
