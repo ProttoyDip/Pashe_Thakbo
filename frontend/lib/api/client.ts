@@ -12,7 +12,7 @@ export type Service = S["LegalService"];
 export type Danger = S["StoryDanger"];
 export type AbuseCode = S["Card"]["code"];
 
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8081").replace(/\/+$/, "");
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8081").replace(/\/+$/, "");
 
 /** Any 4xx/5xx (or no connection): its message and the numbers to show with it. Never blank. */
 export class ApiRefusal extends Error {
