@@ -4,6 +4,7 @@ import { ArrowRight, Lightbulb, ShieldCheck } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
+import { openChat } from "@/lib/chat/conversation";
 import { routes } from "@/lib/routes";
 import { AnimatedHeading, RotatingWords } from "@/components/animations/AnimatedText";
 import { HeroArt } from "./HeroArt";
@@ -57,6 +58,9 @@ export function Hero() {
           <motion.div {...rise(0.25)} className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-4">
             <Link
               href={routes.assistant}
+              onClick={(e) => {
+                if (openChat()) e.preventDefault(); // the panel opened over this page
+              }}
               className="group relative inline-flex min-h-14 items-center justify-center gap-3 overflow-hidden rounded-2xl bg-teal px-7 text-[17px] font-semibold text-white shadow-[0_10px_24px_-12px_rgb(23_111_101/0.7)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-teal-600 hover:shadow-[0_18px_32px_-14px_rgb(23_111_101/0.75)] active:translate-y-0"
             >
               <span
