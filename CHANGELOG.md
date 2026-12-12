@@ -16,6 +16,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Demo gate: `scripts/demo_local.ps1` runs the API and frontend with Wi-Fi off (MOCK seed library by default; `-Model` uses the local classifier and Whisper). `-Check` runs the 4 demo journeys in `api/tests/test_e2e_demo.py` against the running API.
 
+### Changed (12 Dec 2026, before merge)
+- Bump allowlist and links-to-library migrations **applied** to Supabase on 12 Dec 2026. A live read-only check confirmed 17 links come from library rows, Instagram and TikTok come back "not yet verified", and all 12 gateway events are on the allowlist.
+- Chat runs one turn per session at a time. A second send gets "still answering" plus the emergency numbers; a crisis message never waits.
+- The LLM reflection must be formal (আপনি/apni) and in the language of her story, otherwise the template sentence is used.
+- The coach's punish, confront and delete suggestions now open with a warm sentence (bn + en).
+- The reply eval has an `--mode agent` option. Both modes score 9.97/10 on 36 fictional cases (internal check, not clinical). Two-person rating is set up.
+- `data/legal/` is git-ignored again, and `docs/DEMO_RUNBOOK.md` is added for 14 Dec.
+
 ### Added (A1 case-file offer, 12 Dec 2026)
 - At the end of the story-first flow (plan → legal options → complaint question), Bondhu offers "Shall I help you build your case file?" as a quick reply (`casefile`). "Yes" emits a `tool_call` with `tool: "casefile"`, and the frontend opens the case file with `/api/case/build`. Works the same in agent and template mode.
 
