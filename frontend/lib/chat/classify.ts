@@ -1,4 +1,5 @@
 import type { AbuseType, ClassifyResult } from "./types";
+import { API_HEADERS } from "../api/headers.ts";
 
 /**
  * Sign-type suggestions. The classifier is an assistant, not an authority: the visitor always
@@ -56,7 +57,7 @@ export async function classifyRemote(url: string, scrubbedText: string, timeoutM
   try {
     const res = await fetcher(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...API_HEADERS },
       body: JSON.stringify({ text: scrubbedText }),
       signal: ctrl.signal,
       cache: "no-store",

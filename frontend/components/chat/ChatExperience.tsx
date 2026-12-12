@@ -33,10 +33,8 @@ import { AnswersLine, ClassifyCard, LawCards, PlanDashboard, StepIndicator } fro
 import type { ToolProps } from "./tools/types";
 import { fetchLaws } from "@/lib/chat/laws";
 
-/** Optional ML service (ARCHITECTURE.md §6). When unset, everything runs on the device. */
-const CLASSIFIER_URL = process.env.NEXT_PUBLIC_CLASSIFIER_URL || "";
-/** Optional gateway for sourced law rows (/api/plan). When unset, no law card is shown. */
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
+/** ML service through the same-origin /api rewrite (ARCHITECTURE.md §6). On failure or offline, the device classifies. */
+const CLASSIFIER_URL = "/api/classify";
 
 /* ------------------------------------------------------------------ lazy tools */
 
@@ -185,8 +183,8 @@ export function ChatExperience() {
     later(() => dispatch({ type: "bondhu", text: ui.recsTitle, card: "recs", now: now() }), 500);
     later(() => dispatch({ type: "bondhu", text: say.free, now: now() }), 900);
     const run = ++lawsRun.current;
-    if (API_URL && types.length) {
-      fetchLaws(API_URL, types, state.ctx).then((laws) => {
+    if (types.length) {
+      fetchLaws("", types, state.ctx).then((laws) => {
         if (run === lawsRun.current && laws.length) dispatch({ type: "bondhu", text: say.lawsIntro, card: "laws", laws, now: now() });
       });
     }

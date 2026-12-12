@@ -11,9 +11,11 @@ npm test             # unit tests for the safety rules (Node 22.18+)
 npm run build && npm start
 ```
 
-**API base:** `http://127.0.0.1:8081` by default (`lib/api/client.ts`). Override with `NEXT_PUBLIC_API_URL`, which is
-read at **build** time. Use `127.0.0.1`, not `localhost`: on Windows, Docker/WSL can listen on `[::1]:8081`, and
-`localhost` then reaches that server instead of ours (every call 404s). If `.env.local` says `localhost:8081`, change it.
+**API base:** the browser calls its own site (`/api/...`). `next.config.ts` forwards `/api/*` to the API on the server
+side, `http://127.0.0.1:8081` by default (override with `API_ORIGIN`, read at build time for the rewrite).
+`app/api/chat/route.ts` pipes the chat stream itself, because the rewrite's gzip would hold the stream until it ends.
+Every call sends `ngrok-skip-browser-warning: 1`, so an ngrok tunnel never answers with its warning page
+(docs/LOCAL_DEPLOY.md). Use `127.0.0.1`, not `localhost`, for `API_ORIGIN`: Docker/WSL can listen on `[::1]:8081`.
 
 ---
 

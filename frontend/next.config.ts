@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
 
+// The API is reached only through this server (127.0.0.1, never the LAN or a tunnel); the browser calls same-origin /api/*.
+const API_ORIGIN = (process.env.API_ORIGIN || "http://127.0.0.1:8081").replace(/\/+$/, "");
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  // the external rewrite pipes the upstream response, so the SSE chat streams through unbuffered
+  rewrites: async () => [{ source: "/api/:path*", destination: `${API_ORIGIN}/api/:path*` }],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
