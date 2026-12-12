@@ -71,6 +71,10 @@ PLATFORM_TIPS = {
                 "TikTok: copy the video link and screenshot it with the account name."),
 }
 
+UNVERIFIED_GUIDE = B("ডিজিটাল প্রমাণ আদালতে কীভাবে জমা দিতে হয়, তা একজন আইনজীবীর কাছে নিশ্চিত করুন (এখনো যাচাই করা হয়নি)।",
+                     "Confirm with a lawyer how digital evidence is submitted in court (not yet verified).")
+
+
 def evidence_source(lib) -> dict | None:
     """The library's Evidence Act row (s65A–65B, procedure): its source and check date back the quotes."""
     r = next((r for r in lib["laws"] if r["law_name"].startswith("Evidence Act") and L.kind(r) == "procedure"), None)
@@ -84,8 +88,11 @@ def evidence_log(items: list[dict], lib) -> dict:
     # hash of the canonical log: any later change to a row (or its order) changes it
     log_hash = hashlib.sha256(json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     plats = sorted({x["platform"].lower() for x in items} & PLATFORM_TIPS.keys())
-    return {"log": {"rows": rows, "logHash": log_hash}, "legalNote": LEGAL_NOTE, "certificateGuide": CERTIFICATE_GUIDE,
-            "quotes": QUOTES, "law": evidence_source(lib), "captureTips": CAPTURE_TIPS + [PLATFORM_TIPS[p] for p in plats],
+    law = evidence_source(lib)
+    backed = bool(law and law["status"] == "general")  # the library row is the switch: a rejected row hides the quotes
+    return {"log": {"rows": rows, "logHash": log_hash}, "legalNote": LEGAL_NOTE,
+            "certificateGuide": CERTIFICATE_GUIDE if backed else UNVERIFIED_GUIDE,
+            "quotes": QUOTES if backed else [], "law": law, "captureTips": CAPTURE_TIPS + [PLATFORM_TIPS[p] for p in plats],
             "reviewStatus": "needs_human_review"}
 
 

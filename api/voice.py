@@ -16,6 +16,7 @@ MOCK = {"transcript": "amar chobi diye taka chaitese", "language": "banglish", "
 MAX_SECONDS = 180  # longer recordings are cut: a story, not a meeting
 _model = None
 _lock = threading.Lock()
+_slots = threading.BoundedSemaphore(int(env("VOICE_CONCURRENCY") or 2))
 
 
 class Unavailable(Exception):
@@ -50,12 +51,34 @@ def transcribe(audio: bytes, lang: str | None = None) -> dict:
     if provider() == "off":
         raise Unavailable("voice input is switched off on this server")
     m = model()  # Unavailable before any decoding work
-    from faster_whisper import decode_audio
+    if not _slots.acquire(blocking=False):  # CPU Whisper shares the request threads: never let it crowd out crisis replies
+        raise Unavailable("voice is busy")
     try:
-        pcm = decode_audio(io.BytesIO(audio))  # 16 kHz mono float32, in memory
+        pcm = decode(audio)
+        segs, info = m.transcribe(pcm, language=lang, beam_size=1, vad_filter=True, condition_on_previous_text=False)
+        text = " ".join(s.text.strip() for s in segs).strip()
+    finally:
+        _slots.release()
+    return {"transcript": text[:2000], "language": info.language or "unknown", "durationMs": int(len(pcm) / 16)}
+
+
+def decode(audio: bytes):
+    """16 kHz mono float32 in memory, stopping at MAX_SECONDS: a small low-bitrate file can hold hours of audio."""
+    import av
+    import numpy as np
+    cap, chunks, n = 16000 * MAX_SECONDS, [], 0
+    try:
+        with av.open(io.BytesIO(audio)) as c:
+            rs = av.AudioResampler(format="s16", layout="mono", rate=16000)
+            for frame in c.decode(audio=0):
+                for f in rs.resample(frame):
+                    a = f.to_ndarray().reshape(-1)
+                    chunks.append(a)
+                    n += len(a)
+                if n >= cap:
+                    break
     except Exception as e:  # noqa: BLE001 - not audio, or a codec PyAV cannot read
         raise ValueError("audio could not be decoded") from e
-    pcm = pcm[: 16000 * MAX_SECONDS]
-    segs, info = m.transcribe(pcm, language=lang, beam_size=1, vad_filter=True, condition_on_previous_text=False)
-    text = " ".join(s.text.strip() for s in segs).strip()
-    return {"transcript": text[:2000], "language": info.language or "unknown", "durationMs": int(len(pcm) / 16)}
+    if not chunks:
+        raise ValueError("no audio")
+    return (np.concatenate(chunks)[:cap].astype(np.float32) / 32768.0)

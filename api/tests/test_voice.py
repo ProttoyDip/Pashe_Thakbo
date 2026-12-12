@@ -80,3 +80,28 @@ def test_voice_scripts_crisis_lines_trip_the_check():
     assert len(clips) == 10
     for c in clips:
         assert bool(safety.danger(c["text"])) == c["crisis"], c["id"]
+
+
+def _wav(seconds: float) -> bytes:
+    import io as _io
+    import wave
+    b = _io.BytesIO()
+    with wave.open(b, "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(16000)
+        w.writeframes(b"\x00\x01" * int(16000 * seconds))
+    return b.getvalue()
+
+
+def test_decode_stops_at_max_seconds(monkeypatch):
+    pytest.importorskip("av")
+    monkeypatch.setattr(voice, "MAX_SECONDS", 2)
+    assert len(voice.decode(_wav(5))) == 2 * 16000  # long audio is cut while decoding, not after
+
+
+def test_voice_busy_is_unavailable_not_a_queue(monkeypatch):
+    import threading
+    monkeypatch.setattr(voice, "model", lambda: object())
+    monkeypatch.setattr(voice, "_slots", threading.BoundedSemaphore(1))
+    voice._slots.acquire()
+    with pytest.raises(voice.Unavailable):
+        voice.transcribe(_wav(1))

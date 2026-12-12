@@ -337,3 +337,12 @@ def test_voice_rejects_oversized_before_parsing(client):
     assert r.status_code == 413 and r.json()["detail"]["services"]
     from starlette.formparsers import MultiPartParser
     assert MultiPartParser.spool_max_size > voice.MAX_BYTES + 64 * 1024  # an allowed upload never spools to disk
+
+
+def test_evidence_quotes_only_with_active_library_row():
+    lib = modes.L.load(offline=True)
+    item = {"kind": "screenshot", "sha256": "a" * 64, "capturedAt": "2026-12-11T09:00:00Z", "platform": "Facebook"}
+    assert modes.evidence_log([item], lib)["quotes"]
+    gone = {**lib, "laws": [r for r in lib["laws"] if not r["law_name"].startswith("Evidence Act")]}
+    out = modes.evidence_log([item], gone)
+    assert out["quotes"] == [] and out["law"] is None and "lawyer" in out["certificateGuide"]["en"]
