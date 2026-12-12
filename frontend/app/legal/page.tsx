@@ -1,10 +1,8 @@
-import type { Metadata } from "next";
-import { LegalScreen } from "@/components/agent/LegalScreen";
+import { LegalExperience } from "@/components/legal/LegalExperience";
+import { getLegalLibrary } from "@/lib/legal/library";
 
-// Neutral title on purpose (DESIGN.md §10).
-export const metadata: Metadata = { title: "Pashe Thakbo" };
-
-/** Law & Rights from the API library (/api/legal/entries, /api/legal/services, /api/plan). */
-export default function Page() {
-  return <LegalScreen />;
+/** Law & Rights — legal content is fetched on the server from the verified library. */
+export default async function LegalPage() {
+  const library = await getLegalLibrary();
+  return <LegalExperience library={library} />;
 }
