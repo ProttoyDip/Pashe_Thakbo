@@ -6,7 +6,7 @@ import { useState } from "react";
 import { dangerOf, postJSON, type Danger, type S } from "@/lib/api/client";
 import { setMemory, useMemory } from "@/lib/api/memory";
 import { platforms } from "@/lib/evidence/content";
-import { bi, btn, btnGhost, Busy, card, CrisisScreen, field, Page, Refusal, ReviewBadge, SourceLink, tx, useLang, useT } from "./ui";
+import { bi, btn, btnGhost, Busy, card, CrisisScreen, field, Hash, Page, Refusal, ReviewBadge, SourceLink, tx, useLang, useT } from "./ui";
 import { digits } from "@/lib/i18n/digits";
 
 type Item = S["EvidenceItem"];
@@ -99,8 +99,8 @@ export function EvidenceScreen() {
     <Page
       title={bi("প্রমাণের তালিকা", "Evidence log")}
       intro={bi(
-        "ফাইল বেছে নিন। আপনার ফোনেই প্রতিটি ফাইলের একটি আঙুলের ছাপ (SHA-256) তৈরি হবে। ফাইলটি কখনো আপনার ফোন ছেড়ে যায় না — শুধু তারিখ, প্ল্যাটফর্ম আর ছাপটি পাঠানো হয়।",
-        "Pick your files. A fingerprint (SHA-256) of each file is made on your phone. The file itself never leaves your phone: only the date, platform and fingerprint are sent.",
+        "ফাইল আপনার ফোন থেকে কোথাও যায় না। শুধু তারিখ, প্ল্যাটফর্ম আর ডিজিটাল ছাপ (SHA-256) তালিকা বানাতে আমাদের সার্ভারে যায়; তালিকাটি আপনাকে ফেরত দেওয়া হয়, কিছুই রাখা হয় না।",
+        "The file never leaves your phone. Only its date, platform and fingerprint (SHA-256) go to our server to build your list; it's sent back to you and nothing is saved.",
       )}
     >
       <div className="mt-3 flex items-start gap-2 rounded-2xl bg-mint p-3 text-[15px] text-heading">
@@ -120,7 +120,7 @@ export function EvidenceScreen() {
           {evidence.map((it, i) => (
             <li key={`${it.sha256}-${i}`} className="rounded-2xl border border-line bg-white p-3">
               <div className="flex items-center justify-between gap-2">
-                <p className="font-mono text-[13px] text-muted">{digits(i + 1, lang)}. {it.sha256.slice(0, 16)}…</p>
+                <p className="font-mono text-[13px] text-muted">{digits(i + 1, lang)}. <Hash value={it.sha256} short /></p>
                 <button type="button" className="inline-flex size-11 items-center justify-center text-muted" aria-label={t(bi("সরান", "Remove"))} onClick={() => { setOut(null); setMemory({ evidence: evidence.filter((_, j) => j !== i) }); }}>
                   <Trash2 className="size-4" aria-hidden="true" />
                 </button>
