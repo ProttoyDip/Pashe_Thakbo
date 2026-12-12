@@ -1019,8 +1019,11 @@ def complaint_draft(body: ComplaintIn, request: Request):
     return agent.complaint(lib(), body.abuseCode, body.facts.model_dump(by_alias=True))
 
 
-@app.delete("/api/session/{session_id}", status_code=204)
-def delete_session(session_id: str = Path(pattern=SID)):
+@app.delete("/api/session/{session_id}", status_code=204, responses={429: REFUSALS[429]})
+def delete_session(request: Request, session_id: str = Path(pattern=SID)):
+    """Delete chat: the server forgets the session now. 204 whether or not the id existed (no oracle for which ids
+    are live); the id and any content are never logged."""
+    rate_limit("delete", limits.client_ip(request))
     agent.forget(session_id)  # sessions live in memory only
     return Response(status_code=204)
 

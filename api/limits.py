@@ -6,6 +6,7 @@ Per minute, from the environment (default):
   RL_CLASSIFY (30)      per IP
   RL_COMPLAINT (5)      per IP
   RL_SESSION (10)       new sessions per IP
+  RL_DELETE (30)        "Delete chat" calls per IP
   RL_LLM_GLOBAL (60)    LLM turns for everyone (spend cap); past it the template answers, nobody is refused
   RL_BUMP_GLOBAL (300)  anonymous count calls per event name; past it the count is skipped
 No global cap on new sessions: one client could use it to lock everyone out. A flood only evicts the oldest
@@ -26,7 +27,7 @@ from collections import deque
 
 WINDOW = 60
 SWEEP_EVERY = 30  # seconds between drops of idle keys
-DEFAULTS = {"chat": 20, "story": 20, "classify": 30, "complaint": 5, "session": 10, "voice": 10, "evidence": 20, "bystander": 20, "coach": 30, "case": 10, "llm_global": 60,
+DEFAULTS = {"chat": 20, "story": 20, "classify": 30, "complaint": 5, "session": 10, "delete": 30, "voice": 10, "evidence": 20, "bystander": 20, "coach": 30, "case": 10, "llm_global": 60,
             "bump_global": 300}
 MESSAGE = {"bn": "অল্প সময়ে অনেকগুলো অনুরোধ এসেছে। এক মিনিট অপেক্ষা করে আবার চেষ্টা করুন। আপনি বিপদে থাকলে নিচের নম্বরে এখনই ফোন করুন।",
            "en": "Too many requests in a short time. Please wait a minute and try again. If you are in danger, call a number below now."}

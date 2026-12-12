@@ -486,3 +486,34 @@ def test_one_chat_turn_per_session_but_crisis_never_waits():
     lock.release()
     ok = list(agent.chat_stream(body("what can I do"), True, lambda t: None))
     assert ok[-1]["type"] == "done" and any(e["type"] == "token" for e in ok) and not lock.locked()
+
+
+def test_delete_chat_forgets_now_takes_the_turn_lock_and_never_logs(client, caplog):
+    import logging
+    import threading
+    import time
+    caplog.set_level(logging.DEBUG)
+    sid = new_sid(client)
+    agent.SESSIONS[sid]["history"].append({"role": "user", "content": "private words"})
+    s = agent.SESSIONS[sid]
+    lock = s.setdefault("lock", threading.Lock())
+    lock.acquire()  # a turn of this session is still streaming
+    t = threading.Timer(0.3, lock.release)
+    t.start()
+    t0 = time.time()
+    assert client.delete(f"/api/session/{sid}").status_code == 204
+    assert time.time() - t0 >= 0.25  # waited for the running turn before wiping
+    assert sid not in agent.SESSIONS and s == {}
+    gone = client.post("/api/chat", json={"sessionId": sid, "age": "adult", "message": "hello"})
+    assert gone.status_code == 404 and gone.json()["detail"]["code"] == "session_unknown"
+    server = " ".join(r.getMessage() for r in caplog.records if not r.name.startswith("httpx"))  # httpx = the test client
+    assert sid not in server and "private words" not in server
+    assert client.delete("/api/session/" + "b" * 32).status_code == 204  # unknown id: same answer
+
+
+def test_delete_chat_is_rate_limited_but_crisis_is_not(client, monkeypatch):
+    monkeypatch.setenv("RL_DELETE", "2")
+    codes = [client.delete("/api/session/" + "c" * 32).status_code for _ in range(3)]
+    assert codes == [204, 204, 429]
+    r = client.post("/api/chat", json={"age": "adult", "message": "I want to kill myself"})
+    assert r.status_code == 200 and '"danger"' in r.text

@@ -645,6 +645,10 @@ paths:
   /api/session/{session_id}:
     delete:
       summary: Delete Session
+      description: 'Delete chat: the server forgets the session now. 204 whether or
+        not the id existed (no oracle for which ids
+
+        are live); the id and any content are never logged.'
       operationId: delete_session_api_session__session_id__delete
       parameters:
       - name: session_id
@@ -657,6 +661,17 @@ paths:
       responses:
         '204':
           description: Successful Response
+        '429':
+          description: Rate limited
+          headers:
+            Retry-After:
+              description: Seconds to wait
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
         '422':
           description: Validation Error
           content:
