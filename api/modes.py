@@ -89,7 +89,7 @@ def evidence_log(items: list[dict], lib) -> dict:
             for i, x in enumerate(items)]
     # hash of the canonical log: any later change to a row (or its order) changes it
     log_hash = hashlib.sha256(json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    plats = sorted({x["platform"].lower() for x in items} & PLATFORM_TIPS.keys())
+    plats = sorted({x["platform"].strip().lower() for x in items} & PLATFORM_TIPS.keys())
     law = evidence_source(lib)
     backed = bool(law and law["status"] == "general")  # the library row is the switch: a rejected row hides the quotes
     return {"log": {"rows": rows, "logHash": log_hash}, "legalNote": LEGAL_NOTE,

@@ -373,3 +373,10 @@ def test_case_file_orders_by_instant_and_keeps_the_raw_strings(client):
     assert [t["when"] for t in cf["timeline"]] == [earlier, later]  # string order would put Z first
     r = client.post("/api/case/build", json={"sessionId": sid, "abuseCode": "hacked", "evidence": [item("2026-12-12T9")]})
     assert r.status_code == 422
+
+
+def test_platform_tips_match_with_spaces_and_case():
+    from api import modes
+    item = {"kind": "screenshot", "sha256": "b" * 64, "capturedAt": "2026-12-12T09:00:00Z", "platform": " Facebook "}
+    out = modes.evidence_log([item], modes.L.load(offline=True))
+    assert modes.PLATFORM_TIPS["facebook"] in out["captureTips"]
