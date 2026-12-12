@@ -9,12 +9,15 @@ import { Scene3D } from "@/components/media/Scene3D";
 import { useFinePointer } from "@/hooks/useFinePointer";
 import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
 import { emergencyContacts } from "@/lib/emergency";
+import { digits } from "@/lib/i18n/digits";
+import { useLang } from "./shared";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
 /** Hero: plain-language intro + a 3D, pointer-parallax illustration (decorative only — no legal content in 3D). */
 export function LegalHero() {
   const t = useTranslations("legalPage");
+  const lang = useLang();
   const te = useTranslations("emergencyNumbers");
   const reduce = useReducedMotionSafe();
   const fine = useFinePointer();
@@ -69,7 +72,7 @@ export function LegalHero() {
                 <li key={c.id}>
                   <a href={`tel:${c.tel}`} title={te(c.id)} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-white px-3.5 text-[14px] font-bold text-heading hover:border-teal">
                     <Phone className="size-3.5 text-teal" aria-hidden="true" />
-                    {c.display}
+                    {digits(c.display, lang)}
                   </a>
                 </li>
               ))}

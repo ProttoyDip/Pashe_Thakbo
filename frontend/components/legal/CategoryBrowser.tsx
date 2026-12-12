@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { isPublishable, type LegalEntry } from "@/lib/legal/types";
 import { categoryIds, type CategoryId } from "@/lib/legal/topics";
@@ -15,7 +15,6 @@ const ease = [0.22, 1, 0.36, 1] as const;
  */
 export function CategoryBrowser({ entries }: { entries: LegalEntry[] }) {
   const t = useTranslations("legalPage");
-  const num = new Intl.NumberFormat(useLocale() === "bn" ? "bn-BD" : "en");
   const [cat, setCat] = useState<CategoryId>("privacy");
   const inCat = entries.filter((e) => e.categoryId === cat);
   const verifiedCount = inCat.filter(isPublishable).length;
@@ -62,7 +61,7 @@ export function CategoryBrowser({ entries }: { entries: LegalEntry[] }) {
               <div>
                 <span className="mx-auto grid size-10 place-items-center rounded-full bg-white/15 text-[18px] font-bold text-sun">{t(`categories.items.${cat}.letter`)}</span>
                 <p className="mt-2 text-[14.5px] font-bold leading-snug">{t(`categories.items.${cat}.title`)}</p>
-                <p className="mt-1 text-[11.5px] text-mint">{t("categories.count", { n: num.format(verifiedCount) })}</p>
+                <p className="mt-1 text-[11.5px] text-mint">{t("categories.count", { n: verifiedCount })}</p>
               </div>
             </motion.div>
             {subs.map((s, i) => {
@@ -92,7 +91,7 @@ export function CategoryBrowser({ entries }: { entries: LegalEntry[] }) {
           <div className="mt-6 md:hidden">
             <div className="rounded-3xl bg-teal p-4 text-center text-white">
               <p className="text-[16px] font-bold">{t(`categories.items.${cat}.title`)}</p>
-              <p className="text-[12px] text-mint">{t("categories.count", { n: num.format(verifiedCount) })}</p>
+              <p className="text-[12px] text-mint">{t("categories.count", { n: verifiedCount })}</p>
             </div>
             <p className="mt-4 text-[13px] font-semibold text-muted">{t("categories.subtopics")}</p>
             <ul className="mt-2 grid gap-2">

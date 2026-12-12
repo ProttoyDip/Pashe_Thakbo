@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { isPublishable, shownStatus, type LegalService } from "@/lib/legal/types";
+import { digits } from "@/lib/i18n/digits";
 import { ReviewNotice, SectionHeading, SourceChips, StatusBadge, useLang } from "./shared";
 
 /** Legal aid cards. Phone numbers, websites and hours come only from verified database rows. */
@@ -36,7 +37,7 @@ function ServiceCard({ id, name, svc }: { id: string; name: string; svc?: LegalS
               <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5">
               {svc.phone && (
                 <a href={`tel:${svc.phone.replace(/[^\d+]/g, "")}`} className="flex items-center gap-1.5 font-bold text-teal hover:underline">
-                  <Phone className="size-4" aria-hidden="true" /> {svc.phone}
+                  <Phone className="size-4" aria-hidden="true" /> {digits(svc.phone, lang)}
                 </a>
               )}
               {svc.email && (
