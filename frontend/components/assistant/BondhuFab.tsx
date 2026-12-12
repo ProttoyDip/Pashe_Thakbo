@@ -6,8 +6,13 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { CrisisScreen } from "@/components/agent/ui";
+import { StoryHome, useChat } from "@/components/agent/StoryHome";
+import { Sheet } from "@/components/chat/Overlays";
+import { QuickExitButton } from "@/components/layout/QuickExit";
 import { useFinePointer } from "@/hooks/useFinePointer";
 import { useIsCrisisScreen } from "@/hooks/useIsCrisisScreen";
+import { setChat } from "@/lib/chat/conversation";
 import { routes } from "@/lib/routes";
 import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
 
@@ -18,9 +23,30 @@ const EDGE = 8;
 /** Where the visitor dropped Bondhu — kept in memory for the visit (survives page changes, not reloads). */
 const saved = { x: 0, y: 0 };
 
+/** True while a text field has focus on a touch screen: the on-screen keyboard is up. */
+function useTyping() {
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    if (!window.matchMedia("(pointer: coarse)").matches) return;
+    const check = () => {
+      const el = document.activeElement as HTMLElement | null;
+      const type = el instanceof HTMLInputElement ? el.type : "";
+      setTyping(!!el && (el.isContentEditable || el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "file", "range"].includes(type))));
+    };
+    const later = () => setTimeout(check, 0);
+    document.addEventListener("focusin", check);
+    document.addEventListener("focusout", later);
+    return () => {
+      document.removeEventListener("focusin", check);
+      document.removeEventListener("focusout", later);
+    };
+  }, []);
+  return typing;
+}
+
 /**
- * Bondhu: tap → chat; hold 1 s → emergency screen. It never calls or messages anyone.
- * Keyboard: Enter/Space opens chat; a visible "Emergency help" link appears on focus.
+ * Bondhu: tap → the chat panel over the page (the same conversation as /assistant); hold 1 s → emergency screen.
+ * It never calls or messages anyone. Keyboard: Enter/Space opens the chat; a visible "Emergency help" link appears on focus.
  */
 export function BondhuFab() {
   const t = useTranslations("bondhu");
@@ -29,6 +55,27 @@ export function BondhuFab() {
   const reduce = useReducedMotionSafe() ?? false;
   const fine = useFinePointer();
   const still = useIsCrisisScreen() || reduce;
+  const typing = useTyping();
+  const { danger } = useChat();
+  const [open, setOpen] = useState(false);
+  const [openedAt, setOpenedAt] = useState(pathname);
+  // following a link out of the panel closes it; the conversation stays
+  if (open && openedAt !== pathname) setOpen(false);
+  const openPanel = () => {
+    setOpenedAt(pathname);
+    setOpen(true);
+  };
+
+  // "এখন সাহায্য চাই" and other chat links ask for the panel (lib/chat/conversation.ts openChat)
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      e.preventDefault();
+      setOpenedAt(window.location.pathname);
+      setOpen(true);
+    };
+    window.addEventListener("bondhu:open", onOpen);
+    return () => window.removeEventListener("bondhu:open", onOpen);
+  }, []);
 
   const [progress, setProgress] = useState(0);
   const holdStart = useRef<number | null>(null);
@@ -175,7 +222,7 @@ export function BondhuFab() {
     reset();
     setDragging(false);
     if (moved) return; // it was a drag, not a tap
-    if (started !== null && !fired.current) router.push(routes.assistant);
+    if (started !== null && !fired.current) openPanel();
   };
 
   // keyboard: arrow keys move Bondhu when it has focus
@@ -190,7 +237,7 @@ export function BondhuFab() {
 
   // Keyboard activation (detail === 0) opens chat; pointer clicks are handled above.
   const onClick = (e: MouseEvent<HTMLButtonElement>) => {
-    if (e.detail === 0) router.push(routes.assistant);
+    if (e.detail === 0) openPanel();
   };
 
   const holding = progress > 0;
@@ -198,7 +245,16 @@ export function BondhuFab() {
   // already in the chat — the floating shortcut would only duplicate it
   if (pathname === routes.assistant) return null;
   return (
-    <motion.div style={{ x: posX, y: posY }} className="group/bondhu fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2 sm:bottom-6 sm:right-6">
+    <>
+    {/* outside the moving wrapper: a transformed parent would trap these fixed layers */}
+    {danger && <CrisisScreen danger={danger} onClose={() => setChat({ danger: null })} />}
+    <Sheet open={open && !danger} onClose={() => setOpen(false)} title={t("panelTitle")} wide bare actions={<QuickExitButton />}>
+      <StoryHome panel />
+    </Sheet>
+    <motion.div
+      style={{ x: posX, y: posY, bottom: "calc(1rem + env(safe-area-inset-bottom))", right: "calc(1rem + env(safe-area-inset-right))" }}
+      className={`group/bondhu fixed z-40 flex flex-col items-end gap-2 ${typing || open ? "hidden" : ""}`}
+    >
       <Link
         href={routes.emergency}
         className="pointer-events-none flex translate-y-1 items-center gap-1.5 rounded-full bg-teal-dark px-4 py-2 text-[14px] font-semibold text-white opacity-0 shadow-lift transition focus:pointer-events-auto focus:translate-y-0 focus:opacity-100 group-focus-within/bondhu:pointer-events-auto group-focus-within/bondhu:translate-y-0 group-focus-within/bondhu:opacity-100"
@@ -233,10 +289,10 @@ export function BondhuFab() {
         onContextMenu={(e) => e.preventDefault()}
         animate={still || dragging ? { y: 0, scale: dragging ? 1.08 : 1 } : { y: [0, -5, 0], scale: 1 }}
         transition={still || dragging ? { duration: 0.15 } : { duration: 4, repeat: Infinity, ease: "easeInOut" }}
-        className={`relative grid size-17 touch-none select-none place-items-center rounded-full outline-offset-4 [-webkit-touch-callout:none] ${dragging ? "cursor-grabbing" : "cursor-grab"}`}
+        className={`relative grid size-12 touch-none select-none place-items-center rounded-full outline-offset-4 [-webkit-touch-callout:none] ${dragging ? "cursor-grabbing" : "cursor-grab"}`}
       >
         {/* hold progress ring */}
-        <svg viewBox="0 0 76 76" className="absolute -inset-1 size-19 -rotate-90" aria-hidden="true">
+        <svg viewBox="0 0 76 76" className="absolute -inset-1 size-14 -rotate-90" aria-hidden="true">
           <circle cx="38" cy="38" r="34" fill="none" stroke="rgb(23 111 101 / 0.15)" strokeWidth="4" />
           <circle
             cx="38"
@@ -252,13 +308,13 @@ export function BondhuFab() {
         </svg>
         {/* face */}
         <span
-          className="relative grid size-15 place-items-center rounded-full ring-[3px] ring-white shadow-[0_12px_26px_-10px_rgb(22_75_73/0.8),inset_0_-4px_0_rgb(0_0_0/0.15)] transition-colors duration-200"
+          className="relative grid size-11 place-items-center rounded-full ring-2 ring-white shadow-[0_12px_26px_-10px_rgb(22_75_73/0.8),inset_0_-4px_0_rgb(0_0_0/0.15)] transition-colors duration-200"
           style={{ background: holding ? `color-mix(in srgb, #c62828 ${Math.round(progress * 100)}%, #164b49)` : "#164b49" }}
         >
-          <span className="absolute left-2.25 top-2.25 size-3 rounded-full bg-white/15" aria-hidden="true" />
-          <span className="flex gap-2.25" aria-hidden="true">
+          <span className="absolute left-1.5 top-1.5 size-2 rounded-full bg-white/15" aria-hidden="true" />
+          <span className="flex gap-1.5" aria-hidden="true">
             {[0, 1].map((i) => (
-              <span key={i} className="relative grid h-4.25 w-3.25 place-items-center">
+              <span key={i} className="relative grid h-3 w-2.5 place-items-center">
                 {/* open eye: white with a pupil that follows the cursor */}
                 <motion.span
                   className="absolute inset-0 grid place-items-center rounded-full bg-white"
@@ -266,12 +322,12 @@ export function BondhuFab() {
                   animate={{ scaleY: closed ? 0.1 : 1, opacity: closed ? 0 : 1 }}
                   transition={{ duration: 0.25, ease: "easeInOut" }}
                 >
-                  <motion.span className="block size-1.5 rounded-full bg-teal-dark" style={{ x: eyeX, y: eyeY }} />
+                  <motion.span className="block size-1 rounded-full bg-teal-dark" style={{ x: eyeX, y: eyeY }} />
                 </motion.span>
                 {/* closed, content eye: a soft upward curve */}
                 <motion.svg
                   viewBox="0 0 14 8"
-                  className="absolute left-1/2 top-1/2 w-3.5 -translate-x-1/2 -translate-y-1/2"
+                  className="absolute left-1/2 top-1/2 w-2.5 -translate-x-1/2 -translate-y-1/2"
                   initial={false}
                   animate={{ opacity: closed ? 1 : 0, scaleY: closed ? 1 : 0.3 }}
                   transition={{ duration: 0.25, delay: closed ? 0.15 : 0 }}
@@ -281,11 +337,12 @@ export function BondhuFab() {
               </span>
             ))}
           </span>
-          <span className="absolute bottom-3.25 h-1.25 w-3.5 rounded-b-full border-2 border-t-0 border-white/85" aria-hidden="true" />
-          <span className="absolute bottom-4 left-3 size-1.5 rounded-full bg-coral/70" aria-hidden="true" />
-          <span className="absolute bottom-4 right-3 size-1.5 rounded-full bg-coral/70" aria-hidden="true" />
+          <span className="absolute bottom-2.5 h-1 w-2.5 rounded-b-full border-[1.5px] border-t-0 border-white/85" aria-hidden="true" />
+          <span className="absolute bottom-3 left-2 size-1 rounded-full bg-coral/70" aria-hidden="true" />
+          <span className="absolute bottom-3 right-2 size-1 rounded-full bg-coral/70" aria-hidden="true" />
         </span>
       </motion.button>
     </motion.div>
+    </>
   );
 }

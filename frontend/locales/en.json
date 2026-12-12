@@ -148,7 +148,8 @@
     "label": "Talk to Bondhu",
     "hint": "Tap to open the chat. Hold for 1 second to open emergency help. You can also drag it elsewhere.",
     "holding": "Opening emergency help…",
-    "emergency": "Emergency help"
+    "emergency": "Emergency help",
+    "panelTitle": "Talk to Bondhu"
   },
   "pending": {
     "badge": "In progress",
