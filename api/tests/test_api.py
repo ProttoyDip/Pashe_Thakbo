@@ -421,3 +421,20 @@ def test_guard_never_strips_emergency_numbers(client, monkeypatch):
 def test_malformed_json_crisis_still_gets_danger_reply(client):
     r = client.post("/api/chat", content=b'{"message": "I want to kill myself", ', headers={"content-type": "application/json"})
     assert r.status_code == 200 and '"danger"' in r.text
+
+
+def test_one_chat_turn_per_session_but_crisis_never_waits():
+    import threading
+    from types import SimpleNamespace as NS
+    sid = done_session()
+    body = lambda m: NS(message=m, safety=None, sessionId=sid, who="self", age="adult", gender=None,  # noqa: E731
+                        abuseCode="hacked", quickReply=None)
+    lock = agent.SESSIONS[sid].setdefault("lock", threading.Lock())
+    lock.acquire()  # another turn of this session is still running
+    busy = list(agent.chat_stream(body("what can I do"), True, lambda t: None))
+    assert [e["type"] for e in busy] == ["error", "done"] and busy[0]["message"] == agent.BUSY_MSG and busy[0]["services"]
+    crisis = list(agent.chat_stream(body("I want to kill myself"), True, lambda t: None))
+    assert crisis[0]["type"] == "danger"
+    lock.release()
+    ok = list(agent.chat_stream(body("what can I do"), True, lambda t: None))
+    assert ok[-1]["type"] == "done" and any(e["type"] == "token" for e in ok) and not lock.locked()

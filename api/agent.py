@@ -46,6 +46,8 @@ NOT_ADVICE = {"bn": "কেস কেমন যাবে বা কী শাস
               "en": "I can't tell you how a case will go or what sentence anyone will get; a lawyer can. Here is what the library says:"}
 ERROR_MSG = {"bn": "দুঃখিত, এই উত্তরটি তৈরি করতে সমস্যা হয়েছে। আবার লিখে দেখুন। জরুরি হলে নিচের নম্বরে ফোন করুন।",
              "en": "Sorry, something went wrong with this reply. Please try again. If it is urgent, call a number below."}
+BUSY_MSG = {"bn": "আপনার আগের বার্তার উত্তর এখনো তৈরি হচ্ছে। একটু অপেক্ষা করে আবার পাঠান। জরুরি হলে নিচের নম্বরে ফোন করুন।",
+            "en": "Still answering your last message. Please wait a moment and send again. If it is urgent, call a number below."}
 OPEN = {"bn": "এটা আপনার দোষ নয়। এখন যা করতে পারেন:", "en": "This is not your fault. Here is what you can do now:"}
 LAWS_HEAD = {"bn": "আইন:", "en": "The law:"}
 HELP_HEAD = {"bn": "যোগাযোগ:", "en": "Who can help:"}
@@ -317,13 +319,23 @@ def danger_of(body):
 
 def chat_stream(body, offline: bool, classify):
     """chat_events, but an unexpected error ends the stream with an `error` event (fallback text + emergency
-    numbers) and `done`, never a cut connection."""
+    numbers) and `done`, never a cut connection. One turn per session at a time, so two taps cannot both advance
+    the protocol; a crisis message never waits for the lock."""
+    s = body.sessionId and not danger_of(body) and session(body.sessionId)
+    lock = s.setdefault("lock", threading.Lock()) if s else None
+    if lock and not lock.acquire(blocking=False):
+        yield {"type": "error", "message": BUSY_MSG, "services": emergency(offline, body.age)}
+        yield {"type": "done", "sessionId": body.sessionId, "disclaimer": None}
+        return
     try:
         yield from chat_events(body, offline, classify)
     except Exception as e:  # noqa: BLE001 - the user must always get help numbers
         logging.getLogger("pashe.chat").error("chat turn failed: %s", type(e).__name__)  # never the user's text
         yield {"type": "error", "message": ERROR_MSG, "services": emergency(offline, body.age)}
         yield {"type": "done", "sessionId": body.sessionId, "disclaimer": None}
+    finally:
+        if lock:
+            lock.release()
 
 
 def emergency(offline: bool, age: str, child: bool = False) -> list:
