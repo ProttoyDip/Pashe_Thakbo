@@ -1,14 +1,13 @@
 "use client";
 
-import { FileAudio, Mic, Send, Square } from "lucide-react";
+import { FileAudio, Mic, Send, Square, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { ApiRefusal, dangerOf, getJSON, getSession, postForm, postJSON, postSSE, resetSession, type AbuseCode, type Danger, type S } from "@/lib/api/client";
-import { setMemory, useMemory } from "@/lib/api/memory";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Sheet } from "@/components/chat/Overlays";
+import { ApiRefusal, dangerOf, endServerSession, getJSON, getSession, postForm, postJSON, postSSE, resetSession, type AbuseCode, type S } from "@/lib/api/client";
+import { setMemory, useMemory, wipeMemory } from "@/lib/api/memory";
+import { beginTurn, deleteChat, getChat, getEmptyChat, isCurrent, langOf, quickLabel, setChat, subscribeChat } from "@/lib/chat/conversation";
 import { bi, btn, btnGhost, Busy, card, CrisisScreen, Refusal, ReviewBadge, SourceLink, tx, useLang, useT } from "./ui";
-
-type Msg = { from: "me" | "bondhu"; text: string; sources?: S["SourceEvent"][] };
-type Quick = { question: S["QuickReplyIn"]["question"]; options: S["QuickOption"][] };
 
 const MAX_AUDIO = 10 * 1024 * 1024;
 const TOOL_LINK: Record<string, { href: string; label: S["Bi"] }> = {
@@ -32,61 +31,94 @@ const MORE: { href: string; label: S["Bi"] }[] = [
   { href: "/legal", label: bi("আইন ও অধিকার", "Law and rights") },
 ];
 
-export function StoryHome() {
+/** One horizontally scrolling row of chips (tool links, other help). */
+const chipRow = "-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&>*]:shrink-0 [&>*]:whitespace-nowrap";
+
+export const useChat = () => useSyncExternalStore(subscribeChat, getChat, getEmptyChat);
+
+/**
+ * Talk to Bondhu, story first. The same conversation shows on /assistant and in the floating panel
+ * (`panel`): it lives in this tab's memory (lib/chat/conversation.ts) until Delete, quick exit or closing the tab.
+ */
+export function StoryHome({ panel = false }: { panel?: boolean }) {
   const lang = useLang();
   const t = useT();
   const { ageBand } = useMemory();
-  const [text, setText] = useState("");
-  const [fromVoice, setFromVoice] = useState(false);
-  const [voiceOk, setVoiceOk] = useState(true);
+  const { text, fromVoice, voiceOk, msgs, quick, tools, busy, error, danger, reply, started, cardsOpen, notice, lang: herLang } = useChat();
   const [rec, setRec] = useState<"idle" | "recording" | "sending">("idle");
-  const [msgs, setMsgs] = useState<Msg[]>([]);
-  const [quick, setQuick] = useState<Quick | null>(null);
-  const [tools, setTools] = useState<string[]>([]);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [danger, setDanger] = useState<Danger | null>(null);
-  const [reply, setReply] = useState("");
-  const [started, setStarted] = useState(false);
-  const [cardsOpen, setCardsOpen] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [top, setTop] = useState(56);
   const recorder = useRef<MediaRecorder | null>(null);
+  const logRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const replyRef = useRef<HTMLInputElement>(null);
+  const atBottom = useRef(true);
 
+  // page: the chat bar sits right under the sticky site header, whatever its height
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "nearest" });
-  }, [msgs, quick]);
+    if (panel) return;
+    const h = document.querySelector("header");
+    if (!h) return;
+    const ro = new ResizeObserver(() => setTop(Math.round(h.getBoundingClientRect().height)));
+    ro.observe(h);
+    return () => ro.disconnect();
+  }, [panel]);
 
-  if (danger) return <CrisisScreen danger={danger} onClose={() => setDanger(null)} />;
+  // follow new text only while she is already at the bottom; scrolling up to read stops the follow
+  useEffect(() => {
+    const el = panel ? logRef.current : null;
+    const check = () => {
+      atBottom.current = el
+        ? el.scrollHeight - el.scrollTop - el.clientHeight < 80
+        : window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 160;
+    };
+    const target: HTMLElement | Window = el ?? window;
+    target.addEventListener("scroll", check, { passive: true });
+    return () => target.removeEventListener("scroll", check);
+  }, [panel]);
+  useEffect(() => {
+    if (started && atBottom.current) endRef.current?.scrollIntoView({ block: "end" });
+  }, [msgs, quick, busy, started]);
+
+  if (danger) {
+    // in the panel, BondhuFab shows the crisis screen outside the sheet
+    return panel ? null : <CrisisScreen danger={danger} onClose={() => setChat({ danger: null })} />;
+  }
 
   async function sendAudio(blob: Blob, name: string) {
-    setError(null);
+    setChat({ error: null });
     if (blob.size > MAX_AUDIO) {
-      setError(new ApiRefusal(413, bi("রেকর্ডিং ১০ MB-র বেশি। ছোট করে আবার বলুন, অথবা লিখে জানান।", "The recording is over 10 MB. Try a shorter one, or type instead."), []));
+      setChat({ error: new ApiRefusal(413, bi("রেকর্ডিং ১০ MB-র বেশি। ছোট করে আবার বলুন, অথবা লিখে জানান।", "The recording is over 10 MB. Try a shorter one, or type instead."), []) });
       return;
     }
+    const { epoch } = beginTurn();
     setRec("sending");
-    setBusy(t(bi("আপনার কথা লেখায় রূপান্তর হচ্ছে…", "Turning your voice into text…")));
+    setChat({ busy: t(bi("আপনার কথা লেখায় রূপান্তর হচ্ছে…", "Turning your voice into text…")) });
     try {
       const form = new FormData();
       form.append("audio", blob, name);
       form.append("ageBand", ageBand);
       const out = await postForm<S["VoiceOut"]>("/api/voice/transcribe", form);
+      if (!isCurrent(epoch)) return;
       const d = dangerOf(out);
-      if (d) return setDanger(d);
-      setText(out.transcript);
-      setFromVoice(true);
+      if (d) return setChat({ danger: d });
+      // before the story: into the story box; during the chat: into the reply box. She reads, edits, then sends.
+      if (getChat().started) {
+        setChat({ reply: out.transcript });
+        replyRef.current?.focus();
+      } else setChat({ text: out.transcript, fromVoice: true });
     } catch (e) {
-      if (e instanceof ApiRefusal && e.status === 503) setVoiceOk(false);
-      setError(e);
+      if (!isCurrent(epoch)) return;
+      setChat({ error: e, ...(e instanceof ApiRefusal && e.status === 503 ? { voiceOk: false } : {}) });
     } finally {
       setRec("idle");
-      setBusy(null);
+      if (isCurrent(epoch)) setChat({ busy: null });
     }
   }
 
   async function toggleMic() {
     if (rec === "recording") return recorder.current?.stop();
-    setError(null);
+    setChat({ error: null });
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const r = new MediaRecorder(stream);
@@ -102,16 +134,15 @@ export function StoryHome() {
       r.start();
       setRec("recording");
     } catch {
-      setVoiceOk(false);
-      setError(new ApiRefusal(0, bi("মাইক চালু করা গেল না। নিচের বক্সে লিখে জানাতে পারেন।", "The microphone could not start. You can type in the box instead."), []));
+      setChat({ voiceOk: false, error: new ApiRefusal(0, bi("মাইক চালু করা গেল না। নিচের বক্সে লিখে জানাতে পারেন।", "The microphone could not start. You can type in the box instead."), []) });
     }
   }
 
   async function sendStory() {
     const words = text.trim();
     if (!words || busy) return;
-    setError(null);
-    setBusy(t(bi("আপনার কথা পড়ছি…", "Reading what you wrote…")));
+    const { epoch } = beginTurn();
+    setChat({ error: null, notice: null, busy: t(bi("আপনার কথা পড়ছি…", "Reading what you wrote…")) });
     try {
       const sessionId = await getSession();
       const out = await postJSON<S["StoryOut"]>("/api/story", {
@@ -120,91 +151,185 @@ export function StoryHome() {
         ageBand,
         ...(fromVoice ? { transcript: words } : { text: words }),
       } satisfies S["StoryIn"]);
+      if (!isCurrent(epoch)) return;
       const d = dangerOf(out);
-      if (d) return setDanger(d);
+      if (d) return setChat({ danger: d });
       const code = out.label && out.label !== "unclear" ? (out.label as AbuseCode) : null;
       setMemory({ story: words, abuseCode: code });
-      setStarted(true);
-      setMsgs([
-        { from: "me", text: words },
-        ...[out.reflection, out.validation, out.nextQuestion?.text].filter((x): x is string => !!x).map((x) => ({ from: "bondhu" as const, text: x })),
-      ]);
-      setQuick(out.nextQuestion ? { question: out.nextQuestion.id, options: out.nextQuestion.options } : null);
-      if (out.action === "ask_or_show_cards" && !code) setCardsOpen(true);
+      atBottom.current = true;
+      setChat({
+        started: true,
+        text: "",
+        fromVoice: false,
+        lang: langOf(words),
+        msgs: [
+          { from: "me", text: words },
+          ...[out.reflection, out.validation, out.nextQuestion?.text].filter((x): x is string => !!x).map((x) => ({ from: "bondhu" as const, text: x })),
+        ],
+        quick: out.nextQuestion ? { question: out.nextQuestion.id, options: out.nextQuestion.options } : null,
+        ...(out.action === "ask_or_show_cards" && !code ? { cardsOpen: true } : {}),
+      });
     } catch (e) {
+      if (!isCurrent(epoch)) return;
       if (e instanceof ApiRefusal && e.code === "session_unknown") resetSession();
-      setError(e);
+      setChat({ error: e });
     } finally {
-      setBusy(null);
+      if (isCurrent(epoch)) setChat({ busy: null });
     }
   }
 
   async function chat(message: string, quickReply?: S["QuickReplyIn"]) {
-    if (busy) return;
-    setError(null);
-    setQuick(null);
-    setBusy(t(bi("বন্ধু উত্তর লিখছে…", "Bondhu is writing…")));
+    if (getChat().busy) return;
+    const { signal, epoch } = beginTurn();
+    const live = () => isCurrent(epoch);
+    atBottom.current = true;
+    setChat((c) => ({
+      error: null,
+      quick: null,
+      busy: t(bi("বন্ধু উত্তর লিখছে…", "Bondhu is writing…")),
+      ...(quickReply ? {} : { lang: langOf(message) }),
+      msgs: [...c.msgs, { from: "me", text: message }, { from: "bondhu", text: "" }],
+    }));
     let said = "";
     let sources: S["SourceEvent"][] = [];
-    setMsgs((m) => [...m, { from: "me", text: message }, { from: "bondhu", text: "" }]);
-    const update = () => setMsgs((m) => [...m.slice(0, -1), { from: "bondhu", text: said, sources }]);
-    let crisis: Danger | null = null;
+    const update = () => setChat((c) => ({ msgs: [...c.msgs.slice(0, -1), { from: "bondhu", text: said, sources }] }));
+    let crisis: S["StoryDanger"] | null = null;
     try {
       const sessionId = await getSession();
-      await postSSE<S["ChatEvent"]>("/api/chat", { sessionId, who: "self", age: ageBand, message, quickReply: quickReply ?? null } satisfies S["ChatIn"], (ev) => {
-        if (crisis) return; // nothing else from this turn is shown
-        switch (ev.type) {
-          case "danger":
-            crisis = ev;
-            break;
-          case "token":
-            said += ev.text;
-            update();
-            break;
-          case "quick_replies":
-            setQuick({ question: ev.question, options: ev.options });
-            break;
-          case "source":
-            sources = [...sources, ev];
-            update();
-            break;
-          case "tool_call":
-            if (ev.tool) setTools((x) => (x.includes(ev.tool!) ? x : [...x, ev.tool!]));
-            break;
-          case "error":
-            setError(new ApiRefusal(500, ev.message, ev.services));
-            break;
-          case "done":
-            break;
-        }
-      });
+      await postSSE<S["ChatEvent"]>(
+        "/api/chat",
+        { sessionId, who: "self", age: ageBand, message, quickReply: quickReply ?? null } satisfies S["ChatIn"],
+        (ev) => {
+          if (crisis || !live()) return; // nothing else from this turn is shown
+          switch (ev.type) {
+            case "danger":
+              crisis = ev;
+              break;
+            case "token":
+              said += ev.text;
+              update();
+              break;
+            case "quick_replies":
+              setChat({ quick: { question: ev.question, options: ev.options } });
+              break;
+            case "source":
+              sources = [...sources, ev];
+              update();
+              break;
+            case "tool_call":
+              if (ev.tool) setChat((c) => ({ tools: c.tools.includes(ev.tool!) ? c.tools : [...c.tools, ev.tool!] }));
+              break;
+            case "error":
+              setChat({ error: new ApiRefusal(500, ev.message, ev.services) });
+              break;
+            case "done":
+              break;
+          }
+        },
+        signal,
+      );
     } catch (e) {
-      if (e instanceof ApiRefusal && e.code === "session_unknown") resetSession();
-      setError(e);
+      if (live() && (e as Error).name !== "AbortError") {
+        if (e instanceof ApiRefusal && e.code === "session_unknown") resetSession();
+        setChat({ error: e });
+      }
     } finally {
-      if (crisis) {
-        setMsgs((m) => m.slice(0, -2));
-        setDanger(crisis);
-      } else if (!said) setMsgs((m) => (m.at(-1)?.from === "bondhu" && !m.at(-1)?.text ? m.slice(0, -1) : m));
-      setBusy(null);
+      if (live()) {
+        if (crisis) setChat((c) => ({ msgs: c.msgs.slice(0, -2), danger: crisis, busy: null }));
+        else setChat((c) => ({ busy: null, msgs: !said && c.msgs.at(-1)?.from === "bondhu" && !c.msgs.at(-1)?.text ? c.msgs.slice(0, -1) : c.msgs }));
+      }
     }
   }
 
-  return (
-    <section className="mx-auto w-full max-w-2xl px-4 py-6 sm:py-10">
+  async function confirmDelete() {
+    setConfirm(false);
+    if (recorder.current?.state === "recording") recorder.current.stop();
+    await deleteChat(() => {
+      const gone = endServerSession(); // reads the session id first
+      wipeMemory(); // story, type and evidence held for the other screens
+      return gone;
+    });
+    getSession().catch(() => {}); // a fresh session for the next story
+  }
+
+  const H = panel ? "h3" : "h1";
+  const micButtons = (compact: boolean) =>
+    voiceOk && (
+      <>
+        <button
+          type="button"
+          className={compact ? "grid size-11 shrink-0 place-items-center rounded-full border border-line bg-white text-heading disabled:opacity-50" : btnGhost}
+          onClick={toggleMic}
+          disabled={rec === "sending"}
+          aria-pressed={rec === "recording"}
+          aria-label={compact ? (rec === "recording" ? t(bi("রেকর্ডিং থামান", "Stop recording")) : t(bi("বলে জানান", "Speak instead"))) : undefined}
+        >
+          {rec === "recording" ? <Square className="size-4 text-danger" aria-hidden="true" /> : <Mic className="size-4" aria-hidden="true" />}
+          {!compact && (rec === "recording" ? t(bi("থামান", "Stop")) : t(bi("বলে জানান", "Speak instead")))}
+        </button>
+        <label
+          className={compact ? "grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-white text-heading focus-within:outline-2 focus-within:outline-teal" : `${btnGhost} cursor-pointer focus-within:outline-2 focus-within:outline-teal`}
+          aria-label={compact ? t(bi("ভয়েস নোট দিন", "Use a voice note")) : undefined}
+        >
+          <FileAudio className="size-4" aria-hidden="true" />
+          {!compact && t(bi("ভয়েস নোট দিন", "Use a voice note"))}
+          <input
+            type="file"
+            accept="audio/*"
+            className="sr-only"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) void sendAudio(f, f.name);
+            }}
+          />
+        </label>
+      </>
+    );
+
+  const bar = (
+    <div
+      className={panel ? "flex items-center gap-2 border-b border-line bg-white px-4 py-2" : "sticky z-30 -mx-4 flex items-center gap-2 border-b border-line bg-cream/95 px-4 py-2 backdrop-blur"}
+      style={panel ? undefined : { top }}
+    >
+      <p className="min-w-0 flex-1 text-[13px] leading-snug text-muted">
+        {t(bi("কথোপকথন শুধু এই ট্যাবে থাকে; ট্যাব বন্ধ করলে মুছে যায়", "The conversation stays only in this tab; closing the tab deletes it"))}
+      </p>
+      <button
+        type="button"
+        onClick={() => setConfirm(true)}
+        aria-label={t(bi("চ্যাট মুছুন: এই কথোপকথন মুছে ফেলুন", "Delete chat: erase this conversation"))}
+        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-danger/30 bg-white px-3.5 text-[14px] font-semibold text-danger"
+      >
+        <Trash2 className="size-4" aria-hidden="true" />
+        {t(bi("চ্যাট মুছুন", "Delete chat"))}
+      </button>
+    </div>
+  );
+
+  const body = (
+    <>
+      {notice && (
+        <p role="status" className="mt-4 rounded-2xl border border-teal/25 bg-sage p-3 text-[15px] leading-relaxed text-heading">
+          {notice === "deleted"
+            ? t(bi("কথোপকথন মুছে ফেলা হয়েছে।", "The conversation was deleted."))
+            : t(bi("কথোপকথন মুছে ফেলা হয়েছে। সার্ভারে পৌঁছানো যায়নি; সেখানে থাকা অংশটি শেষ বার্তার ৩০ মিনিট পর নিজে থেকেই মুছে যাবে।", "The conversation was deleted here. We couldn't reach the server; the copy there deletes itself 30 minutes after the last message."))}
+        </p>
+      )}
+
       {!started && (
-        <>
-          <h1 className="text-[clamp(1.5rem,5.5vw,2.2rem)] font-bold leading-tight text-heading">
+        <div className="mt-4">
+          <H className="text-[clamp(1.5rem,5.5vw,2.2rem)] font-bold leading-[1.3] text-heading">
             <label htmlFor="story">{t(bi("কী হয়েছে, নিজের ভাষায় বলুন", "Tell us what happened, in your own words"))}</label>
-          </h1>
+          </H>
           <p className="mt-2 text-[16px] leading-relaxed text-muted">
             {t(bi("বাংলা, Banglish বা ইংরেজি — যেভাবে সুবিধা। আপনার লেখা কোথাও জমা থাকে না।", "Bangla, Banglish or English, whatever is easiest. Nothing you write is kept."))}
           </p>
           <textarea
             id="story"
             value={text}
-            onChange={(e) => setText(e.target.value)}
-            rows={6}
+            onChange={(e) => setChat({ text: e.target.value })}
+            rows={panel ? 4 : 6}
             maxLength={4000}
             autoComplete="off"
             spellCheck={false}
@@ -221,40 +346,22 @@ export function StoryHome() {
               <Send className="size-4" aria-hidden="true" />
               {t(bi("পাঠান", "Send"))}
             </button>
-            {voiceOk && (
-              <>
-                <button type="button" className={btnGhost} onClick={toggleMic} disabled={rec === "sending"} aria-pressed={rec === "recording"}>
-                  {rec === "recording" ? <Square className="size-4 text-danger" aria-hidden="true" /> : <Mic className="size-4" aria-hidden="true" />}
-                  {rec === "recording" ? t(bi("থামান", "Stop")) : t(bi("বলে জানান", "Speak instead"))}
-                </button>
-                <label className={`${btnGhost} cursor-pointer`}>
-                  <FileAudio className="size-4" aria-hidden="true" />
-                  {t(bi("ভয়েস নোট দিন", "Use a voice note"))}
-                  <input
-                    type="file"
-                    accept="audio/*"
-                    className="sr-only"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      e.target.value = "";
-                      if (f) void sendAudio(f, f.name);
-                    }}
-                  />
-                </label>
-              </>
-            )}
+            {micButtons(false)}
           </div>
           {voiceOk && <p className="mt-2 text-[13.5px] text-muted">{t(bi("রেকর্ডিং শুধু লেখায় রূপান্তরের জন্য পাঠানো হয়, রাখা হয় না।", "A recording is only sent to be turned into text. It is not kept."))}</p>}
-          <button type="button" onClick={() => setCardsOpen((o) => !o)} className="mt-5 min-h-11 text-[15px] font-semibold text-teal underline underline-offset-4">
+          <button type="button" onClick={() => setChat((c) => ({ cardsOpen: !c.cardsOpen }))} aria-expanded={cardsOpen} className="mt-5 min-h-11 text-[15px] font-semibold text-teal underline underline-offset-4">
             {t(bi("লিখতে না চাইলে, ধরন বেছে নিন", "Choose the type instead"))}
           </button>
-        </>
+        </div>
       )}
 
       {started && (
-        <div aria-live="polite" className="space-y-3">
+        <div aria-live="polite" className="mt-4 space-y-3">
           {msgs.map((m, i) => (
-            <div key={i} className={m.from === "me" ? "ml-10 rounded-2xl rounded-br-md bg-sage p-3 text-[16px] text-ink" : "mr-6 rounded-2xl rounded-bl-md border border-line bg-white p-3 text-[16px] leading-relaxed text-ink"}>
+            <div
+              key={i}
+              className={`[overflow-wrap:anywhere] ${m.from === "me" ? "ml-8 rounded-2xl rounded-br-md bg-sage p-3 text-[16px] text-ink" : "mr-4 min-h-12 rounded-2xl rounded-bl-md border border-line bg-white p-3 text-[16px] leading-relaxed text-ink"}`}
+            >
               <p className="whitespace-pre-wrap">{m.text}</p>
               {m.sources?.map((s, j) => (
                 <p key={j} className="mt-2">
@@ -265,15 +372,18 @@ export function StoryHome() {
           ))}
           {quick && (
             <div className="flex flex-wrap gap-2">
-              {quick.options.map((o) => (
-                <button key={o.id} type="button" className={btnGhost} disabled={!!busy} onClick={() => chat(tx(o.label, lang), { question: quick.question, option: o.id })}>
-                  {tx(o.label, lang)}
-                </button>
-              ))}
+              {quick.options.map((o) => {
+                const label = quickLabel(quick.question, o, herLang);
+                return (
+                  <button key={o.id} type="button" className={`${btnGhost} h-auto whitespace-normal py-2 text-left`} disabled={!!busy} onClick={() => chat(label, { question: quick.question, option: o.id })}>
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           )}
-          {tools.length > 0 && (
-            <div className="flex flex-wrap gap-2">
+          {tools.some((x) => TOOL_LINK[x]) && (
+            <div className={chipRow}>
               {tools.filter((x) => TOOL_LINK[x]).map((x) => (
                 <Link key={x} href={TOOL_LINK[x].href} className={x === "casefile" ? btn : btnGhost}>
                   {t(TOOL_LINK[x].label)}
@@ -281,35 +391,84 @@ export function StoryHome() {
               ))}
             </div>
           )}
-          <form
-            className="flex gap-2 pt-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const m = reply.trim();
-              if (m && !busy) {
-                setReply("");
-                void chat(m);
-              }
-            }}
-          >
-            <label htmlFor="reply" className="sr-only">{t(bi("উত্তর লিখুন", "Type a reply"))}</label>
-            <input id="reply" value={reply} onChange={(e) => setReply(e.target.value)} autoComplete="off" className="min-h-11 min-w-0 flex-1 rounded-full border border-line bg-white px-4 text-[16px]" placeholder={t(bi("উত্তর লিখুন…", "Type a reply…"))} />
-            <button type="submit" className={btn} disabled={!reply.trim() || !!busy} aria-label={t(bi("পাঠান", "Send"))}>
-              <Send className="size-4" aria-hidden="true" />
-            </button>
-          </form>
-          <div ref={endRef} />
         </div>
       )}
 
       {busy && <Busy>{busy}</Busy>}
       {error ? <Refusal error={error} /> : null}
       {cardsOpen && <CardsFallback />}
-      <nav aria-label={t(bi("অন্য সাহায্য", "Other help"))} className="mt-8 flex flex-wrap gap-2">
+      <nav aria-label={t(bi("অন্য সাহায্য", "Other help"))} className={`mt-6 ${chipRow}`}>
         {MORE.map((m) => (
           <Link key={m.href} href={m.href} className={btnGhost}>{t(m.label)}</Link>
         ))}
       </nav>
+      <div ref={endRef} />
+    </>
+  );
+
+  const form = started && (
+    <form
+      className={panel ? "flex items-center gap-2 border-t border-line bg-white px-3 py-2" : "sticky bottom-0 z-20 -mx-4 mt-3 flex items-center gap-2 border-t border-line bg-cream/95 px-3 pt-2 backdrop-blur"}
+      style={panel ? undefined : { paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const m = reply.trim();
+        if (m && !busy) {
+          setChat({ reply: "" });
+          void chat(m);
+        }
+      }}
+    >
+      {micButtons(true)}
+      <label htmlFor="reply" className="sr-only">{t(bi("উত্তর লিখুন", "Type a reply"))}</label>
+      <input
+        ref={replyRef}
+        id="reply"
+        value={reply}
+        onChange={(e) => setChat({ reply: e.target.value })}
+        autoComplete="off"
+        className="min-h-11 min-w-0 flex-1 rounded-full border border-line bg-white px-4 text-[16px]"
+        placeholder={t(bi("উত্তর লিখুন…", "Type a reply…"))}
+      />
+      <button type="submit" className={`${btn} shrink-0 px-4`} disabled={!reply.trim() || !!busy} aria-label={t(bi("পাঠান", "Send"))}>
+        <Send className="size-4" aria-hidden="true" />
+      </button>
+    </form>
+  );
+
+  const confirmSheet = (
+    <Sheet open={confirm} onClose={() => setConfirm(false)} title={t(bi("চ্যাট মুছুন", "Delete chat"))} side="center">
+      <p className="text-[17px] leading-relaxed text-ink">{t(bi("এই কথোপকথন মুছে ফেলবেন? এটি আর ফেরত আনা যাবে না।", "Delete this conversation? It can't be brought back."))}</p>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <button type="button" onClick={confirmDelete} className="inline-flex min-h-12 items-center gap-2 rounded-full bg-danger px-5 text-[16px] font-bold text-white">
+          <Trash2 className="size-4" aria-hidden="true" />
+          {t(bi("মুছে ফেলুন", "Delete"))}
+        </button>
+        <button type="button" data-autofocus onClick={() => setConfirm(false)} className={btnGhost}>
+          {t(bi("থাক", "Keep it"))}
+        </button>
+      </div>
+    </Sheet>
+  );
+
+  if (panel) {
+    return (
+      <div className="flex h-[78dvh] min-h-0 flex-col sm:h-full">
+        {bar}
+        <div ref={logRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4" data-lenis-prevent>
+          {body}
+        </div>
+        {form}
+        {confirmSheet}
+      </div>
+    );
+  }
+  return (
+    <section className="mx-auto flex w-full max-w-2xl flex-col px-4 pb-6 sm:pb-10">
+      {bar}
+      {body}
+      {form}
+      {confirmSheet}
     </section>
   );
 }
@@ -347,7 +506,7 @@ function CardsFallback() {
       {cards && (
         <div className="grid grid-cols-2 gap-2">
           {cards.map((c) => (
-            <button key={c.code} type="button" disabled={busy} onClick={() => choose(c.code)} className="min-h-14 rounded-2xl border border-line bg-white px-3 py-2 text-left text-[15px] font-semibold text-heading">
+            <button key={c.code} type="button" disabled={busy} onClick={() => choose(c.code)} className="min-h-14 rounded-2xl border border-line bg-white px-3 py-2 text-left text-[15px] font-semibold text-heading [overflow-wrap:anywhere]">
               {tx(c.name, lang)}
             </button>
           ))}

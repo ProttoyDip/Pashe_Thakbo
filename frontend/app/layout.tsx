@@ -30,6 +30,8 @@ export const viewport: Viewport = {
   themeColor: "#f8f7ef",
   width: "device-width",
   initialScale: 1,
+  // the on-screen keyboard shrinks the layout, so the sticky chat reply box stays above it
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
