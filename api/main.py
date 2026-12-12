@@ -30,7 +30,7 @@ AgeBand = Literal["adult", "under18"]
 Who = Literal["self", "other"]
 Status = Literal["verified", "general", "under_review", "outdated", "missing_source"]
 SID = r"^[0-9a-f]{32}$"  # server-issued session id: 128 random bits as hex
-ToolId = Literal["evidence", "takedown", "complaint", "help", "library", "family"]
+ToolId = Literal["evidence", "takedown", "complaint", "help", "library", "family", "casefile"]
 
 
 def is_mock():
@@ -164,7 +164,7 @@ class PlanOut(BaseModel):
     services: list[LegalService]
 
 
-QuestionId = Literal["safe", "deadline", "evidence", "type", "complaint"]
+QuestionId = Literal["safe", "deadline", "evidence", "type", "complaint", "casefile"]
 
 
 class QuickReplyIn(BaseModel):

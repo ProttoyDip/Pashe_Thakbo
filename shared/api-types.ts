@@ -1212,7 +1212,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "safe" | "deadline" | "evidence" | "type" | "complaint";
+            id: "safe" | "deadline" | "evidence" | "type" | "complaint" | "casefile";
             /** Text */
             text: string;
             /** Options */
@@ -1233,7 +1233,7 @@ export interface components {
              * Question
              * @enum {string}
              */
-            question: "safe" | "deadline" | "evidence" | "type" | "complaint";
+            question: "safe" | "deadline" | "evidence" | "type" | "complaint" | "casefile";
             /** Option */
             option: string;
         };
@@ -1535,7 +1535,7 @@ export interface components {
              * Tool
              * @default null
              */
-            tool: ("evidence" | "takedown" | "complaint" | "help" | "library" | "family") | null;
+            tool: ("evidence" | "takedown" | "complaint" | "help" | "library" | "family" | "casefile") | null;
         };
         /**
          * QuickRepliesEvent
@@ -1551,7 +1551,7 @@ export interface components {
              * Question
              * @enum {string}
              */
-            question: "safe" | "deadline" | "evidence" | "type" | "complaint";
+            question: "safe" | "deadline" | "evidence" | "type" | "complaint" | "casefile";
             /** Options */
             options: components["schemas"]["QuickOption"][];
         };

@@ -147,7 +147,9 @@ def test_complaint_yes_opens_the_complaint_tool():
     ev = events(c.post("/api/chat", json={"sessionId": sid, "age": "adult", "message": "Yes",
                                           "quickReply": {"question": "complaint", "option": "yes"}}))
     assert [e["tool"] for e in ev if e["type"] == "tool_call"] == ["complaint"]
-    assert tokens(ev) == P.COMPLAINT_OPEN["en"]
+    # the complaint text exactly, then (A1) the case-file offer with its buttons
+    assert tokens(ev) == P.COMPLAINT_OPEN["en"] + "\n\n" + P.ASK["casefile"]["self"]["en"]
+    assert next(e for e in ev if e["type"] == "quick_replies")["question"] == "casefile"
 
 
 def test_story_danger_first_without_a_session():

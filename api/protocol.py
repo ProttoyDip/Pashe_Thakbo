@@ -82,6 +82,13 @@ ASK = {
     "complaint": {"self": {"en": "Would you like help writing the complaint?", "bn": "আপনি কি অভিযোগটি লিখতে সাহায্য চান?",
                            "banglish": "Apni ki complaint likhte sahajjo chan?"},
                   "options": [("yes", {"bn": "হ্যাঁ, লিখে দিন", "en": "Yes, help me write it"}), ("no", {"bn": "এখন না", "en": "Not now"})]},
+    "casefile": {"self": {"en": "Shall I help you build your case file? It puts your timeline, evidence log and complaint drafts in one place for you to download.",
+                          "bn": "আপনার কেস ফাইল তৈরি করতে সাহায্য করব? এতে ঘটনার সময়রেখা, প্রমাণের তালিকা আর অভিযোগের খসড়া এক জায়গায় থাকবে, আপনি নিজে ডাউনলোড করবেন।",
+                          "banglish": "Apnar case file banate sahajjo korbo? Ete ghotonar timeline, proman er list ar obhijog er draft ek jaygay thakbe, apni nije download korben."},
+                 "other": {"en": "Shall I help you build a case file for them? It puts the timeline, evidence log and complaint drafts in one place to download.",
+                           "bn": "তার জন্য একটি কেস ফাইল তৈরি করতে সাহায্য করব? এতে সময়রেখা, প্রমাণের তালিকা আর অভিযোগের খসড়া এক জায়গায় থাকবে।",
+                           "banglish": "Tar jonno ekta case file banate sahajjo korbo? Ete timeline, proman er list ar obhijog er draft ek jaygay thakbe."},
+                 "options": [("yes", {"bn": "হ্যাঁ, কেস ফাইল বানাই", "en": "Yes, build it"}), ("no", {"bn": "এখন না", "en": "Not now"})]},
 }
 
 # her story may already answer a question (folded, case-insensitive): skip it
@@ -123,6 +130,9 @@ HELP_HEAD = {"en": "Who can help:", "bn": "কে সাহায্য কর�
 COMPLAINT_OPEN = {"en": "Open 'Write a complaint' below: I've started a draft you can edit, copy and send yourself. Nothing is sent or stored.",
                   "bn": "নিচের ‘অভিযোগ লিখুন’ খুলুন: একটি খসড়া তৈরি আছে, আপনি নিজে ঠিক করে কপি করে পাঠাবেন। কিছুই পাঠানো বা সংরক্ষণ করা হয় না।",
                   "banglish": "Nicher 'Write a complaint' khulun: ekta draft toiri ache, apni nije thik kore copy kore pathaben. Kichui pathano ba rakha hoy na."}
+CASEFILE_OPEN = {"en": "Open 'Case file' below: add the evidence you saved (only its fingerprint and date leave your phone). Nothing is sent or stored.",
+                 "bn": "নিচের ‘কেস ফাইল’ খুলুন: যে প্রমাণ রেখেছেন তা যোগ করুন (শুধু তার ডিজিটাল ছাপ ও তারিখ ফোন থেকে যায়)। কিছুই পাঠানো বা সংরক্ষণ করা হয় না।",
+                 "banglish": "Nicher 'Case file' khulun: je proman rekhechen ta jog korun (shudhu tar digital chhap ar tarikh phone theke jay). Kichui pathano ba rakha hoy na."}
 COMPLAINT_LATER = {"en": "That's fine. I'm here whenever you want to continue.", "bn": "ঠিক আছে। যখন চান, আমি এখানেই আছি।",
                    "banglish": "Thik ache. Jokhon chan, ami ekhanei achi."}
 

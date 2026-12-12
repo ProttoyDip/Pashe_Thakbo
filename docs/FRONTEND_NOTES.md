@@ -331,3 +331,9 @@ The API contract is unchanged. `scripts/eval_replies.py` drives `/api/story`, `/
 ## Links from the library (12 Dec 2026)
 
 - `ReportPackItem.sourceUrl` can be `null` (with `status: "under_review"`), and so can the device-safety `source.url`. Show "Link not yet verified" and no link. Never build a URL yourself.
+
+## Case-file offer (A1, 12 Dec 2026)
+
+- After she answers "Would you like help writing the complaint?" (yes or no), the stream ends with `quick_replies` `question: "casefile"` (options `yes`, `no`). Send the tap back as `quickReply: {question: "casefile", option}`.
+- "yes" → a `tool_call` event with `name: "case_file"`, `tool: "casefile"`, `args: {abuse_code}`. Open the case-file panel. It asks for evidence (or reuses the evidence log), then calls `POST /api/case/build` with the `sessionId`. The type comes from the session, so `abuseCode` is optional.
+- `ToolId` and `QuestionId` both gained `"casefile"`.

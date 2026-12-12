@@ -28,21 +28,39 @@ def c():
     yield TestClient(main.app)
 
 
-def test_1_banglish_story_to_plan_to_evidence_to_case_file(c):
+def tap(c, sid, question, option, label):
+    ev = sse(c.post("/api/chat", json={"sessionId": sid, "age": "adult", "message": label,
+                                       "quickReply": {"question": question, "option": option}}))
+    q = next((e for e in ev if e["type"] == "quick_replies"), None)
+    return ev, q
+
+
+def test_1_banglish_story_to_plan_to_offer_to_evidence_to_case_file(c):
     sid = c.post("/api/session").json()["sessionId"]
     st = c.post("/api/story", json={"sessionId": sid, "ageBand": "adult",
                                      "text": "keu amar deepfake video banaise, ami khub bhoy pacchi"}).json()
     assert st["danger"] is None and st["label"] == "deepfake" and st["reflection"] and st["nextQuestion"]
+    q = {"question": st["nextQuestion"]["id"], "options": st["nextQuestion"]["options"]}
+    for _ in range(4):  # the protocol questions, then the plan + legal options + "help writing the complaint?"
+        ev, q = tap(c, sid, q["question"], q["options"][0]["id"], "ok")
+        if q["question"] == "complaint":
+            break
+    text = "".join(e["text"] for e in ev if e["type"] == "token")
+    assert q["question"] == "complaint" and all(n in text for n in ("999",))  # the plan with the numbers came first
     plan = c.post("/api/plan", json={"abuseCode": st["label"], "who": "self", "age": "adult"}).json()
-    text = json.dumps(plan, ensure_ascii=False)
-    assert plan["steps"] and all(n in text for n in PLAN_NUMBERS)
+    assert plan["steps"] and all(n in json.dumps(plan) for n in PLAN_NUMBERS)
+    ev, q = tap(c, sid, "complaint", "no", "Not now")
+    assert q["question"] == "casefile" and "case file" in "".join(e["text"] for e in ev if e["type"] == "token")  # A1 offer
+    ev, q = tap(c, sid, "casefile", "yes", "Yes, build it")
+    assert any(e["type"] == "tool_call" and e["tool"] == "casefile" and e["args"] == {"abuse_code": "deepfake"} for e in ev)
     item = {"kind": "screenshot", "sha256": "a" * 64, "capturedAt": "2026-12-11T09:00:00+06:00", "platform": "Facebook",
             "url": "https://facebook.com/x"}
     ev = c.post("/api/evidence/record", json={"items": [item]}).json()
     assert ev["log"]["logHash"] and "65B" in json.dumps(ev["quotes"], ensure_ascii=False)
-    cf = c.post("/api/case/build", json={"sessionId": sid, "abuseCode": st["label"], "evidence": [item],
+    # no abuseCode sent: the case file takes the type from this session's story
+    cf = c.post("/api/case/build", json={"sessionId": sid, "evidence": [item],
                                          "facts": {"summary": "A fake video of me is being shared"}}).json()["caseFile"]
-    assert cf["evidence"]["logHash"] == ev["log"]["logHash"]
+    assert cf["abuseCode"] == "deepfake" and cf["evidence"]["logHash"] == ev["log"]["logHash"]
     assert cf["complaintDrafts"]["pcsw"]["en"] and cf["reportPack"] and cf["timeline"]
 
 
@@ -76,3 +94,19 @@ def test_4_crisis_by_voice_goes_to_crisis_screen(c):
     # she confirms the transcript: story-first answers with the crisis screen only, no session needed
     st = c.post("/api/story", json={"ageBand": "adult", "transcript": v["transcript"]}).json()
     assert st["danger"]["kind"] == "selfharm" and st["nextQuestion"] is None and st["label"] is None
+
+
+def test_casefile_offer_not_now_and_without_offer(c):
+    sid = c.post("/api/session").json()["sessionId"]
+    # tapping the case-file button when it was never offered: no tool, no crash
+    ev, q = tap(c, sid, "casefile", "yes", "Yes")
+    assert not any(e["type"] == "tool_call" and e["tool"] == "casefile" for e in ev) and ev[-1]["type"] == "done"
+    st = c.post("/api/story", json={"sessionId": sid, "ageBand": "adult", "text": "keu amar deepfake video banaise"}).json()
+    q = {"question": st["nextQuestion"]["id"], "options": st["nextQuestion"]["options"]}
+    for _ in range(4):
+        ev, q = tap(c, sid, q["question"], q["options"][0]["id"], "ok")
+        if q["question"] == "complaint":
+            break
+    tap(c, sid, "complaint", "yes", "Yes")
+    ev, q = tap(c, sid, "casefile", "no", "Not now")
+    assert q is None and not any(e["type"] == "tool_call" for e in ev)

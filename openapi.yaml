@@ -2186,6 +2186,7 @@ components:
           - evidence
           - type
           - complaint
+          - casefile
           title: Id
         text:
           type: string
@@ -2225,6 +2226,7 @@ components:
           - evidence
           - type
           - complaint
+          - casefile
           title: Question
         option:
           type: string
@@ -2795,6 +2797,7 @@ components:
             - help
             - library
             - family
+            - casefile
             type: string
           - type: 'null'
           default: null
@@ -2820,6 +2823,7 @@ components:
           - evidence
           - type
           - complaint
+          - casefile
           title: Question
           type: string
         options:

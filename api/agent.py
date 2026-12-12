@@ -25,7 +25,8 @@ from ml.train.preprocess import BN_CHARS, LATIN_CHARS, scrub
 
 CODES = ["sextortion", "leaked_image", "deepfake", "fake_profile", "hacked", "stalking", "threats", "doxxing"]
 TOOL_UI = {"get_plan": None, "get_laws": "library", "find_help": "help", "evidence_kit": "evidence",
-           "takedown_guide": "takedown", "complaint_draft": "complaint", "family_coach": "family"}
+           "takedown_guide": "takedown", "complaint_draft": "complaint", "family_coach": "family",
+           "case_file": "casefile"}
 SESSION_TTL = 1800
 MAX_SESSIONS = 5000  # past this the oldest session is dropped (memory bound against session floods)
 SESSIONS: dict[str, dict] = {}
@@ -364,11 +365,18 @@ def chat_events(body, offline: bool, classify):
     elif (st and st["stage"] != "done") or (st is None and ctx["code"]):
         # the protocol starts once the type is known; an unclear or off-topic first message gets the card question
         reply, calls, results, quick = protocol_turn(lib, s, ctx, body, text, offline, classify)
-    elif qr and qr.question == "complaint" and st.get("pending") == "complaint":
-        st["pending"] = None
+    elif st and qr and qr.question == "complaint" and st.get("pending") == "complaint":
         yes = qr.option == "yes" and st["code"]
         reply = P.say(P.COMPLAINT_OPEN if yes else P.COMPLAINT_LATER, lang)
         calls, results = ([("complaint_draft", {"abuse_code": st["code"]})], [{}]) if yes else ([], [])
+        st["pending"] = "casefile"  # A1: after the plan, the legal options and the complaint, offer the case file
+        quick = P.question("casefile", st)
+        reply = f"{reply}\n\n{quick['text']}"
+    elif st and qr and qr.question == "casefile" and st.get("pending") == "casefile":
+        st["pending"] = None
+        yes = qr.option == "yes" and st["code"]
+        reply = P.say(P.CASEFILE_OPEN if yes else P.COMPLAINT_LATER, lang)
+        calls, results = ([("case_file", {"abuse_code": st["code"]})], [{}]) if yes else ([], [])
     else:
         try:
             if not llm_ok(offline):
