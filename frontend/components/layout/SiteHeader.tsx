@@ -22,15 +22,15 @@ function HelpBar() {
   const t = useTranslations("helpBar");
   return (
     <div className="bg-teal-dark text-[#f2f5ef]">
-      <div className="mx-auto flex min-h-9 max-w-[1536px] items-center justify-between gap-3 px-4 py-1 text-[13.5px] sm:px-6 lg:px-10 xl:px-[72px]">
-        <p className="flex min-w-0 items-center gap-2 leading-snug">
-          <Phone className="size-3.5 shrink-0 text-sun" aria-hidden="true" />
+      {/* Every emergency number one tap away on every screen, no sideways swipe: a 4-column grid on phones, one line from sm. */}
+      <div className="mx-auto grid max-w-[1536px] grid-cols-4 items-center px-2 text-[13.5px] sm:flex sm:min-h-9 sm:justify-between sm:gap-3 sm:px-6 sm:py-1 lg:px-10 xl:px-[72px]">
+        <p className="contents leading-snug sm:flex sm:min-w-0 sm:items-center sm:gap-2">
+          <Phone className="hidden size-3.5 shrink-0 text-sun sm:block" aria-hidden="true" />
           <span className="hidden sm:inline">{t("lead")}:</span>
-          {/* Every emergency number one tap away on every screen (999, 109, 1098, 16699, PCSW, CID). */}
-          <span className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+          <span className="contents sm:flex sm:items-center sm:gap-1">
             {emergencyContacts.map((c, i) => (
-              <span key={c.id} className="flex shrink-0 items-center">
-                {i > 0 && <span className="px-0.5 text-white/40" aria-hidden="true">·</span>}
+              <span key={c.id} className="flex items-center justify-center sm:shrink-0">
+                {i > 0 && <span className="hidden px-0.5 text-white/40 sm:inline" aria-hidden="true">·</span>}
                 <a
                   href={`tel:${c.tel}`}
                   aria-label={t("call", { number: c.display })}
@@ -44,7 +44,7 @@ function HelpBar() {
         </p>
         <Link
           href={routes.emergency}
-          className="group inline-flex shrink-0 items-center gap-1 font-semibold text-sun underline-offset-4 hover:underline"
+          className="group col-span-2 inline-flex min-h-11 shrink-0 items-center justify-center gap-1 font-semibold text-sun underline-offset-4 hover:underline sm:min-h-0"
         >
           {t("cta")}
           <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
