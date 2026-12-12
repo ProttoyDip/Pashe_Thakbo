@@ -590,7 +590,10 @@ def _warm():
     lib()
     if not is_mock() and voice.provider() != "off":
         try:
-            voice.model()
+            m = voice.model()
+            import numpy as np  # installed with faster-whisper, so present whenever the model loaded
+            segs, _ = m.transcribe(np.zeros(16000, "float32"), beam_size=1, vad_filter=False)
+            list(segs)  # one decode of 1 s of silence: the first real clip is otherwise ~4 s slower
         except voice.Unavailable:
             pass  # no voice here: the app keeps the text box
 
