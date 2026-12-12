@@ -5,6 +5,7 @@ import { useState } from "react";
 import { tx, useLang } from "@/components/resources/shared";
 import { ResourceMini, useChatData } from "../data";
 import type { ToolProps } from "./types";
+import { Hash } from "@/components/agent/ui";
 
 /**
  * Evidence kit: a checklist from the verified guide, plus an on-device SHA-256 fingerprint.
@@ -78,7 +79,7 @@ export default function EvidenceTool({ onResult }: ToolProps) {
         {hash && (
           <div className="mt-3 rounded-xl bg-mint p-3">
             <p className="text-[12.5px] font-semibold text-teal-dark">SHA-256</p>
-            <p className="mt-1 break-all font-mono text-[12px] text-ink">{hash}</p>
+            <p className="mt-1 text-[12px] text-ink"><Hash value={hash} /></p>
             <button
               type="button"
               onClick={async () => {

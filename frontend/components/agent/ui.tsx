@@ -153,6 +153,20 @@ export function Page({ title, intro, children }: { title: Bi; intro?: Bi; childr
   );
 }
 
+/**
+ * A SHA-256 value: screen readers hear one label and the value once (not 64 separate letters);
+ * the visible letters are aria-hidden. `short` shows the first 16 characters.
+ */
+export function Hash({ value, short = false, className = "" }: { value: string; short?: boolean; className?: string }) {
+  const lang = useLang();
+  return (
+    <span role="group" aria-label={lang === "bn" ? "ডিজিটাল ছাপ (SHA-256)" : "Fingerprint (SHA-256)"} className={`break-all font-mono ${className}`}>
+      <span className="sr-only">{value}</span>
+      <span aria-hidden="true">{short ? `${value.slice(0, 16)}…` : value}</span>
+    </span>
+  );
+}
+
 export const btn = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-teal px-5 text-[16px] font-bold text-white disabled:opacity-50";
 export const btnGhost = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-white px-4 text-[15px] font-semibold text-heading disabled:opacity-50";
 export const card = "mt-4 rounded-2xl border border-line bg-white p-4";

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ApiRefusal, dangerOf, getJSON, getSession, postJSON, resetSession, type AbuseCode, type Danger, type S } from "@/lib/api/client";
 import { setMemory, useMemory } from "@/lib/api/memory";
-import { bi, btn, Busy, card, CopyButton, CrisisScreen, field, Page, Refusal, SourceLink, tx, useLang, useT } from "./ui";
+import { bi, btn, Busy, card, CopyButton, CrisisScreen, field, Hash, Page, Refusal, SourceLink, tx, useLang, useT } from "./ui";
 import { digits } from "@/lib/i18n/digits";
 
 export function CaseScreen() {
@@ -134,7 +134,7 @@ function CaseFileView({ file }: { file: S["CaseFile"] }) {
         <div className={card}>
           <h2 className={h2}>{t(bi("প্রমাণ", "Evidence"))}</h2>
           <ol className="mt-2 space-y-1 text-[14.5px]">
-            {file.evidence.rows.map((r) => <li key={r.n}>{r.n}. {r.kind} · {r.platform} · {r.capturedAt} · <span className="font-mono">{r.sha256.slice(0, 12)}…</span></li>)}
+            {file.evidence.rows.map((r) => <li key={r.n}>{r.n}. {r.kind} · {r.platform} · {r.capturedAt} · <Hash value={r.sha256} short /></li>)}
           </ol>
         </div>
       )}
