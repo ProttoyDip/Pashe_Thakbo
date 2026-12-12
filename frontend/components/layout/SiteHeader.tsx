@@ -26,22 +26,20 @@ function HelpBar() {
         <p className="flex min-w-0 items-center gap-2 leading-snug">
           <Phone className="size-3.5 shrink-0 text-sun" aria-hidden="true" />
           <span className="hidden sm:inline">{t("lead")}:</span>
-          <span className="sm:hidden">{t("leadShort")}</span>
-          <span className="flex items-center gap-1">
-            {emergencyContacts
-              .filter((c) => c.id !== "pcsw")
-              .map((c, i) => (
-                <span key={c.id} className={i > 0 ? "hidden md:inline" : ""}>
-                  {i > 0 && <span className="px-1 text-white/40" aria-hidden="true">·</span>}
-                  <a
-                    href={`tel:${c.tel}`}
-                    aria-label={t("call", { number: c.display })}
-                    className="font-semibold text-white underline-offset-4 hover:underline"
-                  >
-                    {c.display}
-                  </a>
-                </span>
-              ))}
+          {/* Every emergency number one tap away on every screen (999, 109, 1098, 16699, PCSW, CID). */}
+          <span className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+            {emergencyContacts.map((c, i) => (
+              <span key={c.id} className="flex shrink-0 items-center">
+                {i > 0 && <span className="px-0.5 text-white/40" aria-hidden="true">·</span>}
+                <a
+                  href={`tel:${c.tel}`}
+                  aria-label={t("call", { number: c.display })}
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap px-1 font-semibold text-white underline-offset-4 hover:underline"
+                >
+                  {c.id === "pcsw" ? "PCSW" : c.id === "cid" ? "CID" : c.display}
+                </a>
+              </span>
+            ))}
           </span>
         </p>
         <Link

@@ -123,7 +123,9 @@
     "999": "National emergency",
     "109": "Violence against women and children",
     "1098": "Child Helpline",
-    "pcsw": "Police Cyber Support for Women (PCSW)"
+    "pcsw": "Police Cyber Support for Women (PCSW)",
+    "16699": "National Legal Aid helpline",
+    "cid": "CID Cyber Police Centre"
   },
   "emergency": {
     "title": "If you're in danger right now, call now",
