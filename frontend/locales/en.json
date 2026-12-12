@@ -26,7 +26,13 @@
     "lead": "In danger? Call now",
     "leadShort": "In danger?",
     "cta": "Emergency help",
-    "call": "Call {number}"
+    "call": "Call {number}",
+    "short": "Emergency",
+    "sheetTitle": "Emergency numbers",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyLabel": "Copy {number}",
+    "note": "Tapping a number opens your phone's dialler."
   },
   "hero": {
     "title": "You are not alone",

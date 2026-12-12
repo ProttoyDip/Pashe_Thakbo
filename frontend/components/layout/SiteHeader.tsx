@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowRight, Menu, Phone, X } from "lucide-react";
+import { ArrowRight, Check, Copy, Menu, Phone, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { LogoMark } from "@/components/brand/Logo";
+import { Sheet } from "@/components/chat/Overlays";
 import { emergencyContacts } from "@/lib/emergency";
 import { primaryNav, routes } from "@/lib/routes";
 import { LanguageSwitcher } from "./LanguageSwitcher";
@@ -17,26 +18,27 @@ function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Slim, always-visible line to emergency numbers (DESIGN.md: help bar on every page). */
+/** Desktop: the full, labelled line of emergency numbers (DESIGN.md: help bar on every page). Phones use EmergencyButton. */
 function HelpBar() {
   const t = useTranslations("helpBar");
+  const tn = useTranslations("emergencyNumbers");
   return (
-    <div className="bg-teal-dark text-[#f2f5ef]">
-      {/* Every emergency number one tap away on every screen, no sideways swipe: a 4-column grid on phones, one line from sm. */}
-      <div className="mx-auto grid max-w-[1536px] grid-cols-4 items-center px-2 text-[13.5px] sm:flex sm:min-h-9 sm:justify-between sm:gap-3 sm:px-6 sm:py-1 lg:px-10 xl:px-[72px]">
-        <p className="contents leading-snug sm:flex sm:min-w-0 sm:items-center sm:gap-2">
-          <Phone className="hidden size-3.5 shrink-0 text-sun sm:block" aria-hidden="true" />
-          <span className="hidden sm:inline">{t("lead")}:</span>
-          <span className="contents sm:flex sm:items-center sm:gap-1">
+    <div className="hidden bg-teal-dark text-[#f2f5ef] lg:block">
+      <div className="mx-auto flex min-h-9 max-w-[1536px] items-center justify-between gap-3 px-10 py-1 text-[13.5px] xl:px-[72px]">
+        <p className="flex min-w-0 items-center gap-2 leading-snug">
+          <Phone className="size-3.5 shrink-0 text-sun" aria-hidden="true" />
+          <span>{t("lead")}:</span>
+          <span className="flex items-center gap-1">
             {emergencyContacts.map((c, i) => (
               <span key={c.id} className="flex items-center justify-center sm:shrink-0">
-                {i > 0 && <span className="hidden px-0.5 text-white/40 sm:inline" aria-hidden="true">·</span>}
+                {i > 0 && <span className="px-0.5 text-white/40" aria-hidden="true">·</span>}
                 <a
                   href={`tel:${c.tel}`}
-                  aria-label={t("call", { number: c.display })}
+                  title={tn(c.id)}
+                  aria-label={`${t("call", { number: c.display })}, ${tn(c.id)}`}
                   className="inline-flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap px-1 font-semibold text-white underline-offset-4 hover:underline"
                 >
-                  {c.id === "pcsw" ? "PCSW" : c.id === "cid" ? "CID" : c.display}
+                  {c.id === "pcsw" || c.id === "cid" ? `${c.id.toUpperCase()} ${c.display}` : c.display}
                 </a>
               </span>
             ))}
@@ -44,13 +46,68 @@ function HelpBar() {
         </p>
         <Link
           href={routes.emergency}
-          className="group col-span-2 inline-flex min-h-11 shrink-0 items-center justify-center gap-1 font-semibold text-sun underline-offset-4 hover:underline sm:min-h-0"
+          className="group inline-flex min-h-11 shrink-0 items-center justify-center gap-1 font-semibold text-sun underline-offset-4 hover:underline"
         >
           {t("cta")}
           <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
         </Link>
       </div>
     </div>
+  );
+}
+
+/** Phones and tablets: one "জরুরি" button in the header row that opens every number with its name, call and copy. */
+function EmergencyButton() {
+  const t = useTranslations("helpBar");
+  const tn = useTranslations("emergencyNumbers");
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const copy = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(id);
+      setTimeout(() => setCopied((v) => (v === id ? null : v)), 1500);
+    } catch {
+      /* clipboard blocked: the number is on screen and callable */
+    }
+  };
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-teal-dark px-3.5 text-[15px] font-bold text-white lg:hidden"
+      >
+        <Phone className="size-4 text-sun" aria-hidden="true" />
+        {t("short")}
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={t("sheetTitle")}>
+        <ul className="grid gap-2">
+          {emergencyContacts.map((c) => (
+            <li key={c.id} className="flex items-center gap-2 rounded-2xl border border-line bg-white p-2">
+              <a href={`tel:${c.tel}`} aria-label={`${t("call", { number: c.display })}, ${tn(c.id)}`} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-xl px-2">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-teal-dark text-white"><Phone className="size-4" aria-hidden="true" /></span>
+                <span className="min-w-0">
+                  <span className="block text-[18px] font-bold text-heading">{c.display}</span>
+                  <span className="block text-[14px] leading-snug text-muted">{tn(c.id)}</span>
+                </span>
+              </a>
+              <button
+                type="button"
+                onClick={() => copy(c.id, c.display)}
+                aria-label={t("copyLabel", { number: c.display })}
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full border border-line px-3 text-[14px] font-semibold text-teal-dark"
+              >
+                {copied === c.id ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+                <span aria-live="polite">{copied === c.id ? t("copied") : t("copy")}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-[14px] text-muted">{t("note")}</p>
+      </Sheet>
+    </>
   );
 }
 
@@ -90,10 +147,10 @@ export function SiteHeader() {
             : "border-line/70 bg-paper"
         }`}
       >
-        <div className="mx-auto flex h-[68px] max-w-[1536px] items-center justify-between gap-2 sm:gap-4 px-4 sm:px-6 lg:h-[74px] lg:px-10 xl:px-[72px]">
+        <div className="mx-auto flex h-14 max-w-[1536px] items-center justify-between gap-2 sm:gap-4 px-3 sm:h-[68px] sm:px-6 lg:h-[74px] lg:px-10 xl:px-[72px]">
           <Link href={routes.home} aria-label={t("brand.homeLabel")} className="group flex shrink-0 items-center gap-2 rounded-xl sm:gap-2.5">
             <LogoMark preload className="w-10 sm:w-12 drop-shadow-[0_2px_3px_rgb(23_63_60/0.15)] transition-transform duration-500 group-hover:-rotate-3 group-hover:scale-105 lg:w-14" />
-            <span className="flex flex-col leading-none max-[359px]:hidden">
+            <span className="flex flex-col leading-none max-[419px]:hidden">
               <span className="text-[21px] font-bold tracking-[-0.01em] text-teal-dark lg:text-[23px]">{t("brand.name")}</span>
               <span className="mt-1 font-bangla text-[12.5px] font-medium text-muted lg:text-[13px]">{t("brand.subtitle")}</span>
             </span>
@@ -127,7 +184,8 @@ export function SiteHeader() {
             </ul>
           </nav>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3">
+            <EmergencyButton />
             <LanguageSwitcher className="hidden sm:block" />
             <QuickExitButton />
             <button
