@@ -7,8 +7,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-os.environ["MOCK"] = "1"
-from api import agent, limits, main  # noqa: E402
+from api import agent, limits, main
 
 PLAN_NUMBERS = ("999", "109", "16699")
 
@@ -18,13 +17,14 @@ def sse(r):
 
 
 @pytest.fixture()
-def c():
+def c(monkeypatch):
     if os.environ.get("API_URL"):  # scripts/demo_local.ps1 -Check: drive the running server
         with httpx.Client(base_url=os.environ["API_URL"], timeout=60) as live:
             yield live
         return
+    monkeypatch.setenv("MOCK", "1")  # this module only; read per request by main.is_mock()
+    monkeypatch.setattr(agent, "SESSIONS", {})
     limits.reset()
-    agent.SESSIONS = {}
     yield TestClient(main.app)
 
 
