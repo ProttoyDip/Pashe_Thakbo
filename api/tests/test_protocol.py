@@ -197,7 +197,9 @@ def test_llm_mirror_is_used_and_invented_facts_never_reach_her(monkeypatch):
 
 
 @pytest.mark.parametrize("mirror", ["Call 01711223344 now, you poor thing.", "Are you okay?", "", "<think>x</think>",
-                                    "মনে হচ্ছে কেউ আপনাকে চাপ দিচ্ছে।", "word " * 45])
+                                    "মনে হচ্ছে কেউ আপনাকে চাপ দিচ্ছে।", "word " * 45,
+                                    "Tumi bolcho keu tomake blackmail korche.",
+                                    "Apni bolchen keu apnake blackmail korche."])
 def test_llm_mirror_with_facts_questions_or_wrong_language_falls_back(monkeypatch, mirror):
     scripted(monkeypatch, mirror, "ok")
     c = TestClient(main.app)
