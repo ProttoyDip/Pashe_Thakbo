@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ApiRefusal, dangerOf, getJSON, postJSON, postSSE, type AbuseCode, type Danger, type S } from "@/lib/api/client";
-import { useMemory } from "@/lib/api/memory";
+import { setMemory, useMemory } from "@/lib/api/memory";
 import { bi, btn, btnGhost, Busy, CallList, card, CrisisScreen, field, Page, Refusal, ReviewBadge, SourceLink, tx, useLang, useT } from "./ui";
 
 /* ------------------------------------------------------------------ bystander: POST /api/bystander (SSE) */
@@ -67,6 +67,10 @@ export function BystanderScreen() {
       <label className="mt-3 block text-[15px] text-muted">
         {t(bi("আরও কিছু বলতে চাইলে (ঐচ্ছিক)", "Anything else (optional)"))}
         <textarea className={`${field} min-h-24`} value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
+      </label>
+      <label className="mt-3 flex min-h-11 items-center gap-3 text-[15px] text-ink">
+        <input type="checkbox" className="size-5" checked={ageBand === "under18"} onChange={(e) => setMemory({ ageBand: e.target.checked ? "under18" : "adult" })} />
+        {t(bi("যার সাথে হচ্ছে তার বয়স ১৮-র কম", "The person it is happening to is under 18"))}
       </label>
       <button type="button" className={`${btn} mt-4`} disabled={busy} onClick={ask}>{t(bi("কী করব জানান", "Tell me what to do"))}</button>
       {busy && <Busy>{t(bi("উত্তর তৈরি হচ্ছে…", "Writing the answer…"))}</Busy>}
