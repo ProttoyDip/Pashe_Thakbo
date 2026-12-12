@@ -6,6 +6,7 @@ Request bodies and message text are never logged.
 """
 import json
 import os
+import threading
 from typing import Annotated, Literal, Optional
 
 import httpx
@@ -585,8 +586,19 @@ class Health(BaseModel):
 
 
 # ---- app ----
+def _warm():
+    lib()
+    if not is_mock() and voice.provider() != "off":
+        try:
+            voice.model()
+        except voice.Unavailable:
+            pass  # no voice here: the app keeps the text box
+
+
 @asynccontextmanager
 async def lifespan(_app):
+    # warm the library and Whisper in the background so the first visitor never waits on them (offline included)
+    threading.Thread(target=_warm, daemon=True).start()
     yield
     L.HTTP.close()  # the pooled outbound client
 

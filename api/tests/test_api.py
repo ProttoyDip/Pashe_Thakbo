@@ -230,6 +230,26 @@ def test_budget_bad_value_and_deadline(monkeypatch):
         llm.complete([], deadline=time.time() + 0.5)
 
 
+def test_no_network_stops_the_chain_and_switches_the_llm_off_for_a_while(monkeypatch):
+    import httpx
+    import time
+    monkeypatch.setenv("LLM_API_KEY", "test")  # two providers: LLM_MODEL and the fallback model
+    monkeypatch.setattr(llm, "_down_until", 0.0)
+    calls = []
+
+    def post(*a, **k):
+        calls.append(k["timeout"].connect)
+        raise httpx.ConnectError("offline")
+    monkeypatch.setattr(llm.HTTP, "post", post)
+    assert llm.enabled()
+    with pytest.raises(llm.LLMUnavailable):
+        llm.complete([], timeout=20)
+    assert calls == [3.0]  # one short connect attempt, not one per provider
+    assert not llm.enabled()  # the template answers at once for the next minute
+    monkeypatch.setattr(llm, "_down_until", time.time() - 1)
+    assert llm.enabled()
+
+
 def test_danger_comes_first_and_creates_no_session(client):
     ev = chat(client, "he will kill me", sid="d" * 32)
     assert [e["type"] for e in ev] == ["danger", "done"] and ev[0]["services"][0]["phone"] == "999"

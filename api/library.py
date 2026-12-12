@@ -42,7 +42,8 @@ def _live() -> dict | None:
     h = {"apikey": key, "Authorization": f"Bearer {key}"}
     out = {}
     for t, order in TABLES.items():
-        r = HTTP.get(f"{url}/rest/v1/{t}", params={"select": "*", "order": order}, headers=h, timeout=8)
+        r = HTTP.get(f"{url}/rest/v1/{t}", params={"select": "*", "order": order}, headers=h,
+                     timeout=httpx.Timeout(8, connect=2))  # offline: fail in 2 s, then the seed library answers
         r.raise_for_status()
         out[t] = r.json()
     return out
