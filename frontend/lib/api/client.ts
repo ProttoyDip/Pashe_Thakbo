@@ -13,8 +13,16 @@ export type Service = S["LegalService"];
 export type Danger = S["StoryDanger"];
 export type AbuseCode = S["Card"]["code"];
 
-/** Same origin: Next.js rewrites /api/* to the API on the server side (next.config.ts, API_ORIGIN). */
+/** Same origin: app/api/* forwards to the API on the server side (lib/api/upstream.ts). */
 export const API_URL = "";
+/** The public (Vercel) page posts voice straight to the tunnel: Vercel's function body limit (4.5 MB) is below the
+ * 10 MB voice cap. Empty everywhere else, so voice goes same-origin like every other call. */
+const VOICE_ORIGIN = (process.env.NEXT_PUBLIC_VOICE_ORIGIN || "").replace(/\/+$/, "");
+
+/** "offline" when the laptop or the tunnel behind the public page is down; components/layout/OfflineBanner listens. */
+function status(s: "online" | "offline") {
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("api:status", { detail: s }));
+}
 
 
 /** Any 4xx/5xx (or no connection): its message and the numbers to show with it. Never blank. */
@@ -53,12 +61,19 @@ async function refusal(res: Response): Promise<ApiRefusal> {
 
 async function call(path: string, init: RequestInit): Promise<Response> {
   let res: Response;
+  const base = VOICE_ORIGIN && path.startsWith("/api/voice/") ? VOICE_ORIGIN : API_URL;
   try {
-    res = await fetch(`${API_URL}${path}`, { ...init, headers: { ...API_HEADERS, ...init.headers }, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+    res = await fetch(`${base}${path}`, { ...init, headers: { ...API_HEADERS, ...init.headers }, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
+    status("offline");
     throw new ApiRefusal(0, OFFLINE, []);
   }
+  if (res.status === 503 && res.headers.get("x-upstream") === "offline") {
+    status("offline");
+    throw new ApiRefusal(503, OFFLINE, []);
+  }
+  status("online");
   if (!res.ok) throw await refusal(res);
   return res;
 }
