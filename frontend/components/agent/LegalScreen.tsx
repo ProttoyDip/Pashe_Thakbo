@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { getJSON, postJSON, type AbuseCode, type S } from "@/lib/api/client";
 import { setMemory, useMemory } from "@/lib/api/memory";
 import { bi, Busy, card, Page, Refusal, ReviewBadge, SourceLink, tx, useLang, useT } from "./ui";
+import { digits } from "@/lib/i18n/digits";
 
 /** Laws, rights and services, all from the library behind the API (source + checked date on every row). */
 export function LegalScreen() {
@@ -72,7 +73,7 @@ export function LegalScreen() {
           {s.provides && <p className="mt-1 text-[15px] text-muted">{tx(s.provides, lang)}</p>}
           {s.phone && (
             <a href={`tel:${s.phone.replace(/[^\d+]/g, "")}`} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full bg-teal px-4 text-[16px] font-bold text-white">
-              <Phone className="size-4" aria-hidden="true" /> {s.phone}
+              <Phone className="size-4" aria-hidden="true" /> {digits(s.phone, lang)}
             </a>
           )}
           {s.hours && <p className="mt-1 text-[14px] text-muted">{tx(s.hours, lang)}</p>}

@@ -23,6 +23,7 @@ import { Collect } from "./Collect";
 import { Files, Verify, type FileRec } from "./Files";
 import { hashFile, hashingSupported, MAX_BYTES, type HashJob } from "./hasher";
 import { EvidenceLog, ExportArea } from "./LogExport";
+import { digits } from "@/lib/i18n/digits";
 
 const stepIcons: LucideIcon[] = [ClipboardCheck, Fingerprint, NotebookPen, Download];
 const ids = ["collect", "fingerprint", "log", "export"] as const;
@@ -589,7 +590,7 @@ function HelpRows({ byId }: { byId: (id: string) => Resource | undefined }) {
                 {tel ? (
                   <a href={`tel:${tel}`} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-teal px-3 text-[12px] font-bold text-white">
                     <Phone className="size-3.5" aria-hidden="true" />
-                    {r.phone}
+                    {digits(r.phone ?? "", lang)}
                   </a>
                 ) : url ? (
                   <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 rounded-full bg-teal px-3 text-[12px] font-bold text-white">

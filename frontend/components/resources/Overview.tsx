@@ -11,6 +11,7 @@ import { categoryIds } from "@/lib/resources/types";
 import { audienceMeta, categoryMeta, ui } from "@/lib/resources/ui";
 import { RevealWords } from "./Scenes";
 import { resIcons, SectionTitle, tx, useLang } from "./shared";
+import { digits } from "@/lib/i18n/digits";
 
 const num = (n: number, lang: "bn" | "en") => n.toLocaleString(lang === "bn" ? "bn-BD" : "en");
 
@@ -131,7 +132,7 @@ export function ActionLink({ r, light }: { r: Resource; light?: boolean }) {
     return (
       <a href={`tel:${r.phone.replace(/[^\d+]/g, "")}`} className={`${base} ${light ? "bg-white text-teal" : "bg-teal text-white hover:bg-teal-600"}`}>
         <Phone className="size-4.5" aria-hidden="true" />
-        {tx(ui.results.call, lang)} {r.phone}
+        {tx(ui.results.call, lang)} {digits(r.phone, lang)}
       </a>
     );
   const url = r.actionUrl ?? r.source?.url;
