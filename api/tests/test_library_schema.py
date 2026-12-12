@@ -196,4 +196,10 @@ def test_links_sql_matches_registry():
     assert up.count("begin;") == 1 and up.count("commit;") == 1 and "on conflict (id) do update" in up
     assert all(modes.link_id(k) in up and modes.link_id(k) in down for k in modes.LINKS)
     assert up == (ROOT / "db" / "migrations" / "2026_12_12_links_to_library.sql").read_text("utf-8")  # committed file is current
+    # F6: a re-run never overwrites a reviewer's is_active / review_status
+    assert all("is_active = excluded" not in c and "review_status = excluded" not in c for c in up.split("on conflict")[1:])
+    # F2: the header counts are the rows written; the APPLIED line survives a re-run
+    assert up.splitlines()[0] == m.APPLIED and f"({up.count('insert into public.sources')} links written, " in up
+    active = up.count("true, 'needs_human_review')")
+    assert active == sum(1 for *_, c in modes.LINKS.values() if c) and f"{active} active on insert" in up
     assert "delete from public.sources;" not in down  # never rewrite the table: other rows are FK targets
