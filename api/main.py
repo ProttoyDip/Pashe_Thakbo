@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.formparsers import MultiPartParser
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from api import agent, coach, limits, llm, mock, modes, safety, voice
 from api import library as L
@@ -245,6 +245,12 @@ class EvidenceItem(BaseModel):
     platform: str = Field(min_length=1, max_length=40)
     url: Optional[str] = Field(None, max_length=500, pattern=r"^https?://\S+$")
     note: Optional[str] = Field(None, max_length=300, description="Her words: crisis-checked, returned, never stored")
+
+    @field_validator("capturedAt")
+    @classmethod
+    def real_time(cls, v: str) -> str:
+        modes.captured_utc(v)  # ValueError -> 422: the case file orders by this instant
+        return v
 
 
 class EvidenceIn(BaseModel):

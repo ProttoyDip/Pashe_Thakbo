@@ -362,3 +362,14 @@ def test_json_body_over_the_cap_is_refused_with_the_numbers(client):
     r = client.post("/api/story", content=b'{"text":"' + b"a" * (m.JSON_MAX_BYTES + 1) + b'"}',
                     headers={"Content-Type": "application/json"})
     assert r.status_code == 413 and r.json()["detail"]["services"]
+
+
+def test_case_file_orders_by_instant_and_keeps_the_raw_strings(client):
+    item = lambda t: {"kind": "screenshot", "sha256": "a" * 64, "capturedAt": t, "platform": "Facebook"}  # noqa: E731
+    later, earlier = "2026-12-12T09:00:00Z", "2026-12-12T10:00:00+02:00"  # 10:00+02:00 is 08:00 UTC
+    sid = client.post("/api/session").json()["sessionId"]
+    cf = client.post("/api/case/build", json={"sessionId": sid, "abuseCode": "hacked",
+                                              "evidence": [item(later), item(earlier)]}).json()["caseFile"]
+    assert [t["when"] for t in cf["timeline"]] == [earlier, later]  # string order would put Z first
+    r = client.post("/api/case/build", json={"sessionId": sid, "abuseCode": "hacked", "evidence": [item("2026-12-12T9")]})
+    assert r.status_code == 422

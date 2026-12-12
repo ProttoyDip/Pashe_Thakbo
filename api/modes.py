@@ -6,6 +6,7 @@ phone, returned to her, and forgotten.
 import hashlib
 import json
 import uuid
+from datetime import datetime, timezone
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -433,9 +434,15 @@ def report_pack(lib, code: str, platforms: list[str], links: list[str], age: str
     return out
 
 
+def captured_utc(s: str) -> datetime:
+    """capturedAt as a UTC instant, for ordering only (the raw string is what she sees). No offset = taken as given."""
+    d = datetime.fromisoformat(s)
+    return d.astimezone(timezone.utc) if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
 def case_file(lib, code: str, items: list[dict], facts: dict, age: str, complaint) -> dict:
     """Everything she has, in one place, to copy, download or take to the police. Nothing is sent or stored."""
-    items = sorted(items, key=lambda x: x["capturedAt"])
+    items = sorted(items, key=lambda x: captured_utc(x["capturedAt"]))
     log = evidence_log(items, lib) if items else None
     platforms = sorted({x["platform"].strip().lower() for x in items})
     links = [x["url"] for x in items if x.get("url")]
