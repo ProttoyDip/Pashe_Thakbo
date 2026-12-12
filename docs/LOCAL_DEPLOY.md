@@ -135,6 +135,24 @@ ngrok off completely, also remove the token with `ngrok config edit`, or revoke 
   sessions, 20 story and 20 chat turns). Crisis replies are never limited. For a room full of phones, use `.env.demo`
   (see the stage plan), then `-Stop` and `-Start` again.
 
+## Public link (Vercel)
+
+The website also runs on Vercel (free Hobby plan). Phones open the Vercel link and never see ngrok's warning page.
+The pages, the emergency numbers and quick exit come from Vercel. Every `/api` call goes from Vercel to this laptop
+through the ngrok tunnel, so Bondhu works only while the laptop runs `-Start -Tunnel`.
+
+- Vercel settings (Project, Environment Variables): `API_ORIGIN` = the ngrok address, `PROXY_SECRET` = the same long
+  random value as in the laptop's `.env`, `NEXT_PUBLIC_VOICE_ORIGIN` = the ngrok address.
+- The laptop's `.env` has `PROXY_SECRET` and `PUBLIC_URL` = the Vercel link. `-Start` adds `PUBLIC_URL` to the
+  allowed origins; `-Status` prints it with up or down.
+- Vercel adds `X-Proxy-Secret` and the phone's address (`X-Client-IP`). The API trusts that address only when the
+  secret matches, so each phone gets its own limits even though all calls come from Vercel.
+- Voice notes skip Vercel: Vercel takes at most 4.5 MB per request and a voice note may be up to 10 MB, so the page
+  sends them straight to the ngrok address with the skip-warning header.
+- When the laptop or ngrok is off, the page shows a banner: Bondhu and the online tools are paused; the emergency
+  numbers, quick exit and the information pages still work.
+- Redeploy after a change: in `frontend/`, run `vercel --prod`.
+
 ## If something goes wrong
 
 | What you see | What to do |
