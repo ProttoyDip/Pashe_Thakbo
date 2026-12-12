@@ -110,7 +110,7 @@ export function EntryView({ entry }: { entry: LegalEntry }) {
   return (
     <article className="rounded-2xl border border-line bg-white p-4 shadow-soft">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-[15.5px] font-bold text-heading">{entry.title[lang]}</h4>
+        <h3 className="text-[15.5px] font-bold text-heading">{entry.title[lang]}</h3>
         <StatusBadge status={shownStatus(entry)} />
       </div>
       {isPublishable(entry) ? (

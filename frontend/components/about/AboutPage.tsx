@@ -85,7 +85,7 @@ function FlipCard({ m, i }: { m: Member; i: number }) {
 
         {/* back: contact */}
         <div
-          aria-hidden={!flipped}
+          inert={!flipped}
           onClick={(e) => {
             if (!(e.target as HTMLElement).closest("a")) setFlipped(false);
           }}

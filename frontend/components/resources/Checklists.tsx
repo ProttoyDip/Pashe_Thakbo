@@ -61,7 +61,7 @@ function List({ l, src }: { l: (typeof lists)[number]; src?: Resource }) {
             <circle cx="18" cy="18" r="15.5" fill="none" stroke="#E8F1EC" strokeWidth="4" />
             <motion.circle cx="18" cy="18" r="15.5" fill="none" stroke="#176F65" strokeWidth="4" strokeLinecap="round" strokeDasharray="97.4" animate={{ strokeDashoffset: 97.4 - (97.4 * pct) / 100 }} transition={{ duration: 0.4 }} />
           </svg>
-          <span className="absolute inset-0 grid place-items-center text-[11px] font-bold text-teal" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+          <span className="absolute inset-0 grid place-items-center text-[11px] font-bold text-teal" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={tx(l.title, lang)}>
             {pct.toLocaleString(lang === "bn" ? "bn-BD" : "en")}%
           </span>
         </div>

@@ -189,7 +189,7 @@ export function KnowYourRights({ entries }: { entries: LegalEntry[] }) {
         subtitle={t("rights.subtitle")}
         center
       />
-      <p className="mt-2 text-center text-[13px] font-medium text-coral">
+      <p className="mt-2 text-center text-[13px] font-medium text-coral-ink">
         {t("rights.hint")}
       </p>
 

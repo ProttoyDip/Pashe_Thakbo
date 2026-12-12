@@ -153,7 +153,7 @@ export default function DetailDrawer({ r, all, autoPrint, onClose, onOpen }: { r
                   </h4>
                   {r.kind === "guide" && (
                     <div className="mt-2">
-                      <div className="h-2 overflow-hidden rounded-full bg-sage" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={ticked}>
+                      <div className="h-2 overflow-hidden rounded-full bg-sage" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={ticked} aria-label={tx(ui.drawer.progress, lang)}>
                         <motion.div className="h-full rounded-full bg-teal" animate={{ width: `${(ticked / steps.length) * 100}%` }} transition={{ duration: 0.3 }} />
                       </div>
                       <p className="mt-1 text-[12px] text-muted">{tx(ui.drawer.progress, lang)}</p>

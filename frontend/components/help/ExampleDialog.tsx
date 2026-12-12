@@ -99,7 +99,7 @@ export default function ExampleDialog({ onClose }: { onClose: () => void }) {
         <div className="min-h-52 px-5 pb-2 pt-4" aria-live="polite">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={i} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.18 }}>
-              <p className="text-[13px] font-semibold text-coral">{t("dialog.stepOf", { n: num.format(i + 1), total: num.format(steps.length) })}</p>
+              <p className="text-[13px] font-semibold text-coral-ink">{t("dialog.stepOf", { n: num.format(i + 1), total: num.format(steps.length) })}</p>
               <h3 className="mt-1 text-[20px] font-bold text-heading">{steps[i].title}</h3>
               <p className="mt-2 text-[15.5px] leading-relaxed text-ink/90">{steps[i].body}</p>
             </motion.div>

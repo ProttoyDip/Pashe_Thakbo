@@ -15,7 +15,7 @@
   --primary-hover: #145c55;
   --primary-dark: #164b49;
   --text-primary: #244b49;
-  --text-secondary: #64736e;
+  --text-secondary: #5b6a65; /* ≥4.5:1 on white, sage and peach */
   --surface: #ffffff;
   --surface-sage: #e8f1ec;
   --surface-mint: #dcece5;
@@ -39,6 +39,7 @@
   --color-mint: var(--surface-mint);
   --color-peach: var(--surface-peach);
   --color-coral: var(--accent-coral);
+  --color-coral-ink: #b3472d; /* coral for small text: ≥4.5:1 on light surfaces */
   --color-sun: var(--accent-yellow);
   --color-ink: var(--text-primary);
   --color-heading: var(--primary-dark);

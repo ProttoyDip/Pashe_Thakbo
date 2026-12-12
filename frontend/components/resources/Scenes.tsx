@@ -36,7 +36,8 @@ export function RevealWords({ text, className = "", delay = 0, inView = false }:
   // Headings and mount-time lines never animate (UI review item 3): only scroll reveals (inView) move.
   if (!inView) return <span className={className}>{text}</span>;
   return (
-    <span className={className} aria-label={text}>
+    <span className={className}>
+      <span className="sr-only">{text}</span>
       {words.map((w, i) => (
         <motion.span
           key={`${w}-${i}`}

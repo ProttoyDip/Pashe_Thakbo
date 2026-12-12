@@ -50,7 +50,7 @@ function Back({ d, lang }: { d: CardData; lang: string }) {
     <div className="relative flex size-full flex-col justify-between overflow-hidden rounded-[18px] bg-cream p-[6%] text-teal-dark">
       <span aria-hidden="true" className="absolute inset-0 opacity-[0.25] [background-image:repeating-linear-gradient(0deg,transparent_0,transparent_9px,#e8f1ec_9px,#e8f1ec_10px)]" />
       <div className="relative">
-        <p className="text-[clamp(10px,3cqw,13px)] font-bold text-coral">{d.actionsTitle}</p>
+        <p className="text-[clamp(10px,3cqw,13px)] font-bold text-coral-ink">{d.actionsTitle}</p>
         <ol className="mt-1 space-y-0.5 text-[clamp(10px,3.2cqw,14px)] font-semibold leading-snug">
           {d.actions.map((a, i) => <li key={a}>{digits(i + 1, lang)}. {a}</li>)}
         </ol>
@@ -141,8 +141,8 @@ export function PocketCard({ lines, discreetLines, legalPhone }: { lines: CardLi
         {/* the card */}
         {reduce ? (
           <div className="mx-auto grid w-full max-w-sm gap-4">
-            <div className="aspect-[85.6/54] [container-type:inline-size]" aria-label={tx(ui.pocket.front, lang)}><Front d={d} /></div>
-            <div className="aspect-[85.6/54] [container-type:inline-size]" aria-label={tx(ui.pocket.back, lang)}><Back d={d} lang={lang} /></div>
+            <div role="group" className="aspect-[85.6/54] [container-type:inline-size]" aria-label={tx(ui.pocket.front, lang)}><Front d={d} /></div>
+            <div role="group" className="aspect-[85.6/54] [container-type:inline-size]" aria-label={tx(ui.pocket.back, lang)}><Back d={d} lang={lang} /></div>
           </div>
         ) : (
           <div ref={wrap} onPointerMove={onMove} onPointerLeave={resetTilt} className="mx-auto w-full max-w-md py-4" style={{ perspective: 1100 }}>
@@ -151,12 +151,12 @@ export function PocketCard({ lines, discreetLines, legalPhone }: { lines: CardLi
                 type="button"
                 onClick={() => setFlipped((f) => !f)}
                 aria-pressed={flipped}
-                aria-label={`${tx(ui.pocket.flip, lang)} — ${tx(flipped ? ui.pocket.back : ui.pocket.front, lang)}`}
                 animate={{ rotateY: flipped ? 180 : 0 }}
                 transition={{ type: "spring", stiffness: 120, damping: 16 }}
                 className="relative block aspect-[85.6/54] w-full cursor-pointer rounded-[18px] text-left shadow-[0_30px_50px_-20px_rgb(22_75_73/0.55)] [container-type:inline-size] focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-coral"
                 style={{ transformStyle: "preserve-3d" }}
               >
+                <span className="sr-only">{`${tx(ui.pocket.flip, lang)} — ${tx(flipped ? ui.pocket.back : ui.pocket.front, lang)}: `}</span>
                 <span className="absolute inset-0 backface-hidden" aria-hidden={flipped}><Front d={d} /></span>
                 <span className="absolute inset-0 rotate-y-180 backface-hidden" aria-hidden={!flipped}><Back d={d} lang={lang} /></span>
               </motion.button>

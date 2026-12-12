@@ -13,7 +13,7 @@ import type { HelpPath } from "@/lib/helpPath";
 
 function Shell({ children, label }: { children: ReactNode; label?: string }) {
   return (
-    <div className="flex flex-col justify-center rounded-2xl border border-line bg-sage/70 p-2.5 sm:p-3 lg:min-h-32" aria-label={label}>
+    <div role="group" className="flex flex-col justify-center rounded-2xl border border-line bg-sage/70 p-2.5 sm:p-3 lg:min-h-32" aria-label={label}>
       {children}
     </div>
   );
