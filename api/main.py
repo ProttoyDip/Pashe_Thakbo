@@ -806,10 +806,10 @@ VOICE_BAD = {"bn": "রেকর্ডিংটি শোনা গেল না
 def voice_transcribe(request: Request, audio: UploadFile = File(..., description="webm/ogg/m4a/wav/mp3, <= 10 MB"),
                      ageBand: AgeBand = Form("adult"), lang: Optional[Literal["bn", "en"]] = Form(None)):
     """Her spoken story -> text. Audio is read into memory, transcribed and dropped: never written, logged or stored.
-    The crisis check runs on the transcript first. Rate limited per IP (decoding is costly); the 429 still carries the
+    The crisis check runs on the transcript first; only a transcript with no danger counts against the per-IP limit, so
+    a crisis is never refused (cost is bounded by the size cap and the 2 decode slots). The 429 still carries the
     emergency numbers. MOCK=1: a fixed Banglish transcript, or upload a UTF-8 .txt file to simulate any words
     (e.g. a crisis) without a model."""
-    rate_limit("voice", limits.client_ip(request), age=ageBand)
     data = audio.file.read(voice.MAX_BYTES + 1)
     if len(data) > voice.MAX_BYTES:
         raise HTTPException(413, refusal("too_large", VOICE_TOO_LARGE, ageBand))
@@ -828,6 +828,8 @@ def voice_transcribe(request: Request, audio: UploadFile = File(..., description
     d = safety.danger(out["transcript"])
     if d:
         out["danger"] = next(agent.danger_events(d, ageBand, None, is_mock()))
+    else:
+        rate_limit("voice", limits.client_ip(request), age=ageBand)
     L.bump("voice_transcribed")
     return out
 

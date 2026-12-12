@@ -105,3 +105,14 @@ def test_voice_busy_is_unavailable_not_a_queue(monkeypatch):
     voice._slots.acquire()
     with pytest.raises(voice.Unavailable):
         voice.transcribe(_wav(1))
+
+
+def test_voice_limit_counts_only_after_the_crisis_check(monkeypatch):
+    monkeypatch.setenv("MOCK", "1")
+    monkeypatch.setenv("RL_VOICE", "1")
+    c = TestClient(main.app)
+    assert post(c, "ami bhalo achi".encode(), "text/plain").status_code == 200  # uses the one allowed call
+    r = post(c, "ami bhalo achi".encode(), "text/plain")
+    assert r.status_code == 429 and r.json()["detail"]["services"]  # limited, still with the numbers
+    r = post(c, "ami nijeke sesh kore dibo".encode(), "text/plain")
+    assert r.status_code == 200 and r.json()["danger"]["kind"] == "selfharm"  # a crisis is never refused
