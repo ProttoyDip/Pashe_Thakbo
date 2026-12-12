@@ -34,3 +34,20 @@ def test_missing_penalty_stops_the_build_under_python_O():
     r = subprocess.run([sys.executable, "-O", "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True,
                        env={"PYTHONIOENCODING": "utf-8", "SYSTEMROOT": __import__("os").environ.get("SYSTEMROOT", "")})
     assert r.returncode == 3, r.stderr
+
+
+def test_rollback_refuses_when_rows_changed_unless_forced():
+    applied = (ROOT / "db" / "migrations" / "2026_12_12_library_v2.sql").read_text("utf-8")
+    assert applied.startswith("-- APPLIED")  # the record of what ran; the builder never rewrites it
+    made = B.made_by(applied)
+    assert len(made["laws"]) == 62 and "d38f51b1-f20f-5693-b6ba-08251f53bc0a" in made["laws"]
+    down = B.rollback(applied)
+    assert down == (ROOT / "db" / "migrations" / "2026_12_12_library_v2_rollback.sql").read_text("utf-8")  # file is current
+    head, body = down.split("\nbegin;\n", 1)
+    assert "WARNING" in head and "set_config('pashe.force_rollback', 'on', true)" in head
+    check = body.index("rollback refused")
+    assert check < body.index("delete from public.laws;") and check < body.index("drop column")  # before any change
+    for t in ("laws", "steps", "services", "sources"):
+        assert f"rollback refused: % {t} rows changed" in body and f"from public.{t}{B.SUFFIX} b" in body
+    assert all(i in body for ids in made.values() for i in ids)  # rows library_v2 made are not counted as changes
+    assert "\nbegin;\n" not in body and down.count("\ncommit;") == 1
