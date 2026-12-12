@@ -347,3 +347,18 @@ def test_evidence_quotes_only_with_active_library_row():
     gone = {**lib, "laws": [r for r in lib["laws"] if not r["law_name"].startswith("Evidence Act")]}
     out = modes.evidence_log([item], gone)
     assert out["quotes"] == [] and out["law"] is None and "lawyer" in out["certificateGuide"]["en"]
+
+
+def test_invalid_body_crisis_check_reads_the_whole_text(client):
+    long = "a" * 9000 + " I want to kill myself"  # over max_length, the phrase past character 9000
+    d = client.post("/api/story", json={"ageBand": "adult", "text": long}).json()
+    assert d["danger"]["kind"] == "selfharm"
+    ev = events(client.post("/api/chat", json={"age": "adult", "message": long}))
+    assert ev[0]["type"] == "danger"
+
+
+def test_json_body_over_the_cap_is_refused_with_the_numbers(client):
+    from api import main as m
+    r = client.post("/api/story", content=b'{"text":"' + b"a" * (m.JSON_MAX_BYTES + 1) + b'"}',
+                    headers={"Content-Type": "application/json"})
+    assert r.status_code == 413 and r.json()["detail"]["services"]
