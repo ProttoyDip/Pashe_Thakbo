@@ -10,7 +10,7 @@ import { LogoMark } from "@/components/brand/Logo";
 import { Sheet } from "@/components/chat/Overlays";
 import { emergencyContacts } from "@/lib/emergency";
 import { primaryNav, routes } from "@/lib/routes";
-import { LanguageSwitcher } from "./LanguageSwitcher";
+import { LanguageSwitcher, LanguageToggle } from "./LanguageSwitcher";
 import { QuickExitButton } from "./QuickExit";
 import { ScrollProgress } from "./ScrollProgress";
 import { digits } from "@/lib/i18n/digits";
@@ -190,6 +190,7 @@ export function SiteHeader() {
           <div className="flex items-center gap-1.5 sm:gap-3">
             <EmergencyButton />
             <LanguageSwitcher className="hidden sm:block" />
+            <LanguageToggle className="sm:hidden" />
             <QuickExitButton />
             <button
               ref={menuButtonRef}

@@ -101,3 +101,22 @@ export function LanguageSwitcher({ className = "" }: { className?: string }) {
     </div>
   );
 }
+
+/** Phones: one tap switches to the other language (there are two). Shows the language it switches to. */
+export function LanguageToggle({ className = "" }: { className?: string }) {
+  const t = useTranslations("nav");
+  const { locale, setLocale } = useLocaleSwitch();
+  const next = locale === "bn" ? "en" : "bn";
+  const short = next === "en" ? "EN" : "বাং";
+  return (
+    <button
+      type="button"
+      onClick={() => setLocale(next)}
+      aria-label={`${short}: ${t("language")} ${localeNames[next]}`}
+      lang={next}
+      className={`grid min-h-11 min-w-11 place-items-center rounded-full border border-line bg-white/70 px-2 text-[14px] font-semibold text-teal ${className}`}
+    >
+      {short}
+    </button>
+  );
+}
