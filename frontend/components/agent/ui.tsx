@@ -7,6 +7,7 @@ import { useLang, type Lang } from "@/components/legal/shared";
 import { ApiRefusal, type Bi, type Danger, type Service } from "@/lib/api/client";
 import { emergencyContacts } from "@/lib/emergency";
 import { quickExit } from "@/lib/quickExit";
+import { digits } from "@/lib/i18n/digits";
 
 export { useLang };
 export type { Lang };
@@ -48,7 +49,7 @@ export function CallList({ services, big = false }: { services: Service[]; big?:
           >
             <Phone className="size-5 shrink-0" aria-hidden="true" />
             <span className="min-w-0 flex-1">
-              <span className={`block font-bold leading-none tracking-wide ${big ? "text-[22px]" : "text-[18px]"}`}>{l.display}</span>
+              <span className={`block font-bold leading-none tracking-wide ${big ? "text-[22px]" : "text-[18px]"}`}>{digits(l.display, lang)}</span>
               {l.label && <span className={`mt-1 block text-[14px] ${big && i === 0 ? "text-white/90" : "text-muted"}`}>{l.label}</span>}
             </span>
             <span className="text-[14px] font-bold">{t(bi("কল করুন", "Call"))}</span>

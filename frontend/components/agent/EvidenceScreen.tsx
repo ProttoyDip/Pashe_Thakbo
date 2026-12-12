@@ -7,6 +7,7 @@ import { dangerOf, postJSON, type Danger, type S } from "@/lib/api/client";
 import { setMemory, useMemory } from "@/lib/api/memory";
 import { platforms } from "@/lib/evidence/content";
 import { bi, btn, btnGhost, Busy, card, CrisisScreen, field, Page, Refusal, ReviewBadge, SourceLink, tx, useLang, useT } from "./ui";
+import { digits } from "@/lib/i18n/digits";
 
 type Item = S["EvidenceItem"];
 const KINDS: { id: Item["kind"]; label: S["Bi"] }[] = [
@@ -119,7 +120,7 @@ export function EvidenceScreen() {
           {evidence.map((it, i) => (
             <li key={`${it.sha256}-${i}`} className="rounded-2xl border border-line bg-white p-3">
               <div className="flex items-center justify-between gap-2">
-                <p className="font-mono text-[13px] text-muted">{i + 1}. {it.sha256.slice(0, 16)}…</p>
+                <p className="font-mono text-[13px] text-muted">{digits(i + 1, lang)}. {it.sha256.slice(0, 16)}…</p>
                 <button type="button" className="inline-flex size-11 items-center justify-center text-muted" aria-label={t(bi("সরান", "Remove"))} onClick={() => { setOut(null); setMemory({ evidence: evidence.filter((_, j) => j !== i) }); }}>
                   <Trash2 className="size-4" aria-hidden="true" />
                 </button>

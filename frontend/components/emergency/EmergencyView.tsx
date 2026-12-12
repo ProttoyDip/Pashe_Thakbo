@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useLang } from "@/components/resources/shared";
 import type { Bi } from "@/lib/legal/types";
 import { routes } from "@/lib/routes";
+import { digits } from "@/lib/i18n/digits";
 
 /**
  * Emergency screen. Completely still: no motion library, no transitions, no illustrations.
@@ -45,8 +46,7 @@ const copy = {
 
 const lineIcons: Record<string, LucideIcon> = { "999": Siren, "109": HeartHandshake, "1098": Baby, kpr: Ear, pcsw: ShieldCheck };
 
-const bnDigits = "০১২৩৪৫৬৭৮৯";
-const shown = (s: string, lang: "bn" | "en") => (lang === "bn" ? s.replace(/\d/g, (d) => bnDigits[+d]) : s);
+const shown = digits;
 /** Screen readers read the number digit by digit. */
 const spoken = (s: string, lang: "bn" | "en") => shown(s.replace(/[^\d+]/g, ""), lang).split("").join(" ");
 

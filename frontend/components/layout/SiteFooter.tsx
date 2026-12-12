@@ -3,7 +3,7 @@
 import { ArrowUp, Heart, Phone } from "lucide-react";
 import { motion } from "@/lib/reveal";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Leaf } from "@/components/animations/Decor";
 import { LogoMark } from "@/components/brand/Logo";
 import { useIsCrisisScreen } from "@/hooks/useIsCrisisScreen";
@@ -11,6 +11,7 @@ import { emergencyContacts } from "@/lib/emergency";
 import { routes } from "@/lib/routes";
 import { smoothScrollTo } from "@/lib/smoothScroll";
 import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
+import { digits } from "@/lib/i18n/digits";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
@@ -35,6 +36,7 @@ function Wave({ className, fill }: { className: string; fill: string }) {
 
 export function SiteFooter() {
   const t = useTranslations();
+  const lang = useLocale();
   const reduce = useReducedMotionSafe();
   const crisis = useIsCrisisScreen();
   // The footer never animates (UI review item 3): every block, the tagline included, renders in its final state.
@@ -171,7 +173,7 @@ export function SiteFooter() {
                       <Phone className="size-3 group-hover:animate-wiggle" aria-hidden="true" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-[14px] font-semibold leading-tight text-white group-hover:text-sun">{c.display}</span>
+                      <span className="block text-[14px] font-semibold leading-tight text-white group-hover:text-sun">{digits(c.display, lang)}</span>
                       <span className="mt-0.5 block text-[12px] leading-snug text-[#dce6df]">{t(`emergencyNumbers.${c.id}`)}</span>
                     </span>
                   </a>

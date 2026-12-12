@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
 import { isPublishable, type FaqAnswer } from "@/lib/legal/types";
 import { SectionHeading, SourceChips, useLang } from "./shared";
+import { digits } from "@/lib/i18n/digits";
 
 function BondhuFace({ size = "size-9" }: { size?: string }) {
   return (
@@ -122,7 +123,7 @@ export function LegalFaq({ answers }: { answers: FaqAnswer[] }) {
           {/* footer bar — keeps the chat the same height as the question list */}
           <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-4">
             <span className="text-[12.5px] font-semibold text-muted">
-              {active + 1} / {items.length}
+              {digits(active + 1, lang)} / {digits(items.length, lang)}
             </span>
             <button
               type="button"

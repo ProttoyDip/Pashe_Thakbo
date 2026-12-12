@@ -4,7 +4,7 @@ import { ArrowRight, Check, Copy, Menu, Phone, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { LogoMark } from "@/components/brand/Logo";
 import { Sheet } from "@/components/chat/Overlays";
@@ -13,6 +13,7 @@ import { primaryNav, routes } from "@/lib/routes";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { QuickExitButton } from "./QuickExit";
 import { ScrollProgress } from "./ScrollProgress";
+import { digits } from "@/lib/i18n/digits";
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
@@ -20,6 +21,7 @@ function isActive(pathname: string, href: string) {
 
 /** Desktop: the full, labelled line of emergency numbers (DESIGN.md: help bar on every page). Phones use EmergencyButton. */
 function HelpBar() {
+  const lang = useLocale();
   const t = useTranslations("helpBar");
   const tn = useTranslations("emergencyNumbers");
   return (
@@ -35,10 +37,10 @@ function HelpBar() {
                 <a
                   href={`tel:${c.tel}`}
                   title={tn(c.id)}
-                  aria-label={`${t("call", { number: c.display })}, ${tn(c.id)}`}
+                  aria-label={`${t("call", { number: digits(c.display, lang) })}, ${tn(c.id)}`}
                   className="inline-flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap px-1 font-semibold text-white underline-offset-4 hover:underline"
                 >
-                  {c.id === "pcsw" || c.id === "cid" ? `${c.id.toUpperCase()} ${c.display}` : c.display}
+                  {c.id === "pcsw" || c.id === "cid" ? `${c.id.toUpperCase()} ${digits(c.display, lang)}` : digits(c.display, lang)}
                 </a>
               </span>
             ))}
@@ -58,6 +60,7 @@ function HelpBar() {
 
 /** Phones and tablets: one "জরুরি" button in the header row that opens every number with its name, call and copy. */
 function EmergencyButton() {
+  const lang = useLocale();
   const t = useTranslations("helpBar");
   const tn = useTranslations("emergencyNumbers");
   const [open, setOpen] = useState(false);
@@ -86,17 +89,17 @@ function EmergencyButton() {
         <ul className="grid gap-2">
           {emergencyContacts.map((c) => (
             <li key={c.id} className="flex items-center gap-2 rounded-2xl border border-line bg-white p-2">
-              <a href={`tel:${c.tel}`} aria-label={`${t("call", { number: c.display })}, ${tn(c.id)}`} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-xl px-2">
+              <a href={`tel:${c.tel}`} aria-label={`${t("call", { number: digits(c.display, lang) })}, ${tn(c.id)}`} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-xl px-2">
                 <span className="grid size-10 shrink-0 place-items-center rounded-full bg-teal-dark text-white"><Phone className="size-4" aria-hidden="true" /></span>
                 <span className="min-w-0">
-                  <span className="block text-[18px] font-bold text-heading">{c.display}</span>
+                  <span className="block text-[18px] font-bold text-heading">{digits(c.display, lang)}</span>
                   <span className="block text-[14px] leading-snug text-muted">{tn(c.id)}</span>
                 </span>
               </a>
               <button
                 type="button"
                 onClick={() => copy(c.id, c.display)}
-                aria-label={t("copyLabel", { number: c.display })}
+                aria-label={t("copyLabel", { number: digits(c.display, lang) })}
                 className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full border border-line px-3 text-[14px] font-semibold text-teal-dark"
               >
                 {copied === c.id ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}

@@ -7,6 +7,7 @@ import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
 import { ui } from "@/lib/resources/ui";
 import type { Bi } from "@/lib/legal/types";
 import { printArea, SectionTitle, tx, useLang } from "./shared";
+import { digits } from "@/lib/i18n/digits";
 
 export type CardLine = { label: Bi; phone: string };
 
@@ -44,14 +45,14 @@ function Front({ d }: { d: CardData }) {
   );
 }
 
-function Back({ d }: { d: CardData }) {
+function Back({ d, lang }: { d: CardData; lang: string }) {
   return (
     <div className="relative flex size-full flex-col justify-between overflow-hidden rounded-[18px] bg-cream p-[6%] text-teal-dark">
       <span aria-hidden="true" className="absolute inset-0 opacity-[0.25] [background-image:repeating-linear-gradient(0deg,transparent_0,transparent_9px,#e8f1ec_9px,#e8f1ec_10px)]" />
       <div className="relative">
         <p className="text-[clamp(10px,3cqw,13px)] font-bold text-coral">{d.actionsTitle}</p>
         <ol className="mt-1 space-y-0.5 text-[clamp(10px,3.2cqw,14px)] font-semibold leading-snug">
-          {d.actions.map((a, i) => <li key={a}>{i + 1}. {a}</li>)}
+          {d.actions.map((a, i) => <li key={a}>{digits(i + 1, lang)}. {a}</li>)}
         </ol>
       </div>
       <div className="relative flex items-end justify-between gap-2">
@@ -141,7 +142,7 @@ export function PocketCard({ lines, discreetLines, legalPhone }: { lines: CardLi
         {reduce ? (
           <div className="mx-auto grid w-full max-w-sm gap-4">
             <div className="aspect-[85.6/54] [container-type:inline-size]" aria-label={tx(ui.pocket.front, lang)}><Front d={d} /></div>
-            <div className="aspect-[85.6/54] [container-type:inline-size]" aria-label={tx(ui.pocket.back, lang)}><Back d={d} /></div>
+            <div className="aspect-[85.6/54] [container-type:inline-size]" aria-label={tx(ui.pocket.back, lang)}><Back d={d} lang={lang} /></div>
           </div>
         ) : (
           <div ref={wrap} onPointerMove={onMove} onPointerLeave={resetTilt} className="mx-auto w-full max-w-md py-4" style={{ perspective: 1100 }}>
@@ -157,7 +158,7 @@ export function PocketCard({ lines, discreetLines, legalPhone }: { lines: CardLi
                 style={{ transformStyle: "preserve-3d" }}
               >
                 <span className="absolute inset-0 backface-hidden" aria-hidden={flipped}><Front d={d} /></span>
-                <span className="absolute inset-0 rotate-y-180 backface-hidden" aria-hidden={!flipped}><Back d={d} /></span>
+                <span className="absolute inset-0 rotate-y-180 backface-hidden" aria-hidden={!flipped}><Back d={d} lang={lang} /></span>
               </motion.button>
             </motion.div>
             <div aria-hidden="true" className="mx-auto mt-5 h-3 w-3/4 rounded-[50%] bg-teal-dark/15 blur-md" />
@@ -216,7 +217,7 @@ export function PocketCard({ lines, discreetLines, legalPhone }: { lines: CardLi
       {/* print-ready, true-size card (85.6 × 54 mm) — only visible when printing */}
       <div ref={printRef} className="hidden print:flex print:flex-col print:gap-[6mm] print:p-[10mm]" aria-hidden="true">
         <div className="h-[54mm] w-[85.6mm] [container-type:inline-size] [print-color-adjust:exact]"><Front d={d} /></div>
-        <div className="h-[54mm] w-[85.6mm] [container-type:inline-size] [print-color-adjust:exact]"><Back d={d} /></div>
+        <div className="h-[54mm] w-[85.6mm] [container-type:inline-size] [print-color-adjust:exact]"><Back d={d} lang={lang} /></div>
       </div>
     </section>
   );
