@@ -6,6 +6,8 @@ const API_ORIGIN = (process.env.API_ORIGIN || "http://127.0.0.1:8081").replace(/
 const nextConfig: NextConfig = {
   // the external rewrite pipes the upstream response, so the SSE chat streams through unbuffered
   rewrites: async () => [{ source: "/api/:path*", destination: `${API_ORIGIN}/api/:path*` }],
+  // there is no /faq page: the FAQ is a section of /legal
+  redirects: async () => [{ source: "/faq", destination: "/legal#faq-title", permanent: false }],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
