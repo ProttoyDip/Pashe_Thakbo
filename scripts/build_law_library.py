@@ -370,7 +370,9 @@ def uid(*parts) -> str:
 
 
 def build(acts: dict) -> list:
-    """Each mapping checked against the official text: kept only if its section exists and contains the evidence."""
+    """Each mapping checked against the official text: kept only if its section exists and contains the evidence.
+    A kept row with no quote, an over-long summary, or a penalty term that is not in the text stops the build on
+    purpose (BuildError, also under python -O): a row is never written with a missing or invented penalty."""
     out, cache = [], {}
     for m in MAPPINGS:
         r = dict(m, name=NAME[m["act"]], url=acts[m["act"]]["url"], quote=None, penalty=None)
@@ -388,11 +390,19 @@ def build(acts: dict) -> list:
                 r["penalty"] = penalty(cls, m["ev"], m["pen"])
         out.append(r)
     for r in out:  # self-check: the rules the brief sets for every kept row
-        if r["keep"]:
-            assert r["quote"] and words(r["quote"]) <= 40, (r["label"], r["quote"])
-            assert r["en"] and r["bn"] and words(r["en"]) <= 40 and words(r["bn"]) <= 40, r["label"]
-            assert not r["pen"] or r["penalty"], (r["label"], "penalty term not found")
+        if not r["keep"]:
+            continue
+        if not (r["quote"] and words(r["quote"]) <= 40):
+            raise BuildError(f"{r['label']}: no quote, or over 40 words")
+        if not (r["en"] and r["bn"] and words(r["en"]) <= 40 and words(r["bn"]) <= 40):
+            raise BuildError(f"{r['label']}: summary missing or over 40 words")
+        if r["pen"] and not r["penalty"]:
+            raise BuildError(f"{r['label']}: penalty term not found in the official text")
     return out
+
+
+class BuildError(Exception):
+    """A kept row breaks a library rule; the build stops instead of writing it."""
 
 
 def lit(v) -> str:
