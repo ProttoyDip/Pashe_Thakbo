@@ -1,0 +1,121 @@
+/**
+ * Typed client for the Pashe Thakbo agent API (contract: openapi.yaml + shared/api-types.ts).
+ *
+ * Privacy: request bodies are JSON strings or FormData, so fetch() always sends Content-Length
+ * (the API answers 413 without it). Nothing here logs, stores or puts her words in a URL.
+ */
+import type { components } from "../../../shared/api-types";
+
+export type S = components["schemas"];
+export type Bi = S["Bi"];
+export type Service = S["LegalService"];
+export type Danger = S["StoryDanger"];
+export type AbuseCode = S["Card"]["code"];
+
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8081").replace(/\/+$/, "");
+
+/** Any 4xx/5xx (or no connection): its message and the numbers to show with it. Never blank. */
+export class ApiRefusal extends Error {
+  constructor(
+    public status: number,
+    public text: Bi,
+    public services: Service[],
+    public code: string | null = null,
+  ) {
+    super(`api ${status}`);
+  }
+}
+
+const OFFLINE: Bi = {
+  bn: "এই মুহূর্তে সেবাটির সাথে যোগাযোগ করা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন। জরুরি হলে নিচের নম্বরে ফোন করুন।",
+  en: "We can't reach the service right now. Please try again in a moment. If it is urgent, call a number below.",
+};
+const GENERIC: Bi = {
+  bn: "কিছু একটা ঠিকমতো হয়নি। আবার চেষ্টা করুন। জরুরি হলে নিচের নম্বরে ফোন করুন।",
+  en: "Something went wrong. Please try again. If it is urgent, call a number below.",
+};
+
+async function refusal(res: Response): Promise<ApiRefusal> {
+  try {
+    const body = (await res.json()) as { detail?: unknown };
+    const d = body.detail as Partial<S["ApiErrorDetail"]> | undefined;
+    if (d && typeof d === "object" && !Array.isArray(d) && d.message) {
+      return new ApiRefusal(res.status, d.message, d.services ?? [], d.code ?? null);
+    }
+  } catch {
+    /* not JSON: fall through to the generic message */
+  }
+  return new ApiRefusal(res.status, GENERIC, []);
+}
+
+async function call(path: string, init: RequestInit): Promise<Response> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { ...init, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    throw new ApiRefusal(0, OFFLINE, []);
+  }
+  if (!res.ok) throw await refusal(res);
+  return res;
+}
+
+export async function getJSON<T>(path: string): Promise<T> {
+  return (await call(path, { method: "GET" })).json() as Promise<T>;
+}
+
+/** JSON string body: fetch sets Content-Length. Never a stream. */
+export async function postJSON<T>(path: string, body: unknown): Promise<T> {
+  const res = await call(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return res.json() as Promise<T>;
+}
+
+export async function postForm<T>(path: string, form: FormData): Promise<T> {
+  return (await call(path, { method: "POST", body: form })).json() as Promise<T>;
+}
+
+/** POST, then read the text/event-stream reply one `data:` event at a time. */
+export async function postSSE<E>(path: string, body: unknown, onEvent: (e: E) => void, signal?: AbortSignal): Promise<void> {
+  const res = await call(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+  if (!res.body) throw new ApiRefusal(0, GENERIC, []);
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += value;
+    let cut: number;
+    while ((cut = buf.indexOf("\n\n")) >= 0) {
+      const data = parseFrame(buf.slice(0, cut));
+      buf = buf.slice(cut + 2);
+      if (data !== null) onEvent(JSON.parse(data) as E);
+    }
+  }
+}
+
+/** The data of one SSE frame (several data: lines join with \n), or null for comments/keep-alives. */
+export function parseFrame(frame: string): string | null {
+  const lines = frame.split(/\r?\n/).filter((l) => l.startsWith("data:")).map((l) => l.slice(5).replace(/^ /, ""));
+  return lines.length ? lines.join("\n") : null;
+}
+
+/** The crisis payload of any response, if it has one. Checked FIRST, before anything else is rendered. */
+export function dangerOf(x: unknown): Danger | null {
+  const d = (x as { danger?: Danger | null } | null)?.danger;
+  return d && Array.isArray(d.services) ? d : null;
+}
+
+let sessionPromise: Promise<string> | null = null;
+/** Server-issued session id, kept in memory for this tab only. */
+export function getSession(): Promise<string> {
+  sessionPromise ??= postJSON<S["SessionOut"]>("/api/session", {})
+    .then((s) => s.sessionId)
+    .catch((e) => {
+      sessionPromise = null;
+      throw e;
+    });
+  return sessionPromise;
+}
+export function resetSession() {
+  sessionPromise = null;
+}
