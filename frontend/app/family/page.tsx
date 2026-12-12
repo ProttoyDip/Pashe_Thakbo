@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
+import { metaFor } from "@/lib/pageMeta";
 import { FamilyGuide } from "@/components/family/FamilyGuide";
 
-// Neutral title on purpose (DESIGN.md §10).
-export const metadata: Metadata = { title: "Pashe Thakbo" };
+export const metadata: Metadata = metaFor("/family");
 
 /** Family page — the practice chatbot only. */
 export default function FamilyPage() {

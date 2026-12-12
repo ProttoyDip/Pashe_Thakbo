@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
+import { metaFor } from "@/lib/pageMeta";
 import { EmergencyView, type EmergencyData, type EmergencyLine } from "@/components/emergency/EmergencyView";
 import { emergencyContacts } from "@/lib/emergency";
 import { getLegalLibrary } from "@/lib/legal/library";
 import { isPublishable } from "@/lib/legal/types";
 import { getResourceLibrary } from "@/lib/resources/library";
 
-// Neutral title on purpose (DESIGN.md §10).
-export const metadata: Metadata = { title: "Pashe Thakbo" };
+export const metadata: Metadata = metaFor("/emergency");
 
 const label = {
   "999": { bn: "জাতীয় জরুরি সেবা", en: "National emergency service" },

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
+import { metaFor } from "@/lib/pageMeta";
 import { StoryHome } from "@/components/agent/StoryHome";
 
-// Neutral title on purpose (DESIGN.md §10).
-export const metadata: Metadata = { title: "Pashe Thakbo" };
+export const metadata: Metadata = metaFor("/assistant");
 
 /**
  * Talk to Bondhu: the story first (typed, spoken or a voice note) -> /api/story -> the streamed /api/chat with the

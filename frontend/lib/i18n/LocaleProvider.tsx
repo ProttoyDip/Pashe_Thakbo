@@ -2,9 +2,13 @@
 
 import { NextIntlClientProvider } from "next-intl";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { titleFor } from "@/lib/pageMeta";
 import { defaultLocale, locales, messages, type Locale } from "./config";
 
-const STORAGE_KEY = "pt-locale";
+// The only thing this site stores on the device: the language flag.
+const STORAGE_KEY = "lang";
+const OLD_KEY = "pt-locale";
 
 type LocaleContextValue = { locale: Locale; setLocale: (next: Locale) => void };
 const LocaleContext = createContext<LocaleContextValue | null>(null);
@@ -18,6 +22,11 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
+      const old = localStorage.getItem(OLD_KEY);
+      if (old) {
+        localStorage.setItem(STORAGE_KEY, old);
+        localStorage.removeItem(OLD_KEY);
+      }
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved && (locales as readonly string[]).includes(saved) && saved !== defaultLocale) {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- reading a browser-only preference after hydration
@@ -28,9 +37,12 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const pathname = usePathname();
   useEffect(() => {
     document.documentElement.lang = locale;
-  }, [locale]);
+    // Server titles are Bangla; mirror the page title in the chosen language.
+    document.title = titleFor(pathname, locale);
+  }, [locale, pathname]);
 
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);

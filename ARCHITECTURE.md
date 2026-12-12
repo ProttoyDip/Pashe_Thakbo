@@ -179,7 +179,7 @@ Sources: `getLegalLibrary()` (Supabase when configured, otherwise `lib/legal/see
 
 | Data | Where | Lifetime |
 |---|---|---|
-| Language choice (`pt-locale`) | `localStorage` | Until cleared |
+| Language choice (`lang`) | `localStorage` | Until cleared |
 | Selected help path | `sessionStorage` | This tab; cleared by quick exit |
 | Chat, plans, tracker tickets, pasted links, templates | React state (memory) | Until the tab closes |
 | Evidence files and fingerprints | Memory + a Web Worker | Until the tab closes; exported only to the visitor's own device |

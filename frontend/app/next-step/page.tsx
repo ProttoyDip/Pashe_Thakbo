@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
+import { metaFor } from "@/lib/pageMeta";
 import { CaseNextScreen } from "@/components/agent/HelperScreens";
 
-// Neutral title on purpose (DESIGN.md §10).
-export const metadata: Metadata = { title: "Pashe Thakbo" };
+export const metadata: Metadata = metaFor("/next-step");
 
 /** Case next step (/api/case/next). */
 export default function Page() {

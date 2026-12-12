@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
+import { metaFor } from "@/lib/pageMeta";
 import { DeviceSafetyScreen } from "@/components/agent/HelperScreens";
 
-// Neutral title on purpose (DESIGN.md §10).
-export const metadata: Metadata = { title: "Pashe Thakbo" };
+export const metadata: Metadata = metaFor("/device-safety");
 
 /** Phone safety (/api/device-safety). */
 export default function Page() {
