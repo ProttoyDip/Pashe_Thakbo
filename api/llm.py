@@ -17,6 +17,10 @@ DEFAULT_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"
 FALLBACK_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
 
 
+NET_DOWN_S = 60  # after a connection failure (Wi-Fi gone) skip the LLM for this long: the template answers at once
+_down_until = 0.0
+
+
 class LLMUnavailable(Exception):
     pass
 
@@ -34,13 +38,14 @@ def providers() -> list[tuple[str, str, str]]:
 
 
 def enabled() -> bool:
-    return env("LLM_DISABLED") != "1" and bool(providers())
+    return env("LLM_DISABLED") != "1" and bool(providers()) and time.time() >= _down_until
 
 
 def complete(messages: list, tools: list | None = None, timeout: float = 20,
              deadline: float | None = None) -> tuple[dict, str]:
     """Returns (assistant message, model). Raises LLMUnavailable with only the error class names.
     `deadline` (time.time() value) bounds the whole chain: each provider gets only what is left of it."""
+    global _down_until
     errors = []
     for base, key, model in providers():
         if deadline is not None:
@@ -52,10 +57,16 @@ def complete(messages: list, tools: list | None = None, timeout: float = 20,
         if tools:
             body["tools"] = tools
         try:
-            r = HTTP.post(f"{base.rstrip('/')}/chat/completions", json=body, timeout=timeout,
+            r = HTTP.post(f"{base.rstrip('/')}/chat/completions", json=body,
+                           timeout=httpx.Timeout(timeout, connect=min(3.0, timeout)),
                            headers={"Authorization": f"Bearer {key}"})
             r.raise_for_status()
             return r.json()["choices"][0]["message"], model
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ProxyError) as e:
+            # no network: the other providers are unreachable too, so stop here and let the template answer
+            _down_until = time.time() + NET_DOWN_S
+            errors.append(f"{model}:{type(e).__name__}")
+            break
         except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
             errors.append(f"{model}:{type(e).__name__}")  # never the response body: it can echo user text
     raise LLMUnavailable(", ".join(errors) or "no provider configured")

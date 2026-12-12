@@ -1,0 +1,10 @@
+services:
+  api:
+    build:
+      args:
+        VOICE: "1"
+    environment:
+      WHISPER_DIR: /whisper
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      - C:/pt_models/whisper:/whisper:ro

@@ -203,3 +203,22 @@ def test_links_sql_matches_registry():
     active = up.count("true, 'needs_human_review')")
     assert active == sum(1 for *_, c in modes.LINKS.values() if c) and f"{active} active on insert" in up
     assert "delete from public.sources;" not in down  # never rewrite the table: other rows are FK targets
+
+
+def test_stale_library_is_served_at_once_and_refreshed_in_the_background(monkeypatch):
+    import time
+    rows = {t: L.load(offline=True)[t] for t in L.TABLES}
+    stale = {"origin": "seed"}
+    monkeypatch.setattr(L, "_cache", {False: {"until": 0, "lib": stale}})
+
+    def slow():
+        time.sleep(0.5)  # a dead network: no visitor may wait on this
+        return rows
+    monkeypatch.setattr(L, "_live", slow)
+    t = time.time()
+    assert L.load(offline=False) is stale and time.time() - t < 0.2
+    for _ in range(50):
+        if L._cache[False]["lib"] is not stale:
+            break
+        time.sleep(0.05)
+    assert L._cache[False]["lib"]["origin"] == "supabase"

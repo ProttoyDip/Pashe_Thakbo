@@ -42,7 +42,8 @@ def _live() -> dict | None:
     h = {"apikey": key, "Authorization": f"Bearer {key}"}
     out = {}
     for t, order in TABLES.items():
-        r = HTTP.get(f"{url}/rest/v1/{t}", params={"select": "*", "order": order}, headers=h, timeout=8)
+        r = HTTP.get(f"{url}/rest/v1/{t}", params={"select": "*", "order": order}, headers=h,
+                     timeout=httpx.Timeout(8, connect=2))  # offline: fail in 2 s, then the seed library answers
         r.raise_for_status()
         out[t] = r.json()
     return out
@@ -60,14 +61,22 @@ def load(offline: bool = False) -> dict:
     if hit and time.time() < hit["until"]:
         return hit["lib"]
     lock = _locks[offline]
-    if hit and not lock.acquire(blocking=False):
-        return hit["lib"]  # another thread is refreshing: serve the stale copy instead of a second fetch
-    if not hit:
-        lock.acquire()
-        hit = _cache.get(offline)
-        if hit and time.time() < hit["until"]:  # filled while we waited on a cold cache
-            lock.release()
-            return hit["lib"]
+    if hit:
+        # stale: refresh in the background and serve the copy we have, so no visitor waits on a slow or dead network
+        if lock.acquire(blocking=False):
+            threading.Thread(target=_fill, args=(offline,), daemon=True).start()
+        return hit["lib"]
+    lock.acquire()
+    hit = _cache.get(offline)
+    if hit and time.time() < hit["until"]:  # filled while we waited on a cold cache
+        lock.release()
+        return hit["lib"]
+    return _fill(offline)
+
+
+def _fill(offline: bool) -> dict:
+    """Fetch and cache the library; the caller holds the lock, which is released here."""
+    lock = _locks[offline]
     try:
         data, origin = None, "seed"
         if not offline:
