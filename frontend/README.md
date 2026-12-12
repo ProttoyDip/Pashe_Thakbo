@@ -11,6 +11,10 @@ npm test             # unit tests for the safety rules (Node 22.18+)
 npm run build && npm start
 ```
 
+**API base:** `http://127.0.0.1:8081` by default (`lib/api/client.ts`). Override with `NEXT_PUBLIC_API_URL`, which is
+read at **build** time. Use `127.0.0.1`, not `localhost`: on Windows, Docker/WSL can listen on `[::1]:8081`, and
+`localhost` then reaches that server instead of ours (every call 404s). If `.env.local` says `localhost:8081`, change it.
+
 ---
 
 ## 🗺️ Routes

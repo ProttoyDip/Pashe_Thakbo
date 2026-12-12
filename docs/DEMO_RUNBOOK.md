@@ -5,9 +5,9 @@ For whoever runs the laptop on stage. Every command is PowerShell, run from the 
 ## 0. The night before (with internet)
 
 ```powershell
-git checkout feat/agent-api; git pull
+git checkout main; git pull
 .venv\Scripts\pip install -r api\requirements.txt -r api\requirements-voice.txt
-cd frontend; npm ci; npm run build; cd ..          # fonts are bundled at build time
+cd frontend; npm ci; npm run build; cd ..          # fonts are bundled at build time; API base 127.0.0.1:8081
 Test-Path C:\pt_models\V2B_s42, C:\pt_models\whisper # both must be True
 $env:PYTHONIOENCODING="utf-8"; .venv\Scripts\python -m pytest -q api\tests tests   # all pass
 ```
@@ -21,6 +21,8 @@ powershell -ExecutionPolicy Bypass -File scripts\demo_local.ps1 -Model   # real 
 ```
 
 It prints `API http://127.0.0.1:8081` and `App http://localhost:3000`. Leave that window open: closing it stops everything.
+The app calls the API at `http://127.0.0.1:8081` (fixed at build time; `NEXT_PUBLIC_API_URL` overrides it). Never use
+`localhost:8081`: Docker/WSL may hold `[::1]:8081` and every call would 404.
 
 If anything fails to start, use the safe mode (templates, keyword classifier, typed "voice"):
 
