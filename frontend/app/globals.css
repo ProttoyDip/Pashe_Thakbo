@@ -375,3 +375,21 @@ html:not(.lenis) {
 .overflow-x-scroll::-webkit-scrollbar {
   display: none;
 }
+
+/* Touch targets >= 44x44 (UI review item 21): on touch screens every button, tab, summary, `.tap` and control-styled link (flex / rounded-full; plain text links are exempt)
+   gets an invisible hit area of at least 44px centred on it. No layout change. In the base layer, so a
+   position utility (absolute/fixed/sticky) on the element still wins. */
+@layer base {
+  @media (pointer: coarse) {
+    :where(button, [role="button"], [role="tab"], summary, .tap, a[href][class*="flex"], a[href][class*="rounded-full"]) { position: relative; }
+    :where(button, [role="button"], [role="tab"], summary, .tap, a[href][class*="flex"], a[href][class*="rounded-full"])::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
+  }
+}

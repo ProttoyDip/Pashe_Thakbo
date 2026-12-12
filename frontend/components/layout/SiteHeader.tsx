@@ -151,7 +151,7 @@ export function SiteHeader() {
         }`}
       >
         <div className="mx-auto flex h-14 max-w-[1536px] items-center justify-between gap-2 sm:gap-4 px-3 sm:h-[68px] sm:px-6 lg:h-[74px] lg:px-10 xl:px-[72px]">
-          <Link href={routes.home} aria-label={t("brand.homeLabel")} className="group flex shrink-0 items-center gap-2 rounded-xl sm:gap-2.5">
+          <Link href={routes.home} aria-label={t("brand.homeLabel")} className="tap group flex shrink-0 items-center gap-2 rounded-xl sm:gap-2.5">
             <LogoMark preload className="w-10 sm:w-12 drop-shadow-[0_2px_3px_rgb(23_63_60/0.15)] transition-transform duration-500 group-hover:-rotate-3 group-hover:scale-105 lg:w-14" />
             <span className="flex flex-col leading-none max-[419px]:hidden">
               <span className="text-[21px] font-bold tracking-[-0.01em] text-teal-dark lg:text-[23px]">{t("brand.name")}</span>

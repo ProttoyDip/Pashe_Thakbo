@@ -199,8 +199,8 @@ export function SiteFooter() {
         >
           <p className="max-w-2xl">{t("footer.disclaimer")}</p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Link href={routes.privacy} className="link-grow hover:text-sun">{t("footer.privacy")}</Link>
-            <Link href={routes.safety} className="link-grow hover:text-sun">{t("footer.safety")}</Link>
+            <Link href={routes.privacy} className="link-grow inline-flex min-h-11 items-center hover:text-sun">{t("footer.privacy")}</Link>
+            <Link href={routes.safety} className="link-grow inline-flex min-h-11 items-center hover:text-sun">{t("footer.safety")}</Link>
             <a
               href="#main"
               onClick={(e) => {
@@ -208,7 +208,7 @@ export function SiteFooter() {
                 smoothScrollTo(0, { immediate: still });
                 document.getElementById("main")?.focus({ preventScroll: true });
               }}
-              className="group inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 font-medium text-white transition hover:-translate-y-0.5 hover:bg-white/20"
+              className="group inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 font-medium text-white transition hover:-translate-y-0.5 hover:bg-white/20"
             >
               <ArrowUp className="size-3.5 transition-transform group-hover:-translate-y-0.5" aria-hidden="true" />
               {t("footer.backToTop")}

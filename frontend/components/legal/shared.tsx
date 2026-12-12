@@ -71,7 +71,7 @@ export function SourceChips({ item, compact }: { item: Pick<LegalEntry, "status"
   if (!isPublishable(item) || !item.source || !item.checkedOn) return null;
   return (
     <div className="mt-3 flex flex-wrap gap-1.5 text-[12px]">
-      <a href={item.source.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full bg-mint px-2.5 py-0.5 font-semibold text-teal underline-offset-2 hover:underline">
+      <a href={item.source.url} target="_blank" rel="noopener noreferrer" className="tap inline-flex items-center gap-1 rounded-full bg-mint px-2.5 py-0.5 font-semibold text-teal underline-offset-2 hover:underline">
         <BadgeCheck className="size-3.5" aria-hidden="true" />
         {t("source")}: {pick(item.source.authority, lang)}
       </a>

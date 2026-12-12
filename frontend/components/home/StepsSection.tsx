@@ -167,7 +167,7 @@ export function StepsSection({ className = "" }: { className?: string }) {
                 <h3 className="font-bangla text-[16px] font-bold leading-snug">
                   <Link
                     href={href}
-                    className={`relative inline-block transition-colors duration-300 ${current ? "text-teal" : "text-heading hover:text-teal"}`}
+                    className={`tap relative inline-block transition-colors duration-300 ${current ? "text-teal" : "text-heading hover:text-teal"}`}
                   >
                     {t(`${key}.title`)}
                     <motion.span

@@ -125,8 +125,10 @@ export function HowItWorks() {
                   onClick={() => setI(k)}
                   aria-current={k === i ? "step" : undefined}
                   aria-label={`${k + 1}. ${tx(s.title, lang)}`}
-                  className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-line hover:bg-teal/30"
+                  className="group flex h-11 flex-1 items-center"
                 >
+                  {/* 44px tap target around a 10px bar */}
+                  <span className="relative block h-2.5 w-full overflow-hidden rounded-full bg-line group-hover:bg-teal/30">
                   {k < i && <span className={`absolute inset-0 opacity-40 ${themes[k].bar}`} />}
                   {k === i && (
                     <motion.span
@@ -137,6 +139,7 @@ export function HowItWorks() {
                       transition={{ duration: running ? STEP_MS / 1000 : 0, ease: "linear" }}
                     />
                   )}
+                  </span>
                 </button>
               ))}
             </div>
