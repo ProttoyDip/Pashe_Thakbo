@@ -52,7 +52,9 @@ export function StoryHome() {
   const recorder = useRef<MediaRecorder | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => endRef.current?.scrollIntoView({ block: "nearest" }), [msgs, quick]);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "nearest" });
+  }, [msgs, quick]);
 
   if (danger) return <CrisisScreen danger={danger} onClose={() => setDanger(null)} />;
 

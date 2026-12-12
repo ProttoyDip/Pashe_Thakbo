@@ -64,7 +64,9 @@ export function CrisisScreen({ danger, onClose }: { danger: Danger; onClose?: ()
   const lang = useLang();
   const t = useT();
   const ref = useRef<HTMLHeadingElement>(null);
-  useEffect(() => ref.current?.focus(), []);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
   return (
     <div role="alertdialog" aria-modal="true" aria-labelledby="crisis-h" data-crisis="" className="fixed inset-0 z-[80] overflow-y-auto bg-cream">
       <section className="mx-auto w-full max-w-xl px-4 py-8">
@@ -146,7 +148,7 @@ export const field = "mt-1 block min-h-11 w-full rounded-xl border border-line b
 export function ReviewBadge({ status }: { status?: string | null }) {
   if (status !== "needs_human_review") return null;
   return (
-    <span className="mt-2 inline-block rounded-full bg-sun/40 px-3 py-1 text-[13px] font-semibold text-heading">
+    <span className="mt-2 block w-fit rounded-full bg-sun/40 px-3 py-1 text-[13px] font-semibold text-heading">
       আইনজীবীর সাথে নিশ্চিত করুন / Confirm with a lawyer
     </span>
   );
