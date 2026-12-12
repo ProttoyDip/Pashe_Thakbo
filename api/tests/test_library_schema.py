@@ -166,7 +166,7 @@ def test_links_sql_matches_registry():
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
     up, down = m.build()
-    assert up.count("insert into public.sources") == len(modes.LINKS) and up.strip().startswith("-- DRAFT, NOT APPLIED")
+    assert up.count("insert into public.sources") == len(modes.LINKS) and up.strip().startswith("-- APPLIED 2026-12-12")
     assert up.count("begin;") == 1 and up.count("commit;") == 1 and "on conflict (id) do update" in up
     assert all(modes.link_id(k) in up and modes.link_id(k) in down for k in modes.LINKS)
     assert up == (ROOT / "db" / "migrations" / "2026_12_12_links_to_library.sql").read_text("utf-8")  # committed file is current

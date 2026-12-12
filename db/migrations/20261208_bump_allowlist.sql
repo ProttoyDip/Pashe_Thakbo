@@ -1,4 +1,4 @@
--- DRAFT, NOT APPLIED. Review, then apply by hand (Supabase SQL editor or `supabase db push`).
+-- APPLIED 2026-12-12 by hand (Supabase SQL editor).
 -- Updated 12 Dec: the allowlist is exactly api/library.py COUNT_EVENTS (12 names: chat, plan, complaint, voice,
 -- evidence log, bystander, self-check, parent coach, case file, next step, device safety) plus the legacy 'visit'
 -- (one existing row; kept so the table check passes). api/tests/test_library_schema.py keeps the two in step.
