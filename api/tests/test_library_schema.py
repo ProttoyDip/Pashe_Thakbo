@@ -1,4 +1,6 @@
 """library.py must read the old schema (current Supabase) and library v2 (kind, age_band, review_status, null abuse_code)."""
+import pytest
+
 from api import library as L
 
 SRC = {"id": "s1", "title": "Act", "publisher": "bdlaws", "url": "https://bdlaws.minlaw.gov.bd/x", "last_checked": "2026-12-12",
@@ -124,6 +126,30 @@ def test_link_inactive_row_shows_not_verified_never_fallback():
     from api import modes
     ln = modes.link(_lib_with(hidden=[modes.link_id("report:whatsapp")]), "report:whatsapp")
     assert ln["url"] is None and ln["status"] == "under_review" and ln["checkedOn"] is None
+
+
+@pytest.mark.parametrize("url", [None, ""])
+def test_link_row_without_url_shows_not_verified_never_fallback(url):
+    from api import modes
+    sid = modes.link_id("report:whatsapp")
+    ln = modes.link(_lib_with([{"id": sid, "title": "WA", "url": url, "last_checked": "2026-12-13"}]), "report:whatsapp")
+    assert ln["url"] is None and ln["status"] == "under_review"
+
+
+def test_link_rejected_or_inactive_row_shows_not_verified(monkeypatch):
+    from api import modes
+    rows = {t: L.load(offline=True)[t] for t in L.TABLES}
+    rej, off = modes.link_id("report:whatsapp"), modes.link_id("report:youtube")
+    rows["sources"] = rows["sources"] + [
+        {"id": rej, "title": "WA", "url": "https://faq.whatsapp.com/x", "is_active": True, "review_status": "rejected"},
+        {"id": off, "title": "YT", "url": "https://support.google.com/youtube/x", "is_active": False}]
+    monkeypatch.setattr(L, "_cache", {})
+    monkeypatch.setattr(L, "_live", lambda: rows)
+    lib = L.load(offline=False)
+    assert lib["origin"] == "supabase"
+    for key in ("report:whatsapp", "report:youtube"):
+        ln = modes.link(lib, key)
+        assert ln["url"] is None and ln["status"] == "under_review", key
 
 
 def test_link_offline_fallback_only_for_checked():

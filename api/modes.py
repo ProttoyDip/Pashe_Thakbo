@@ -207,14 +207,15 @@ def link_id(key: str) -> str:
 
 
 def link(lib, key: str) -> dict:
-    """{authority, url, status, checkedOn}. Live row -> its url; row inactive/rejected -> no url ("not yet verified");
-    no live row (library unreachable or migration not applied) -> the checked in-code url, or none."""
+    """{authority, url, status, checkedOn}. Live row with a url -> its url; a row without a url, inactive or rejected
+    -> no url ("not yet verified"); no row at all (library unreachable or migration not applied) -> the checked
+    in-code url, or none."""
     title, _, fallback, checked = LINKS[key]
     sid = link_id(key)
     row = next((r for r in lib["sources"] if r["id"] == sid), None)
     if row and row.get("url"):
         return {"authority": row["title"], "url": row["url"], "status": "general", "checkedOn": row.get("last_checked")}
-    if sid in lib.get("hidden_sources", ()) or not checked:
+    if row or sid in lib.get("hidden_sources", ()) or not checked:
         return {"authority": title, "url": None, "status": "under_review", "checkedOn": None}
     return {"authority": title, "url": fallback, "status": "general", "checkedOn": LINKS_CHECKED}
 
