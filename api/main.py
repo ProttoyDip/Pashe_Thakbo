@@ -630,8 +630,9 @@ async def body_cap(request: Request, call_next):
     return await call_next(request)
 
 
+# ngrok-skip-browser-warning: the public (Vercel) page posts voice straight to the tunnel (docs/LOCAL_DEPLOY.md)
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST", "DELETE"],
-                   allow_headers=["Content-Type"])
+                   allow_headers=["Content-Type", "ngrok-skip-browser-warning"])
 
 
 def lib():

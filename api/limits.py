@@ -18,7 +18,11 @@ Client IP behind a proxy (TRUST_PROXY):
   cloudflare    CF-Connecting-IP (set by Cloudflare's edge, which overwrites any value a client sends)
   xff           the LAST X-Forwarded-For hop, the one the proxy in front of us appended (HF Spaces). Earlier hops
                 are written by the client and can be faked, so they are never used.
+Public link (Vercel -> ngrok -> this laptop, docs/LOCAL_DEPLOY.md): the Vercel proxy sends X-Client-IP with
+X-Proxy-Secret. X-Client-IP is used only when that secret equals PROXY_SECRET (constant-time compare); a wrong or
+missing secret falls through to the rules above.
 """
+import hmac
 import ipaddress
 import os
 import threading
@@ -55,10 +59,16 @@ def _public_hop(xff: str) -> str:
     return ""
 
 
+def _from_our_proxy(h) -> bool:
+    secret = os.environ.get("PROXY_SECRET", "")
+    return bool(secret) and hmac.compare_digest(h.get("x-proxy-secret", "").encode(), secret.encode())
+
+
 def client_ip(request) -> str:
     mode, h = os.environ.get("TRUST_PROXY", "").strip().lower(), request.headers
     peer = request.client.host if request.client else ""
-    raw = (h.get("cf-connecting-ip", "") if mode == "cloudflare" else
+    raw = (h.get("x-client-ip", "") if _from_our_proxy(h) else
+           h.get("cf-connecting-ip", "") if mode == "cloudflare" else
            h.get("x-forwarded-for", "").split(",")[-1] if mode == "xff" else
            # local deploy: Next.js (and ngrok) on this machine forward for the phone; any other peer's header is ignored
            _public_hop(h.get("x-forwarded-for", "")) if peer in ("127.0.0.1", "::1") else "")
