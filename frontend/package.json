@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types \"lib/chat/__tests__/*.test.ts\" \"lib/evidence/__tests__/*.test.ts\" \"lib/family/__tests__/*.test.ts\" \"lib/takedown/__tests__/*.test.ts\""
+    "test": "node --test --experimental-strip-types \"lib/chat/__tests__/*.test.ts\" \"lib/evidence/__tests__/*.test.ts\" \"lib/family/__tests__/*.test.ts\" \"lib/takedown/__tests__/*.test.ts\" \"lib/ops/__tests__/*.test.ts\""
   },
   "dependencies": {
     "lenis": "^1.3.30",
