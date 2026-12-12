@@ -89,6 +89,11 @@ export function CaseScreen() {
       {busy && <Busy>{t(bi("আপনার কেস ফাইল সাজানো হচ্ছে…", "Putting your case file together…"))}</Busy>}
       {error ? <Refusal error={error} /> : null}
       {file && <CaseFileView file={file} />}
+      {file && (
+        <button type="button" className={`${btn} mt-4`} disabled={busy} onClick={build}>
+          {t(bi("নতুন প্রমাণসহ আবার তৈরি করুন", "Build again with my latest evidence"))}
+        </button>
+      )}
     </Page>
   );
 }
