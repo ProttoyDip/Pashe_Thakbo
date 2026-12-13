@@ -178,6 +178,11 @@ $script:rows = @()
 function Row($name, $ok, $secs, $note = "") { $script:rows += [pscustomobject]@{ check = $name; result = $(if ($ok) { "PASS" } else { "FAIL" }); seconds = $secs; note = $note } }
 function Run-Check {
     Show-Status
+    # the API on 8081 must be the venv one this script started, from the commit checked out now (not an old container)
+    $h = Health; $head = (& git -C $root rev-parse HEAD 2>$null)
+    $ours = (Alive "api") -and $h -and $h.commit -and ($h.commit -eq $head)
+    if (-not $ours) { Say "API on $($ports.api) is NOT this script's venv API at HEAD $head (it reports commit '$(if ($h) { $h.commit } else { 'no answer' })'): run -Stop, then -Start" Red }
+    Row "API is ours at HEAD" $ours "-" "commit $(if ($h -and $h.commit) { $h.commit.Substring(0, 7) } else { 'none' })"
     $bases = @(@{ n = "localhost"; u = "http://127.0.0.1:$($ports.web)" })
     $url = TunnelUrl
     if ($url) { $bases += @{ n = "tunnel"; u = $url } } else { Say "no tunnel running: checks run through localhost only" Yellow }
@@ -270,6 +275,7 @@ function Set-ApiEnv([bool]$offline) {
     $env:MODEL_DIR = $modelDir; $env:TORCH_THREADS = "2"; $env:HF_HUB_OFFLINE = "1"; $env:TRANSFORMERS_OFFLINE = "1"
     $env:WHISPER_DIR = $whisperDir; $env:MOCK = "0"; $env:ML_URL = "http://127.0.0.1:$($ports.ml)"
     $env:FRONTEND_ORIGINS = "http://localhost:3000"; $env:API_ORIGIN = "http://127.0.0.1:$($ports.api)"
+    $env:GIT_COMMIT = (& git -C $root rev-parse HEAD 2>$null)  # /api/health reports it; -Check compares it with HEAD
     if ($offline) { $env:LLM_DISABLED = "1"; $env:COUNTS = "0" } else { Load-Env (Join-Path $root ".env") "*" }
     # the Vercel page sends voice straight to the tunnel (Vercel caps a request body at 4.5 MB): its origin must pass CORS
     if ($env:PUBLIC_URL) { $env:FRONTEND_ORIGINS += ",$($env:PUBLIC_URL.TrimEnd('/'))" }
@@ -316,10 +322,15 @@ function Toast($title, $text) {
 function Do-Start {
     if (-not (Test-Path (Join-Path $fe ".next\BUILD_ID"))) { Fail "No frontend build: run -Setup (online) first" }
     if (-not (Test-Path $modelDir)) { Fail "Classifier weights not found at $modelDir" }
-    # the pashe_thakbo Docker stack holds 8081 (and loads a second classifier): stop it, ours replaces it
-    if ((Listening $ports.api) -and -not (Alive "api") -and (Get-Command docker -ErrorAction SilentlyContinue)) {
-        $names = & docker ps --format "{{.Names}}" 2>$null | Where-Object { $_ -like "pashe_thakbo-*" }
-        if ($names) { & docker stop @names | Out-Null; Say "stopped Docker: $($names -join ', ')" Yellow; Start-Sleep 2 }
+    # the pashe_thakbo Docker stack holds 8081 with old code (and loads a second classifier): always stop it, and set
+    # restart=no so Docker Desktop never brings it back onto 8081 behind our back. Images and volumes stay.
+    if (Get-Command docker -ErrorAction SilentlyContinue) {
+        $names = @(& docker ps -a --format "{{.Names}}" 2>$null | Where-Object { $_ -like "pashe_thakbo-*" })
+        if ($names) {
+            & docker update --restart=no @names 2>&1 | Out-Null
+            & docker stop @names 2>&1 | Out-Null
+            Say "stopped Docker (restart=no): $($names -join ', ')" Yellow; Start-Sleep 2
+        }
     }
     $off = Want-Offline
     & $py -c "import faster_whisper" 2>$null

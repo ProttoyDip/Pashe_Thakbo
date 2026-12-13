@@ -27,7 +27,8 @@ export function EmergencyStrip() {
                 <Phone className="size-4 sm:size-5" aria-hidden="true" />
               </span>
               <span className="min-w-0">
-                <span className="block whitespace-nowrap text-[14px] font-bold leading-tight tracking-normal text-heading sm:text-[19px] sm:tracking-wide">{digits(c.display, lang)}</span>
+                {/* may break after the hyphen: at sm+ (19px) a narrow tile is narrower than 01320-000888 */}
+                <span className="block text-[14px] font-bold leading-tight tracking-normal text-heading sm:text-[19px] sm:tracking-wide">{digits(c.display, lang)}</span>
                 <span className="block text-[11.5px] leading-snug text-muted sm:text-[13px]">{t(`emergencyNumbers.${c.id}`)}</span>
               </span>
             </a>
