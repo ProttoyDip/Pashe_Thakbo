@@ -969,6 +969,11 @@ export interface components {
             libraryOrigin: "supabase" | "seed";
             /** Gaps */
             gaps: string[];
+            /**
+             * Commit
+             * @description Git commit deploy_local started this API from (GIT_COMMIT); null when started by hand or from an old image
+             */
+            commit?: string | null;
         };
         /** LabelP */
         LabelP: {

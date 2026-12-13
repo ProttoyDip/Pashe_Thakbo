@@ -1714,6 +1714,13 @@ components:
             type: string
           type: array
           title: Gaps
+        commit:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Commit
+          description: Git commit deploy_local started this API from (GIT_COMMIT);
+            null when started by hand or from an old image
       type: object
       required:
       - status

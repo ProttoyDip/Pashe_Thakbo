@@ -584,6 +584,8 @@ class Health(BaseModel):
     library: dict[str, int]
     libraryOrigin: Literal["supabase", "seed"]
     gaps: list[str]
+    commit: Optional[str] = Field(None, description="Git commit deploy_local started this API from (GIT_COMMIT); "
+                                                    "null when started by hand or from an old image")
 
 
 # ---- app ----
@@ -652,7 +654,8 @@ def health():
     mode = "mock" if is_mock() else ("llm" if llm.enabled() else "template")
     return {"status": "ok" if is_mock() or up else "degraded", "mock": is_mock(), "mlUp": up, "model": model,
             "llmMode": mode, "llmModels": [m for _, _, m in llm.providers()] if mode == "llm" else [],
-            "library": L.counts(lb), "libraryOrigin": lb["origin"], "gaps": L.GAPS}
+            "library": L.counts(lb), "libraryOrigin": lb["origin"], "gaps": L.GAPS,
+            "commit": os.environ.get("GIT_COMMIT") or None}
 
 
 def top3(scores: dict) -> list[dict]:

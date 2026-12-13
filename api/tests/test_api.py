@@ -57,6 +57,13 @@ def text(ev):
     return "".join(e["text"] for e in ev if e["type"] == "token")
 
 
+def test_health_reports_launch_commit(client, monkeypatch):
+    monkeypatch.delenv("GIT_COMMIT", raising=False)
+    assert client.get("/api/health").json()["commit"] is None  # started by hand: deploy_local -Check fails on it
+    monkeypatch.setenv("GIT_COMMIT", "abc123")
+    assert client.get("/api/health").json()["commit"] == "abc123"
+
+
 def test_mock_endpoints(client):
     h = client.get("/api/health").json()
     assert h["mock"] is True and h["libraryOrigin"] == "seed" and h["library"]["laws"] == 61 and len(h["gaps"]) == 2
