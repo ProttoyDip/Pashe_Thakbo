@@ -244,7 +244,6 @@ export function SceneBanner({ kind }: { kind: keyof typeof banners }) {
     <motion.div
       initial={reduce ? false : { opacity: 0, y: 30 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "0px 0px -80px 0px" }}
       transition={{ duration: 0.6 }}
       className={`relative mt-5 grid items-center gap-5 overflow-hidden rounded-[30px] border border-line bg-linear-to-br p-4 shadow-soft sm:p-5 ${bn.tone} ${bn.flip ? "sm:grid-cols-[1fr_minmax(0,15rem)]" : "sm:grid-cols-[minmax(0,15rem)_1fr]"}`}
     >
@@ -261,7 +260,6 @@ export function SceneBanner({ kind }: { kind: keyof typeof banners }) {
           style={reduce ? undefined : { rotateX: rotX, rotateY: rotY, transformStyle: "preserve-3d" }}
           initial={reduce ? false : { rotateY: bn.flip ? 25 : -25, opacity: 0 }}
           whileInView={{ rotateY: 0, opacity: 1 }}
-          viewport={{ once: true }}
           transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
           className="relative"
         >

@@ -203,7 +203,6 @@ export function KnowYourRights({ entries }: { entries: LegalEntry[] }) {
               key={id}
               initial={{ opacity: 0, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "0px 0px -60px 0px" }}
               transition={{
                 duration: 0.55,
                 delay: i * 0.07,

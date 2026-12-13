@@ -220,7 +220,6 @@ export function RiverJourney({ path }: { path: HelpPath }) {
             className={`relative flex flex-col pl-12 sm:pl-16 lg:pl-0 ${place[i]}`}
             initial={{ opacity: 0, y: 26 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "0px 0px -60px 0px" }}
             transition={{ duration: 0.6, delay: 0.1 + i * 0.1, ease: [0.22, 1, 0.36, 1] }}
           >
             {/* step circle — sits on the river */}

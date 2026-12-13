@@ -323,7 +323,7 @@ export function ExportArea({ entries, files, getFile, onExported }: ExportProps)
         {cards.map(({ k, Icon, meta, tone, extra }, i) => {
           const st = state[k] ?? (extra ? state[extra] : undefined);
           return (
-            <motion.li key={k} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.08 }} className="group flex flex-col rounded-2xl border border-line bg-white p-3 shadow-soft transition duration-300 hover:-translate-y-1 hover:shadow-lift">
+            <motion.li key={k} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }} className="group flex flex-col rounded-2xl border border-line bg-white p-3 shadow-soft transition duration-300 hover:-translate-y-1 hover:shadow-lift">
               <div className="flex items-start justify-between gap-2">
                 <span className={`grid size-10 place-items-center rounded-xl text-teal transition-transform duration-300 group-hover:-rotate-6 ${tone}`}>
                   <Icon className="size-5" aria-hidden="true" />

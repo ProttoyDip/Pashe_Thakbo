@@ -99,7 +99,7 @@ export function PlatformGuides() {
           const Icon = resIcons[p.icon] ?? Globe;
           const ready = platformReady(p);
           return (
-            <motion.li key={p.id} initial={reduce ? false : { opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.35, delay: Math.min(i, 8) * 0.04 }}>
+            <motion.li key={p.id} initial={reduce ? false : { opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: Math.min(i, 8) * 0.04 }}>
               <button
                 type="button"
                 onClick={() => setOpen(p)}
@@ -128,7 +128,7 @@ export function PlatformGuides() {
           );
         })}
         {extras.map((x, k) => (
-          <motion.li key={x.id} initial={reduce ? false : { opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.35, delay: (platforms.length + k) * 0.04 }}>
+          <motion.li key={x.id} initial={reduce ? false : { opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: (platforms.length + k) * 0.04 }}>
             <button
               type="button"
               onClick={() => setOther(x.id)}

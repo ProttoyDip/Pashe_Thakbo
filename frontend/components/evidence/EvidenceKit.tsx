@@ -257,7 +257,6 @@ export function EvidenceKit({ resources }: { resources: Resource[] }) {
       aria-labelledby={`ev-${id}-t`}
       initial={reduce ? false : { opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "0px 0px -80px 0px" }}
       transition={{ duration: 0.5 }}
       className="scroll-mt-32 pt-8"
     >
@@ -447,7 +446,6 @@ function DoDont() {
           key={x.en}
           initial={{ opacity: 0, x: ok ? -8 : 8 }}
           whileInView={{ opacity: 1, x: 0 }}
-          viewport={{ once: true }}
           transition={{ delay: i * 0.06 }}
           className="flex items-start gap-2 text-[13px] leading-snug text-ink"
         >
@@ -638,7 +636,7 @@ function GoodScreenshot() {
         </div>
         <ul className="space-y-1.5">
           {parts.map((x, i) => (
-            <motion.li key={x.label} initial={{ opacity: 0, x: 6 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.08 }} className="flex items-center gap-1.5 text-[12px] leading-snug text-ink">
+            <motion.li key={x.label} initial={{ opacity: 0, x: 6 }} whileInView={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.08 }} className="flex items-center gap-1.5 text-[12px] leading-snug text-ink">
               <x.Icon className="size-3.5 shrink-0 text-teal" aria-hidden="true" />
               {x.label}
             </motion.li>
@@ -710,7 +708,7 @@ function WhatNext() {
       <p className="mt-0.5 text-[12px] text-muted">{bn ? "যেটা চান, যখন চান — সিদ্ধান্ত আপনার।" : "Whatever you choose, whenever — your decision."}</p>
       <ul className="mt-2.5 space-y-1.5">
         {items.map((x, i) => (
-          <motion.li key={x.href} initial={{ opacity: 0, y: 6 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.07 }}>
+          <motion.li key={x.href} initial={{ opacity: 0, y: 6 }} whileInView={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07 }}>
             <Link href={x.href} className={`group flex min-h-11 items-center gap-2.5 rounded-xl px-2.5 text-[12.5px] font-semibold text-teal-dark transition hover:-translate-y-0.5 hover:shadow-soft ${x.tone}`}>
               <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white text-teal">
                 <x.Icon className="size-3.5" aria-hidden="true" />

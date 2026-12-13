@@ -40,7 +40,6 @@ export function TrustStrip({ library }: { library: LegalLibrary }) {
                 key={it.k}
                 initial={{ opacity: 0, y: 14 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: i * 0.1, ease: [0.22, 1, 0.36, 1] }}
                 className="group flex h-full items-start gap-3 rounded-2xl border border-line bg-cream/60 p-4 transition-all duration-300 hover:-translate-y-1 hover:bg-white hover:shadow-soft"
               >

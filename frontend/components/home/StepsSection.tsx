@@ -107,7 +107,6 @@ export function StepsSection({ className = "" }: { className?: string }) {
               className="relative flex gap-4 rounded-2xl p-3 md:flex-col md:items-center md:gap-0 md:text-center"
               initial={{ opacity: 0, y: 16 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
               transition={{ duration: 0.6, delay: 0.15 + i * 0.12, ease }}
             >
               {/* gliding highlight behind the current step */}

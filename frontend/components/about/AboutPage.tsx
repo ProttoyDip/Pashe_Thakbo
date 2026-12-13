@@ -230,7 +230,6 @@ export function AboutPage() {
                 key={m.id}
                 initial={reduce ? false : { opacity: 0, y: 30, rotate: m.tilt * 2 }}
                 whileInView={{ opacity: 1, y: 0, rotate: 0 }}
-                viewport={{ once: true, margin: "0px 0px -40px 0px" }}
                 transition={{ type: "spring", stiffness: 140, damping: 16, delay: i * 0.08 }}
                 className={i === team.length - 1 ? "col-span-2 mx-auto w-1/2 sm:col-span-1 sm:w-auto" : ""}
               >

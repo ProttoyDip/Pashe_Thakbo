@@ -40,7 +40,6 @@ export function CategoryExplorer({ counts, cat, setCat }: { counts: Record<Categ
               // no opacity: cards scrolled off to the side in the phone snap-row must never sit invisible
               initial={{ y: 18 }}
               whileInView={{ y: 0 }}
-              viewport={{ once: true, margin: "0px 0px -40px 0px" }}
               transition={{ duration: 0.3, delay: (i % 5) * 0.05 }}
               className="w-60 shrink-0 snap-start sm:w-auto"
               style={{ perspective: 700 }}
@@ -165,7 +164,7 @@ export function Featured({ items, onOpen }: { items: Resource[]; onOpen: (id: st
           {hero.steps?.length ? (
             <ol className="relative mt-5 max-w-md space-y-2">
               {hero.steps.slice(0, 3).map((s, i) => (
-                <motion.li key={s.en} initial={{ opacity: 0, x: -12 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: 0.15 + i * 0.1 }} className="flex items-start gap-3 rounded-2xl bg-white/10 px-3 py-2.5 backdrop-blur-sm">
+                <motion.li key={s.en} initial={{ opacity: 0, x: -12 }} whileInView={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 + i * 0.1 }} className="flex items-start gap-3 rounded-2xl bg-white/10 px-3 py-2.5 backdrop-blur-sm">
                   <span className="grid size-7 shrink-0 place-items-center rounded-full bg-sun text-[13px] font-bold text-teal-dark">{num(i + 1, lang)}</span>
                   <span className="text-[14.5px] leading-snug">{tx(s, lang)}</span>
                 </motion.li>
@@ -185,7 +184,7 @@ export function Featured({ items, onOpen }: { items: Resource[]; onOpen: (id: st
           {/* who it's for + a calm reminder, kept clear of the illustration */}
           <div className="relative mt-5 space-y-3 sm:max-w-[55%]">
             {hero.forWhom && (
-              <motion.div initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.2 }} className="flex items-start gap-2.5 rounded-2xl border border-white/15 bg-white/10 p-3 backdrop-blur-sm">
+              <motion.div initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="flex items-start gap-2.5 rounded-2xl border border-white/15 bg-white/10 p-3 backdrop-blur-sm">
                 <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-sun text-teal-dark">
                   <Users className="size-4" aria-hidden="true" />
                 </span>
@@ -195,7 +194,7 @@ export function Featured({ items, onOpen }: { items: Resource[]; onOpen: (id: st
                 </span>
               </motion.div>
             )}
-            <motion.p initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.35 }} className="flex items-start gap-2 text-[15px] font-semibold leading-snug text-mint">
+            <motion.p initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }} className="flex items-start gap-2 text-[15px] font-semibold leading-snug text-mint">
               <HeartHandshake className="mt-0.5 size-5 shrink-0 text-sun" aria-hidden="true" />
               <RevealWords text={lang === "bn" ? "সাহায্য চাওয়া দুর্বলতা নয় — আপনার নিরাপত্তাই সবার আগে।" : "Asking for help is not weakness — your safety comes first."} inView />
             </motion.p>

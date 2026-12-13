@@ -10,7 +10,6 @@ import { routes } from "@/lib/routes";
 import { scenes } from "@/lib/scenes";
 
 const ease = [0.22, 1, 0.36, 1] as const;
-const view = { once: true, margin: "0px 0px -60px 0px" } as const;
 
 /** Node layout on desktop (percent of the stage) and the curve that joins it to the centre. */
 const nodes: { Icon: LucideIcon; tone: string; pos: string; path: string; float: string }[] = [
@@ -52,7 +51,6 @@ export function SupportCircle() {
         className="relative overflow-hidden rounded-[32px] border-[6px] border-white bg-white shadow-[0_30px_60px_-28px_rgb(23_63_60/0.6)]"
         initial={{ opacity: 0, scale: 0.8 }}
         whileInView={{ opacity: 1, scale: 1 }}
-        viewport={view}
         transition={{ type: "spring", stiffness: 120, damping: 16 }}
       >
         <Image
@@ -80,7 +78,6 @@ export function SupportCircle() {
           className="inline-flex items-center gap-2 rounded-full bg-sage px-3 py-1 text-[13.5px] font-semibold text-teal"
           initial={{ opacity: 0, y: 10 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={view}
           transition={{ duration: 0.6, ease }}
         >
           <Sparkle className="w-3 text-coral" />
@@ -91,7 +88,6 @@ export function SupportCircle() {
           className="relative isolate mt-4 font-bangla text-[clamp(1.9rem,3.8vw,2.8rem)] font-bold leading-tight text-heading"
           initial={{ opacity: 0, y: 18, filter: "blur(6px)" }}
           whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          viewport={view}
           transition={{ duration: 0.8, ease }}
         >
           {t("titlePre")}{" "}
@@ -101,7 +97,6 @@ export function SupportCircle() {
               className="absolute inset-x-[-0.15em] bottom-[0.08em] top-[0.45em] -z-10 origin-left -rotate-1 rounded-md bg-sun"
               initial={{ scaleX: 0 }}
               whileInView={{ scaleX: 1 }}
-              viewport={view}
               transition={{ duration: 0.7, delay: 0.5, ease }}
             />
             <span className="relative">{t("titleMark")}</span>
@@ -124,7 +119,6 @@ export function SupportCircle() {
                 vectorEffect="non-scaling-stroke"
                 initial={{ pathLength: 0 }}
                 whileInView={{ pathLength: 1 }}
-                viewport={view}
                 transition={{ duration: 0.9, delay: 0.3 + i * 0.15, ease }}
               />
               <path
@@ -147,7 +141,6 @@ export function SupportCircle() {
             className={`absolute w-[250px] ${nodes[i].pos}`}
             initial={{ opacity: 0, scale: 0.8, y: 10 }}
             whileInView={{ opacity: 1, scale: 1, y: 0 }}
-            viewport={view}
             transition={{ type: "spring", stiffness: 180, damping: 16, delay: 0.6 + i * 0.12 }}
           >
             <div className={`animate-float ${nodes[i].float}`}>
@@ -166,7 +159,6 @@ export function SupportCircle() {
               key={it.title}
               initial={{ opacity: 0, y: 14 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={view}
               transition={{ duration: 0.5, delay: i * 0.08, ease }}
             >
               <NodeCard i={i} title={it.title} sub={it.sub} />
@@ -185,7 +177,6 @@ export function SupportCircle() {
               className="rounded-full border border-[#dce6df] bg-white px-3.5 py-1.5 text-[14.5px] font-semibold text-teal shadow-[0_1px_2px_rgb(0_0_0/0.05)]"
               initial={{ opacity: 0, scale: 0.6 }}
               whileInView={{ opacity: 1, scale: 1 }}
-              viewport={view}
               transition={{ type: "spring", stiffness: 340, damping: 18, delay: 0.2 + i * 0.12 }}
               whileHover={{ y: -3 }}
             >

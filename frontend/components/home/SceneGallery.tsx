@@ -10,7 +10,6 @@ import { Polaroid } from "@/components/media/Polaroid";
 import type { SceneKey } from "@/lib/scenes";
 
 const ease = [0.22, 1, 0.36, 1] as const;
-const view = { once: true, margin: "0px 0px -80px 0px" } as const;
 
 /** Split off the first visible letter, keeping Bangla vowel signs/conjuncts attached. */
 function splitFirstLetter(text: string): [string, string] {
@@ -58,7 +57,6 @@ export function SceneGallery() {
                 className="block font-hand text-[clamp(2.4rem,4.6vw,3.6rem)] leading-[1.1] text-teal"
                 initial={{ opacity: 0, x: -24, rotate: -2 }}
                 whileInView={{ opacity: 1, x: 0, rotate: -2 }}
-                viewport={view}
                 transition={{ duration: 0.8, ease }}
               >
                 {t("titleA")}
@@ -67,7 +65,6 @@ export function SceneGallery() {
                 className="relative mt-1 inline-block font-bangla text-[clamp(1.7rem,3vw,2.35rem)] font-bold leading-tight text-heading"
                 initial={{ opacity: 0, y: 18 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={view}
                 transition={{ duration: 0.8, delay: 0.25, ease }}
               >
                 {t("titleB")}
@@ -80,7 +77,6 @@ export function SceneGallery() {
                     strokeLinecap="round"
                     initial={{ pathLength: 0 }}
                     whileInView={{ pathLength: 1 }}
-                    viewport={view}
                     transition={{ duration: 1, delay: 0.8, ease }}
                   />
                 </svg>
@@ -121,7 +117,6 @@ export function SceneGallery() {
                 initial={{ opacity: 0, x: `${(50 - parseFloat(f.left)) * 1.2}%`, y: `${(40 - parseFloat(f.top)) * 1.2}%`, rotate: 0, scale: 0.9 }}
                 whileInView={{ opacity: 1, x: "0%", y: "0%", rotate: f.rotate, scale: 1 }}
                 whileHover={{ rotate: 0, scale: 1.07, y: "-4%" }}
-                viewport={view}
                 transition={{ type: "spring", stiffness: 120, damping: 16, delay: 0.15 + i * 0.12 }}
                 onHoverStart={() => setFront(i)}
                 onHoverEnd={() => setFront(null)}
