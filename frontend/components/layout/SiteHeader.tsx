@@ -117,7 +117,7 @@ function EmergencyButton() {
               <a href={`tel:${c.tel}`} aria-label={`${t("call", { number: digits(c.display, lang) })}, ${tn(c.id)}`} className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-xl px-2">
                 <span className="grid size-10 shrink-0 place-items-center rounded-full bg-teal-dark text-white"><Phone className="size-4" aria-hidden="true" /></span>
                 <span className="min-w-0">
-                  <span className="block text-[18px] font-bold text-heading">{digits(c.display, lang)}</span>
+                  <span className="block whitespace-nowrap text-[16px] font-bold tracking-normal text-heading min-[360px]:text-[18px]">{digits(c.display, lang)}</span>
                   <span className="block text-[14px] leading-snug text-muted">{tn(c.id)}</span>
                 </span>
               </a>
@@ -212,11 +212,14 @@ export function SiteHeader() {
             </ul>
           </nav>
 
+          {/* below 1024 px: the one-tap bn/en toggle instead of the menu switcher (two languages, same job) and tight gaps;
+              the full switcher and sm:gap-3 made the row wider than the screen at 640-1023 px (17 px spare at 640 en; sm:gap-3
+              adds 24). Below 360 px the toggle hides too (the menu keeps the switcher), or the row is wider than 320 px */}
           <div className="flex items-center gap-1 min-[420px]:gap-1.5 lg:gap-3">
             <CallNational />
             <EmergencyButton />
             <LanguageSwitcher className="hidden lg:block" />
-            <LanguageToggle className="lg:hidden" />
+            <LanguageToggle className="max-[359px]:hidden lg:hidden" />
             <QuickExitButton />
             <button
               ref={menuButtonRef}

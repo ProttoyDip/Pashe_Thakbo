@@ -321,24 +321,28 @@ function Toast($title, $text) {
 }
 
 function Stop-OldDocker {
-    # the old pashe_thakbo Docker stack served stale code on 8081 (and loads a second classifier). Stop it only when it is
-    # in the way: one of its containers runs, or 8081 is held by something that is not our own API. restart=no keeps
-    # Docker Desktop from bringing it back. Images and volumes stay. Our API already up, or nothing running: touch nothing.
+    # the old pashe_thakbo Docker stack served stale code on 8081 (and loads a second classifier). Every one of its
+    # containers, running or not, gets restart=no (harmless) so Docker Desktop never brings it back onto 8081. It is
+    # stopped only when in the way: one of them runs, or 8081 is held by something that is not our own API. Our API
+    # already up: touch nothing. Every container is tried; failures are reported together. Images and volumes stay.
     if ((Alive "api") -or -not (Get-Command docker -ErrorAction SilentlyContinue)) { return }
     $ErrorActionPreference = "Continue"  # docker's stderr must not throw: its exit code is checked below
-    $running = @(& docker ps --format "{{.Names}}" 2>$null | Where-Object { $_ -like "pashe_thakbo-*" })
-    if (-not $running.Count -and -not (Listening $ports.api)) { return }
     $names = @(& docker ps -a --format "{{.Names}}" 2>$null | Where-Object { $_ -like "pashe_thakbo-*" })
+    if (-not $names.Count) { return }
+    $running = @(& docker ps --format "{{.Names}}" 2>$null | Where-Object { $_ -like "pashe_thakbo-*" })
+    $stop = $running.Count -or (Listening $ports.api)
+    $stopped = @(); $failed = @()
     foreach ($n in $names) {
-        foreach ($cmd in @(@("update", "--restart=no", $n), @("stop", $n))) {
+        $cmds = @(, @("update", "--restart=no", $n)); if ($stop) { $cmds += , @("stop", $n) }
+        $err = $null
+        foreach ($cmd in $cmds) {
             $out = & docker @cmd 2>&1 | Out-String
-            if ($LASTEXITCODE -ne 0) {
-                $short = ($out.Trim() -split "`n")[0].Trim()
-                Fail "could not stop container ${n}: $short; stop it in Docker Desktop, then run -Start again"
-            }
+            if ($LASTEXITCODE -ne 0) { $err = ($out.Trim() -split "`n")[0].Trim(); break }
         }
+        if ($err) { $failed += "could not stop container ${n}: $err" } elseif ($stop) { $stopped += $n }
     }
-    if ($names.Count) { Say "stopped Docker (restart=no): $($names -join ', ')" Yellow; Start-Sleep 2 }
+    if ($stopped.Count) { Say "stopped Docker (restart=no): $($stopped -join ', ')" Yellow; Start-Sleep 2 }
+    if ($failed.Count) { Fail "$($failed -join "`n")`nstop them in Docker Desktop, then run -Start again" }
 }
 
 function Do-Start {

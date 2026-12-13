@@ -8,7 +8,7 @@ Everything runs on the laptop. The phones reach it through the public links. The
 2. In PowerShell, in the repo folder: `.\scripts\deploy_local.ps1 -Status`. ML, API, Frontend and ngrok must say `up`; vercel must say `(up)`.
 3. `.\scripts\deploy_local.ps1 -Check`: every row PASS, the first row is `API is ours at HEAD`.
 4. On each demo phone, open both links once:
-   - the Vercel link (QR: `docs/qr_vercel.png`)
+   - the Vercel link VERCEL_URL (QR below, also in `docs/qr_vercel.png`)
    - the ngrok link `https://untempered-margarita-voluntarily.ngrok-free.dev` (tap "Visit Site" once per phone).
 5. On one phone, type "hi" (you get the invitation), then use quick exit.
 
@@ -42,5 +42,11 @@ Do nothing. The laptop switches to offline by itself. Keep going on `http://loca
 3. Delete the Vercel project: `vercel project rm pashe-thakbo`.
 4. Rotate every key: Supabase, the LLM keys, the ngrok authtoken and PROXY_SECRET.
 
-Make the QR code from the Vercel link (once it exists) with:
-`.venv\Scripts\python.exe -c "import qrcode,sys; qrcode.make(sys.argv[1]).save('docs/qr_vercel.png')" https://YOUR-VERCEL-LINK`
+## The public link
+
+Vercel: VERCEL_URL
+
+![QR code for the Vercel link](qr_vercel.png)
+
+The QR code is made locally from the Vercel link (no online QR service):
+`.venv\Scripts\python.exe -c "import qrcode,sys; qrcode.make(sys.argv[1]).save('docs/qr_vercel.png')" VERCEL_URL`

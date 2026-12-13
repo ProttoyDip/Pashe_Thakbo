@@ -121,11 +121,13 @@ export function LanguageToggle({ className = "" }: { className?: string }) {
     <button
       type="button"
       onClick={() => setLocale(next)}
-      aria-label={`${short}: ${t("language")} ${localeNames[next]}`}
+      aria-label={`${t("changeLanguage")}: ${localeNames[next]}`}
       lang={next}
-      className={`grid min-h-11 min-w-11 place-items-center rounded-full border border-line bg-white/70 px-2 text-[14px] font-semibold text-teal ${className}`}
+      className={`grid min-h-11 min-w-11 place-items-center rounded-full border border-line bg-white/70 px-2 text-[14px] font-semibold text-teal sm:px-3 ${className}`}
     >
-      {short}
+      {/* the target language: short on phones (the 360 px header has no room), its full name from 640 px */}
+      <span className="sm:hidden">{short}</span>
+      <span className="hidden sm:inline">{localeNames[next]}</span>
     </button>
   );
 }
