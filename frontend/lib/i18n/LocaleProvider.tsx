@@ -3,7 +3,7 @@
 import { NextIntlClientProvider } from "next-intl";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { titleFor } from "@/lib/pageMeta";
+import { SITE, titleFor } from "@/lib/pageMeta";
 import { defaultLocale, locales, messages, type Locale } from "./config";
 
 // The only thing this site stores on the device: the language flag.
@@ -41,7 +41,16 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = locale;
     // Neutral tab title (the site name only) in the chosen language; set again on every route change.
-    document.title = titleFor(locale);
+    const want = titleFor(locale);
+    document.title = want;
+    // Next can write the server's (Bangla) <title> after this effect on a client navigation: put the chosen
+    // language back. Only one site name is swapped for the other; any other title (quick exit's) is left alone.
+    const names: string[] = Object.values(SITE);
+    const mo = new MutationObserver(() => {
+      if (document.title !== want && names.includes(document.title)) document.title = want;
+    });
+    mo.observe(document.head, { subtree: true, childList: true, characterData: true });
+    return () => mo.disconnect();
   }, [locale, pathname]);
 
   const setLocale = useCallback((next: Locale) => {
