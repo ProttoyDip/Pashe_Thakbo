@@ -264,7 +264,7 @@ function Env-Names($file) { if (Test-Path $file) { Get-Content $file | ForEach-O
 function Load-Env($file, $like) {
     if (-not (Test-Path $file)) { return }
     foreach ($line in Get-Content $file) {
-        if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$' -and $Matches[1] -ne "TRUST_PROXY" -and $Matches[1] -like $like) {
+        if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$' -and $Matches[1] -notin @("TRUST_PROXY", "GIT_COMMIT") -and $Matches[1] -like $like) {
             Set-Item "Env:$($Matches[1])" $Matches[2].Trim().Trim('"').Trim("'")
         }
     }
@@ -275,8 +275,9 @@ function Set-ApiEnv([bool]$offline) {
     $env:MODEL_DIR = $modelDir; $env:TORCH_THREADS = "2"; $env:HF_HUB_OFFLINE = "1"; $env:TRANSFORMERS_OFFLINE = "1"
     $env:WHISPER_DIR = $whisperDir; $env:MOCK = "0"; $env:ML_URL = "http://127.0.0.1:$($ports.ml)"
     $env:FRONTEND_ORIGINS = "http://localhost:3000"; $env:API_ORIGIN = "http://127.0.0.1:$($ports.api)"
-    $env:GIT_COMMIT = (& git -C $root rev-parse HEAD 2>$null)  # /api/health reports it; -Check compares it with HEAD
     if ($offline) { $env:LLM_DISABLED = "1"; $env:COUNTS = "0" } else { Load-Env (Join-Path $root ".env") "*" }
+    # after .env (which Load-Env never lets set it): /api/health reports it and -Check compares it with HEAD
+    $env:GIT_COMMIT = (& git -C $root rev-parse HEAD 2>$null)
     # the Vercel page sends voice straight to the tunnel (Vercel caps a request body at 4.5 MB): its origin must pass CORS
     if ($env:PUBLIC_URL) { $env:FRONTEND_ORIGINS += ",$($env:PUBLIC_URL.TrimEnd('/'))" }
     Load-Env (Join-Path $root ".env.demo") "RL_*"  # a room of phones: higher per-phone limits; crisis replies are never limited
@@ -319,19 +320,31 @@ function Toast($title, $text) {
     Start-Process "$env:SystemRoot\System32\conhost.exe" "--headless powershell.exe -NoProfile -WindowStyle Hidden -EncodedCommand $enc" -WindowStyle Hidden
 }
 
+function Stop-OldDocker {
+    # the old pashe_thakbo Docker stack served stale code on 8081 (and loads a second classifier). Stop it only when it is
+    # in the way: one of its containers runs, or 8081 is held by something that is not our own API. restart=no keeps
+    # Docker Desktop from bringing it back. Images and volumes stay. Our API already up, or nothing running: touch nothing.
+    if ((Alive "api") -or -not (Get-Command docker -ErrorAction SilentlyContinue)) { return }
+    $ErrorActionPreference = "Continue"  # docker's stderr must not throw: its exit code is checked below
+    $running = @(& docker ps --format "{{.Names}}" 2>$null | Where-Object { $_ -like "pashe_thakbo-*" })
+    if (-not $running.Count -and -not (Listening $ports.api)) { return }
+    $names = @(& docker ps -a --format "{{.Names}}" 2>$null | Where-Object { $_ -like "pashe_thakbo-*" })
+    foreach ($n in $names) {
+        foreach ($cmd in @(@("update", "--restart=no", $n), @("stop", $n))) {
+            $out = & docker @cmd 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0) {
+                $short = ($out.Trim() -split "`n")[0].Trim()
+                Fail "could not stop container ${n}: $short; stop it in Docker Desktop, then run -Start again"
+            }
+        }
+    }
+    if ($names.Count) { Say "stopped Docker (restart=no): $($names -join ', ')" Yellow; Start-Sleep 2 }
+}
+
 function Do-Start {
     if (-not (Test-Path (Join-Path $fe ".next\BUILD_ID"))) { Fail "No frontend build: run -Setup (online) first" }
     if (-not (Test-Path $modelDir)) { Fail "Classifier weights not found at $modelDir" }
-    # the pashe_thakbo Docker stack holds 8081 with old code (and loads a second classifier): always stop it, and set
-    # restart=no so Docker Desktop never brings it back onto 8081 behind our back. Images and volumes stay.
-    if (Get-Command docker -ErrorAction SilentlyContinue) {
-        $names = @(& docker ps -a --format "{{.Names}}" 2>$null | Where-Object { $_ -like "pashe_thakbo-*" })
-        if ($names) {
-            & docker update --restart=no @names 2>&1 | Out-Null
-            & docker stop @names 2>&1 | Out-Null
-            Say "stopped Docker (restart=no): $($names -join ', ')" Yellow; Start-Sleep 2
-        }
-    }
+    Stop-OldDocker
     $off = Want-Offline
     & $py -c "import faster_whisper" 2>$null
     $voice = if ($LASTEXITCODE -eq 0 -and (Test-Path $whisperDir)) { "local Whisper" } else { "off (type instead)" }
