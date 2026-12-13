@@ -19,4 +19,7 @@ test("ngrok's own error page or a 502/504 counts as the laptop being down", () =
   assert.equal(upstreamDown(new Response(null, { status: 404, headers: { "ngrok-error-code": "ERR_NGROK_3200" } })), true);
   assert.equal(upstreamDown(new Response(null, { status: 502 })), true);
   assert.equal(upstreamDown(new Response(null, { status: 404 })), false);
+  // only the API stopped: the laptop's proxy answers 503 X-Upstream: offline, which the Vercel hop must pass on as offline
+  assert.equal(upstreamDown(new Response(null, { status: 503, headers: { "X-Upstream": "offline" } })), true);
+  assert.equal(upstreamDown(new Response(null, { status: 503 })), false);
 });
