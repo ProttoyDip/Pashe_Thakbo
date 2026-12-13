@@ -32,6 +32,7 @@
     "call": "Call {number}",
     "callOne": "Call {number}, {name}",
     "short": "Emergency",
+    "shortXs": "Help",
     "sheetTitle": "Emergency numbers",
     "copy": "Copy",
     "copied": "Copied",
