@@ -12,11 +12,11 @@ export function QuickExitButton({ className = "" }: { className?: string }) {
       type="button"
       onClick={quickExit}
       title={t("hint")}
-      className={`inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border border-danger/25 bg-peach px-3 sm:px-4 text-[15px] font-semibold text-danger shadow-[0_1px_0_rgb(255_255_255/0.7)_inset] transition hover:-translate-y-0.5 hover:bg-coral/25 hover:shadow-soft active:translate-y-0 ${className}`}
+      className={`inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border border-danger/25 bg-peach px-3 lg:px-4 text-[15px] font-semibold text-danger shadow-[0_1px_0_rgb(255_255_255/0.7)_inset] transition hover:-translate-y-0.5 hover:bg-coral/25 hover:shadow-soft active:translate-y-0 ${className}`}
     >
       <LogOut className="size-[18px] shrink-0" aria-hidden="true" />
-      <span className="hidden sm:inline">{t("label")}</span>
-      <span className="sm:hidden">{t("short")}</span>
+      <span className="hidden lg:inline">{t("label")}</span>
+      <span className="lg:hidden">{t("short")}</span>
     </button>
   );
 }

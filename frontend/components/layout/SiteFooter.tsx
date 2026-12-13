@@ -168,7 +168,7 @@ export function SiteFooter() {
                       <Phone className="size-3 group-hover:animate-wiggle" aria-hidden="true" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-[14px] font-semibold leading-tight text-white group-hover:text-sun">{digits(c.display, lang)}</span>
+                      <span className="block whitespace-nowrap text-[14px] font-semibold leading-tight text-white group-hover:text-sun">{digits(c.display, lang)}</span>
                       <span className="mt-0.5 block text-[12px] leading-snug text-[#dce6df]">{t(`emergencyNumbers.${c.id}`)}</span>
                     </span>
                   </a>

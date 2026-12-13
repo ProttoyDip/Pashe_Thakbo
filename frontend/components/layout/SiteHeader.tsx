@@ -212,11 +212,11 @@ export function SiteHeader() {
             </ul>
           </nav>
 
-          <div className="flex items-center gap-1 min-[420px]:gap-1.5 sm:gap-3">
+          <div className="flex items-center gap-1 min-[420px]:gap-1.5 lg:gap-3">
             <CallNational />
             <EmergencyButton />
-            <LanguageSwitcher className="hidden sm:block" />
-            <LanguageToggle className="sm:hidden" />
+            <LanguageSwitcher className="hidden lg:block" />
+            <LanguageToggle className="lg:hidden" />
             <QuickExitButton />
             <button
               ref={menuButtonRef}
