@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { endServerSession, postForm, postJSON, resetSession } from "../../api/client.ts";
-import { beginTurn, clearChat, deleteChat, discardRecording, getChat, isCurrent, langOf, quickLabel, sessionFor, setChat } from "../conversation.ts";
+import { beginTurn, clearChat, deleteChat, discardRecording, getChat, isCurrent, keepPanelOpen, langOf, quickLabel, sessionFor, setChat } from "../conversation.ts";
 
 const opt = (id: string) => ({ id, label: { bn: "হ্যাঁ, নিরাপদ", en: "Yes, safe" } }) as never;
 
@@ -133,4 +133,14 @@ test("delete while recording: nothing is transcribed and no transcript reaches t
 test("'ache' alone does not make English Banglish", () => {
   assert.equal(langOf("My back and neck ache, my legs ache too"), "en");
   assert.equal(langOf("amar kichu chobi ache"), "banglish");
+});
+
+test("the crisis screen closes the floating panel, and dismissing it does not reopen the panel", () => {
+  const danger = { kind: "danger", services: [] };
+  let open = true;
+  open = keepPanelOpen(open, danger); // danger arrives while the panel is open
+  assert.equal(open, false);
+  open = keepPanelOpen(open, null); // she closes the crisis screen
+  assert.equal(open, false);
+  assert.equal(keepPanelOpen(true, null), true); // no crisis: the panel stays as it was
 });

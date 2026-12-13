@@ -129,6 +129,9 @@ export function quickLabel(question: string, option: S["QuickOption"], lang: Lan
   return option.label[lang];
 }
 
+/** The floating panel closes when the crisis screen comes, and closing the crisis screen does not reopen it. */
+export const keepPanelOpen = (open: boolean, danger: unknown) => open && !danger;
+
 /** Ask the floating Bondhu to open the chat panel. False when nothing answered (e.g. on /assistant): follow the link. */
 export function openChat(): boolean {
   const ev = new Event("bondhu:open", { cancelable: true });
