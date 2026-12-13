@@ -32,9 +32,11 @@ export function upstreamHeaders(req: Request, env: Env = process.env): Record<st
   return out;
 }
 
-/** The laptop or the tunnel is down: ngrok answers its own error page (ngrok-error-code) or the fetch fails. */
+/** The laptop or the tunnel is down: ngrok answers its own error page (ngrok-error-code) or the fetch fails.
+ * On Vercel the laptop's own offline() 503 counts too (only the API is stopped), so the banner shows there as well. */
 export function upstreamDown(res: Response): boolean {
-  return res.headers.has("ngrok-error-code") || res.status === 502 || res.status === 504;
+  return res.headers.has("ngrok-error-code") || res.status === 502 || res.status === 504
+    || (res.status === 503 && res.headers.get("x-upstream") === "offline");
 }
 
 /** 503 that the browser client shows as "can't reach the service" + the offline banner. */
