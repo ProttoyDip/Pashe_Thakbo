@@ -7,10 +7,15 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { locales, localeNames } from "@/lib/i18n/config";
 import { useLocaleSwitch } from "@/lib/i18n/LocaleProvider";
 
+const MENU_W = 176; // w-44
+const EDGE = 8;
+
 export function LanguageSwitcher({ className = "" }: { className?: string }) {
   const t = useTranslations("nav");
   const { locale, setLocale } = useLocaleSwitch();
   const [open, setOpen] = useState(false);
+  // anchored to the trigger's right edge; flipped to its left edge when that would run off the screen (mobile menu)
+  const [flip, setFlip] = useState(false);
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -51,7 +56,11 @@ export function LanguageSwitcher({ className = "" }: { className?: string }) {
         aria-expanded={open}
         aria-controls={menuId}
         aria-label={`${t("language")}: ${localeNames[locale]}`}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          const r = buttonRef.current?.getBoundingClientRect();
+          setFlip(!!r && r.right - MENU_W < EDGE);
+          setOpen((v) => !v);
+        }}
         className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-white/70 px-4 text-[15px] font-medium text-ink shadow-[0_1px_0_rgb(255_255_255/0.8)_inset] transition hover:border-teal/30 hover:bg-white"
       >
         <Globe className="size-[18px] text-teal" aria-hidden="true" />
@@ -72,7 +81,7 @@ export function LanguageSwitcher({ className = "" }: { className?: string }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.16 }}
-            className="absolute right-0 z-50 mt-2 w-44 origin-top-right rounded-2xl border border-line bg-white p-1.5 shadow-lift"
+            className={`absolute z-50 mt-2 w-44 max-w-[calc(100vw-1rem)] rounded-2xl border border-line bg-white p-1.5 shadow-lift ${flip ? "left-0 origin-top-left" : "right-0 origin-top-right"}`}
           >
             {locales.map((l, i) => (
               <button
