@@ -4,6 +4,7 @@ import { AnimatePresence } from "motion/react";
 import { motion } from "@/lib/reveal";
 import { useEffect, useState } from "react";
 import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
+import { headingDelay } from "@/lib/motion/rules";
 
 type HeadingTag = "h1" | "h2" | "h3";
 type AnimatedHeadingProps = {
@@ -11,8 +12,9 @@ type AnimatedHeadingProps = {
   text: string;
   id?: string;
   className?: string;
+  /** Wait before the first word, in ms (capped at 300 ms, the reveal cap). */
   delay?: number;
-  /** Animate on mount (hero) instead of when scrolled into view. */
+  /** Plain, always-visible text, like an h1: never animates (for headings on screen at load). */
   immediate?: boolean;
 };
 
@@ -30,7 +32,6 @@ export function AnimatedHeading({ as = "h2", text, id, className, delay = 0, imm
       </Plain>
     );
   }
-  void delay;
   const Tag = motion[as];
   const words = text.split(" ");
   const trigger = { whileInView: "show" };
@@ -40,7 +41,7 @@ export function AnimatedHeading({ as = "h2", text, id, className, delay = 0, imm
       className={className}
       initial="hidden"
       {...trigger}
-      transition={{ staggerChildren: 0.03 }}
+      transition={{ staggerChildren: 0.03, delayChildren: headingDelay(delay) }}
     >
       {words.map((w, i) => (
         <span key={`${w}-${i}`}>

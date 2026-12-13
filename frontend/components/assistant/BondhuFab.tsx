@@ -12,7 +12,8 @@ import { Sheet } from "@/components/chat/Overlays";
 import { QuickExitButton } from "@/components/layout/QuickExit";
 import { useFinePointer } from "@/hooks/useFinePointer";
 import { useIsCrisisScreen } from "@/hooks/useIsCrisisScreen";
-import { setChat } from "@/lib/chat/conversation";
+import { keepPanelOpen, setChat } from "@/lib/chat/conversation";
+import { pointerGate } from "@/lib/motion/rules";
 import { routes } from "@/lib/routes";
 import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
 
@@ -61,6 +62,8 @@ export function BondhuFab() {
   const [openedAt, setOpenedAt] = useState(pathname);
   // following a link out of the panel closes it; the conversation stays
   if (open && openedAt !== pathname) setOpen(false);
+  // the crisis screen replaces the panel; dismissing it leaves the panel closed
+  if (open && !keepPanelOpen(open, danger)) setOpen(false);
   const openPanel = () => {
     setOpenedAt(pathname);
     setOpen(true);
@@ -81,6 +84,7 @@ export function BondhuFab() {
   const holdStart = useRef<number | null>(null);
   const raf = useRef<number | null>(null);
   const fired = useRef(false);
+  const [gate] = useState(pointerGate);
   const btnRef = useRef<HTMLButtonElement>(null);
 
   // dragging: offset from the default bottom-right corner
@@ -192,10 +196,11 @@ export function BondhuFab() {
   };
 
   const onPointerDown = (e: PointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !gate.down(e.pointerId)) return; // a second finger is ignored
     e.currentTarget.setPointerCapture(e.pointerId); // a wobble during the hold still counts
     fired.current = false;
     holdStart.current = e.timeStamp;
+    if (raf.current) cancelAnimationFrame(raf.current); // never two hold loops
     raf.current = requestAnimationFrame(tick);
     const r = e.currentTarget.getBoundingClientRect();
     drag.current = { px: e.clientX, py: e.clientY, ox: posX.get(), oy: posY.get(), left: r.left, top: r.top, w: r.width, h: r.height, moved: false };
@@ -203,7 +208,7 @@ export function BondhuFab() {
 
   const onPointerMove = (e: PointerEvent<HTMLButtonElement>) => {
     const d = drag.current;
-    if (!d) return;
+    if (!d || !gate.is(e.pointerId)) return;
     const dx = e.clientX - d.px;
     const dy = e.clientY - d.py;
     if (!d.moved && Math.hypot(dx, dy) < DRAG_PX) return; // small wobble: still a tap / hold
@@ -215,7 +220,8 @@ export function BondhuFab() {
     moveTo(d.ox + dx, d.oy + dy);
   };
 
-  const onPointerUp = () => {
+  const onPointerUp = (e: PointerEvent<HTMLButtonElement>) => {
+    if (!gate.up(e.pointerId)) return;
     const started = holdStart.current;
     const moved = drag.current?.moved;
     drag.current = null;
@@ -252,8 +258,9 @@ export function BondhuFab() {
       <StoryHome panel />
     </Sheet>
     <motion.div
-      style={{ x: posX, y: posY, bottom: "calc(1rem + env(safe-area-inset-bottom))", right: "calc(1rem + env(safe-area-inset-right))" }}
-      className={`group/bondhu fixed z-40 flex flex-col items-end gap-2 ${typing || open ? "hidden" : ""}`}
+      style={{ x: posX, y: posY }}
+      // phones: 1 rem plus the safe area; larger screens: 1.5 rem
+      className={`group/bondhu fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-40 flex flex-col items-end gap-2 sm:bottom-6 sm:right-6 ${typing || open ? "hidden" : ""}`}
     >
       <Link
         href={routes.emergency}
@@ -279,7 +286,8 @@ export function BondhuFab() {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={() => {
+        onPointerCancel={(e) => {
+          if (!gate.up(e.pointerId)) return;
           drag.current = null;
           setDragging(false);
           reset();

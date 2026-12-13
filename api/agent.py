@@ -55,9 +55,40 @@ ASK_CARD = {"bn": "আমি ঠিক বুঝতে পারিনি কী
 EVIDENCE = {"bn": "এই অ্যাপের ‘প্রমাণ’ টুল আপনার ফোনেই প্রতিটি স্ক্রিনশটের একটি ডিজিটাল ছাপ (SHA-256) ও তারিখসহ তালিকা তৈরি করে। ফাইল কোথাও আপলোড হয় না।",
             "en": "The app's Evidence tool makes a fingerprint (SHA-256) and a dated list of each screenshot on your phone. Your files are never uploaded."}
 BANGLISH = re.compile(r"\b(?:ami|amar|amake|amr|tumi|tomar|apni|apnar|ki|keno|kno|korbo|kori|kore|korse|korche|korechi|hoye|"
-                      r"hoyeche|geche|ache|nai|hobe|dibe|dibo|bolche|bolse|oke|ekhon|kemon|kothay|chobi|chhobi|bhoy|voy|"
+                      r"hoyeche|geche|nai|hobe|dibe|dibo|bolche|bolse|oke|ekhon|kemon|kothay|chobi|chhobi|bhoy|voy|"
                       r"bhai|apu|valo|kharap|jani|pari|parchi|lagche|amk|shob|sob|kivabe|kibhabe|kemne|ber|bolo|aj|ajke|"
                       r"khabo|jabo|dao|koro|keu|kichu|onek|ekta|bujhi|bujhte|hocche|hoise|dise|nise|korse)\b")
+# A first message with no story in it ("hi", "ok", "test", a few words about nothing that happened): Bondhu invites
+# her to tell it instead of reflecting "You said hi. This is not your fault." The crisis check still runs first.
+INVITE = {"bn": "আমি এখানে আছি। কী হয়েছে, আপনার নিজের ভাষায় একটু বলবেন? যতটুকু বলতে চান, ততটুকুই যথেষ্ট।",
+          "banglish": "Ami ekhane achi. Ki hoyeche, nijer moto kore ektu bolben? Joto tuku bolte chan, totuku-i jothesto.",
+          "en": "I'm here. Could you tell me a little about what happened, in your own words? Share only as much as you want."}
+GREETING = re.compile(safety._fold(r"^\W*(?:hi+|hello|hey|hlw|salam|slm|as+-?salamu?\s?alaikum|ok(?:ay)?|test(?:ing)?|"
+                                   r"হাই|হ্যালো|সালাম|আস+সালামু আলাইকুম|ঠিক আছে|ওকে|টেস্ট)(?:[\s!.,?।]|$)"), re.I)
+SALAM = re.compile(r"^\W*(?:salam|slm|as+-?salam)", re.I)  # the Latin-script salam: she writes Banglish
+# words that carry a story: what was done, with what, by whom, where (stems; English, Banglish, Bangla)
+STORY_WORDS = re.compile(safety._fold(
+    r"photo|pic|image|video|vid\b|nude|naked|leak|viral|post|upload|share|fake|deepfake|edit|morph|hack|password|"
+    r"account|\bid\b|profile|page|blackmail|threat|stalk|follow|track|harass|abuse|bully|disturb|message|msg|inbox|"
+    r"number|address|money|taka|bkash|sextort|expose|screenshot|facebook|\bfb\b|whatsapp|imo\b|insta|tiktok|"
+    r"messenger|telegram|\bex\b|boyfriend|\bbf\b|husband|chobi|chhobi|hum?ki|dhomki|bhoy|voy|nongra|"
+    r"birokto|thikana|ছবি|ভিডিও|হ্যাক|আইডি|অ্যাকাউন্ট|পাসওয়ার্ড|হুমকি|ব্ল্যাকমেইল|ভয়|ভাইরাল|ফাঁস|ফেক|ভুয়া|নগ্ন|অশ্লীল|"
+    r"হয়রানি|উত্যক্ত|বিরক্ত|মেসেজ|ফেসবুক|নম্বর|টাকা|প্রোফাইল|পেজ|ঠিকানা|পিছু|নজর|খারাপ|বাজে"), re.I)
+# a short plea with no story is a crisis: the crisis screen, not an invitation
+PLEA = re.compile(safety._fold(r"^\W*(?:please |plz |pls )?(?:help|save)(?: me)?(?: please| plz| pls)?\W*$|"
+                               r"bachao|bachan|বাঁচাও|বাঁচান|বাচাও|বাচান"), re.I)
+
+
+def story_danger(raw: str):
+    """The crisis check of a story, FIRST: the rules, or a short plea with no story ("help me", "bachao")."""
+    return safety.danger(raw) or (("danger", False) if no_story(raw) and PLEA.search(safety._fold(raw)) else None)
+
+
+def no_story(text: str) -> bool:
+    """True for a greeting, "ok", "test" or under 4 words with nothing about what happened."""
+    f = safety._fold(text).strip().lower()
+    words = len(f.split())
+    return not STORY_WORDS.search(f) and (words < 4 or (words <= 6 and bool(GREETING.match(f))))
 
 
 def _sweep(now: float) -> None:  # caller holds _SLOCK
@@ -517,7 +548,7 @@ def story(body, offline: bool, classify_full) -> dict:
     """POST /api/story: crisis check first, then classify, then Listen + Validate + the first question. The route
     has checked the session; the protocol state is stored in it so /api/chat continues from here."""
     raw = "\n".join(x for x in (body.text, body.transcript) if x)
-    d = safety.danger(raw)
+    d = story_danger(raw)
     out = {"label": None, "confidence": None, "action": None, "top3": [], "reflection": None, "validation": None,
            "nextQuestion": None, "danger": None}
     if d:
@@ -526,6 +557,8 @@ def story(body, offline: bool, classify_full) -> dict:
     lang = lang_of(raw)
     if safety.harmful_intent(raw):
         return {**out, "reflection": REFUSE["en" if lang == "en" else "bn"]}
+    if no_story(raw):  # no story yet: invite it; no reflection, no validation, no question, the story box stays open
+        return {**out, "action": "invite", "reflection": INVITE["banglish" if lang == "en" and SALAM.match(raw) else lang]}
     text = scrub(raw)
     try:
         c = classify_full(text)

@@ -34,7 +34,6 @@ export function PlatformCenter({ platforms, audience, onOpen }: { platforms: Pla
                   onClick={() => setSel(x.id)}
                   initial={{ opacity: 0, rotateX: -25 }}
                   whileInView={{ opacity: 1, rotateX: 0 }}
-                  viewport={{ once: true }}
                   transition={{ duration: 0.45, delay: i * 0.04 }}
                   className={`group flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-3xl border p-2 text-center shadow-soft transition-all duration-300 hover:-translate-y-1 hover:shadow-lift ${
                     on ? "border-teal bg-teal text-white" : "border-line bg-white text-heading"

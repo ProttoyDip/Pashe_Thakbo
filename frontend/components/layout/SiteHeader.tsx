@@ -58,18 +58,42 @@ function HelpBar() {
   );
 }
 
-/** Phones and tablets: one "জরুরি" button in the header row that opens every number with its name, call and copy. */
+/**
+ * Phones and tablets, in the header row. One-tap rule: emergency help is never more than one tap away, so a red ৯৯৯
+ * button calls the national emergency number directly (the dialler opens; nothing is dialled by itself), and the
+ * "জরুরি" button next to it opens every number with its name, call and copy.
+ */
+function CallNational() {
+  const lang = useLocale();
+  const t = useTranslations("helpBar");
+  const tn = useTranslations("emergencyNumbers");
+  const c = emergencyContacts.find((x) => x.id === "999");
+  if (!c) return null;
+  return (
+    <a
+      href={`tel:${c.tel}`}
+      aria-label={t("callOne", { number: digits(c.display, lang), name: tn(c.id) })}
+      className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-danger px-2 text-[15px] font-bold text-white lg:hidden"
+    >
+      {digits(c.display, lang)}
+    </a>
+  );
+}
+
 function EmergencyButton() {
   const lang = useLocale();
   const t = useTranslations("helpBar");
   const tn = useTranslations("emergencyNumbers");
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
+  const copyTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
   const copy = async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(id);
-      setTimeout(() => setCopied((v) => (v === id ? null : v)), 1500);
+      window.clearTimeout(copyTimer.current); // a second copy restarts the timer instead of being cut short
+      copyTimer.current = window.setTimeout(() => setCopied(null), 1500);
     } catch {
       /* clipboard blocked: the number is on screen and callable */
     }
@@ -80,10 +104,11 @@ function EmergencyButton() {
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-teal-dark px-3.5 text-[15px] font-bold text-white lg:hidden"
+        className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-teal-dark px-3 text-[15px] font-bold text-white min-[420px]:px-3.5 lg:hidden"
       >
-        <Phone className="size-4 text-sun" aria-hidden="true" />
-        {t("short")}
+        <Phone className="size-4 text-sun max-[419px]:hidden" aria-hidden="true" />
+        <span className="min-[420px]:hidden">{t("shortXs")}</span>
+        <span className="max-[419px]:hidden">{t("short")}</span>
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title={t("sheetTitle")}>
         <ul className="grid gap-2">
@@ -150,7 +175,7 @@ export function SiteHeader() {
             : "border-line/70 bg-paper"
         }`}
       >
-        <div className="mx-auto flex h-14 max-w-[1536px] items-center justify-between gap-2 sm:gap-4 px-3 sm:h-[68px] sm:px-6 lg:h-[74px] lg:px-10 xl:px-[72px]">
+        <div className="mx-auto flex h-14 max-w-[1536px] items-center justify-between gap-2 sm:gap-4 px-2 min-[420px]:px-3 sm:h-[68px] sm:px-6 lg:h-[74px] lg:px-10 xl:px-[72px]">
           <Link href={routes.home} aria-label={t("brand.homeLabel")} className="tap group flex shrink-0 items-center gap-2 rounded-xl sm:gap-2.5">
             <LogoMark preload className="w-10 sm:w-12 drop-shadow-[0_2px_3px_rgb(23_63_60/0.15)] transition-transform duration-500 group-hover:-rotate-3 group-hover:scale-105 lg:w-14" />
             <span className="flex flex-col leading-none max-[419px]:hidden">
@@ -187,7 +212,8 @@ export function SiteHeader() {
             </ul>
           </nav>
 
-          <div className="flex items-center gap-1.5 sm:gap-3">
+          <div className="flex items-center gap-1 min-[420px]:gap-1.5 sm:gap-3">
+            <CallNational />
             <EmergencyButton />
             <LanguageSwitcher className="hidden sm:block" />
             <LanguageToggle className="sm:hidden" />

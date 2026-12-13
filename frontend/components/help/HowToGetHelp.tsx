@@ -43,7 +43,7 @@ export function HowToGetHelp({ as = "h2" }: { as?: "h1" | "h2" }) {
 
         {/* header: text left, selector right on desktop */}
         <div className="flex flex-col gap-4 sm:gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <motion.div initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.6, ease }}>
+          <motion.div initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease }}>
             <p className="flex w-fit items-center gap-2 rounded-full bg-mint px-3 py-1 text-[13.5px] font-semibold text-teal">
               <span className="size-1.5 rounded-full bg-coral" aria-hidden="true" />
               {t("eyebrow")}
@@ -60,7 +60,6 @@ export function HowToGetHelp({ as = "h2" }: { as?: "h1" | "h2" }) {
                   strokeLinecap="round"
                   initial={{ pathLength: 0 }}
                   whileInView={{ pathLength: 1 }}
-                  viewport={{ once: true }}
                   transition={{ duration: 1, delay: 0.3, ease }}
                 />
               </svg>

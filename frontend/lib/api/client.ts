@@ -5,7 +5,7 @@
  * (the API answers 413 without it). Nothing here logs, stores or puts her words in a URL.
  */
 import type { components } from "../../../shared/api-types";
-import { API_HEADERS } from "./headers";
+import { API_HEADERS } from "./headers.ts";
 
 export type S = components["schemas"];
 export type Bi = S["Bi"];
@@ -13,19 +13,31 @@ export type Service = S["LegalService"];
 export type Danger = S["StoryDanger"];
 export type AbuseCode = S["Card"]["code"];
 
-/** Same origin: Next.js rewrites /api/* to the API on the server side (next.config.ts, API_ORIGIN). */
+/** Same origin: app/api/* forwards to the API on the server side (lib/api/upstream.ts). */
 export const API_URL = "";
+/** The public (Vercel) page posts voice straight to the tunnel: Vercel's function body limit (4.5 MB) is below the
+ * 10 MB voice cap. Empty everywhere else, so voice goes same-origin like every other call. */
+const VOICE_ORIGIN = (process.env.NEXT_PUBLIC_VOICE_ORIGIN || "").replace(/\/+$/, "");
+
+/** "offline" when the laptop or the tunnel behind the public page is down; components/layout/OfflineBanner listens. */
+function status(s: "online" | "offline") {
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("api:status", { detail: s }));
+}
 
 
 /** Any 4xx/5xx (or no connection): its message and the numbers to show with it. Never blank. */
 export class ApiRefusal extends Error {
-  constructor(
-    public status: number,
-    public text: Bi,
-    public services: Service[],
-    public code: string | null = null,
-  ) {
+  status: number;
+  text: Bi;
+  services: Service[];
+  code: string | null;
+  // plain fields, not parameter properties: node --experimental-strip-types loads this file in the tests
+  constructor(status: number, text: Bi, services: Service[], code: string | null = null) {
     super(`api ${status}`);
+    this.status = status;
+    this.text = text;
+    this.services = services;
+    this.code = code;
   }
 }
 
@@ -53,12 +65,19 @@ async function refusal(res: Response): Promise<ApiRefusal> {
 
 async function call(path: string, init: RequestInit): Promise<Response> {
   let res: Response;
+  const base = VOICE_ORIGIN && path.startsWith("/api/voice/") ? VOICE_ORIGIN : API_URL;
   try {
-    res = await fetch(`${API_URL}${path}`, { ...init, headers: { ...API_HEADERS, ...init.headers }, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+    res = await fetch(`${base}${path}`, { ...init, headers: { ...API_HEADERS, ...init.headers }, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
+    status("offline");
     throw new ApiRefusal(0, OFFLINE, []);
   }
+  if (res.status === 503 && res.headers.get("x-upstream") === "offline") {
+    status("offline");
+    throw new ApiRefusal(503, OFFLINE, []);
+  }
+  status("online");
   if (!res.ok) throw await refusal(res);
   return res;
 }
@@ -68,13 +87,13 @@ export async function getJSON<T>(path: string): Promise<T> {
 }
 
 /** JSON string body: fetch sets Content-Length. Never a stream. */
-export async function postJSON<T>(path: string, body: unknown): Promise<T> {
-  const res = await call(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+export async function postJSON<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  const res = await call(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
   return res.json() as Promise<T>;
 }
 
-export async function postForm<T>(path: string, form: FormData): Promise<T> {
-  return (await call(path, { method: "POST", body: form })).json() as Promise<T>;
+export async function postForm<T>(path: string, form: FormData, signal?: AbortSignal): Promise<T> {
+  return (await call(path, { method: "POST", body: form, signal })).json() as Promise<T>;
 }
 
 /** POST, then read the text/event-stream reply one `data:` event at a time. */
@@ -132,12 +151,22 @@ export function resetSession() {
 
 /**
  * Forget this tab's session here and ask the server to forget it now (DELETE, 204 even if unknown).
- * The id is read before the first await, so a caller may wipe everything right after calling this.
- * False when the server could not be reached: its copy then expires 30 minutes after the last turn.
+ * The id (or the session POST still in flight) is read before the first await, so a caller may wipe everything
+ * right after calling this. A pending POST is awaited and the id it returns is deleted: Delete wins that race.
+ * True only when the server confirmed (or there never was a session). False when it could not be reached or the
+ * session POST failed: a server copy then expires 30 minutes after the last turn.
  */
 export async function endServerSession(keepalive = false): Promise<boolean> {
-  const sid = sessionId;
+  const pending = sessionPromise;
+  let sid = sessionId;
   resetSession();
+  if (!sid && pending) {
+    try {
+      sid = await pending;
+    } catch {
+      return false;
+    }
+  }
   if (!sid) return true;
   try {
     await call(`/api/session/${encodeURIComponent(sid)}`, { method: "DELETE", keepalive });

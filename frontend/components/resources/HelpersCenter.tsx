@@ -115,7 +115,6 @@ export function HelpersCenter() {
                 key={i}
                 initial={{ opacity: 0, y: 10, scale: 0.96 }}
                 whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                viewport={{ once: true }}
                 transition={{ delay: 0.2 + i * 0.35 }}
                 className={`w-fit max-w-[90%] rounded-2xl px-3.5 py-2 text-[13.5px] leading-snug ${m.me ? "rounded-bl-md bg-white text-teal-dark" : "ml-auto rounded-br-md bg-white/15"}`}
               >

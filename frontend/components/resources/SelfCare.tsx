@@ -10,6 +10,7 @@ import { ui } from "@/lib/resources/ui";
 import type { CardLine } from "./PocketCard";
 import { RevealWords, SceneBanner } from "./Scenes";
 import { SectionTitle, tx, useLang } from "./shared";
+import { digits } from "@/lib/i18n/digits";
 
 const b = (bn: string, en: string): Bi => ({ bn, en });
 const senses = [
@@ -292,7 +293,7 @@ function MoodCheck({ talk }: { talk: CardLine | null }) {
               {sel.id === "heavy" && talk ? (
                 <a href={`tel:${talk.phone.replace(/[^\d+]/g, "")}`} className="mt-2.5 flex min-h-11 items-center justify-between gap-2 rounded-xl bg-teal px-3.5 text-[13.5px] font-bold text-white transition hover:bg-teal-600">
                   <span>{tx(talk.label, lang)}</span>
-                  <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap"><Phone className="size-4" aria-hidden="true" />{talk.phone}</span>
+                  <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap"><Phone className="size-4" aria-hidden="true" />{digits(talk.phone, lang)}</span>
                 </a>
               ) : sel.go && sel.cta ? (
                 <button type="button" onClick={() => smoothScrollTo(`#${sel.go}`)} className="group mt-2.5 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-teal px-4 text-[13.5px] font-bold text-white transition hover:bg-teal-600">

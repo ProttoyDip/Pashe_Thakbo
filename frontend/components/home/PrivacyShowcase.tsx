@@ -11,7 +11,6 @@ import { routes } from "@/lib/routes";
 import { scenes } from "@/lib/scenes";
 
 const ease = [0.22, 1, 0.36, 1] as const;
-const view = { once: true, margin: "0px 0px -60px 0px" } as const;
 
 /** Each privacy "setting": icon and whether Pashe Thakbo has it switched on. */
 const settings: { Icon: LucideIcon; on: boolean }[] = [
@@ -38,7 +37,6 @@ function Toggle({ on, delay, label }: { on: boolean; delay: number; label: strin
         className="size-6 rounded-full bg-white shadow-[0_2px_4px_rgb(0_0_0/0.2)]"
         initial={{ x: on ? 0 : 20 }}
         whileInView={{ x: on ? 20 : 0 }}
-        viewport={view}
         transition={{ type: "spring", stiffness: 420, damping: 26, delay }}
       />
     </span>
@@ -142,7 +140,6 @@ export function PrivacyShowcase() {
               className="inline-flex items-center gap-2 rounded-full border border-[#dce6df] bg-white/80 px-3 py-1 text-[13.5px] font-semibold text-teal"
               initial={{ opacity: 0, y: 10 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={view}
               transition={{ duration: 0.6, ease }}
             >
               <LockKeyhole className="size-3.5" aria-hidden="true" />
@@ -153,7 +150,6 @@ export function PrivacyShowcase() {
                 className="block text-[clamp(1.9rem,3.6vw,2.7rem)]"
                 initial={{ opacity: 0, y: 16 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={view}
                 transition={{ duration: 0.7, ease }}
               >
                 {t("titleA")}
@@ -162,7 +158,6 @@ export function PrivacyShowcase() {
                 className="relative mt-1 inline-block font-hand text-[clamp(2.1rem,4vw,3rem)] font-normal text-teal"
                 initial={{ opacity: 0, x: -16 }}
                 whileInView={{ opacity: 1, x: 0 }}
-                viewport={view}
                 transition={{ duration: 0.7, delay: 0.25, ease }}
               >
                 {t("titleB")}
@@ -176,7 +171,6 @@ export function PrivacyShowcase() {
               className="mt-7 max-w-xl overflow-hidden rounded-3xl border border-line bg-white/90 shadow-soft"
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={view}
               transition={{ duration: 0.7, ease }}
             >
               <p className="flex items-center gap-2 border-b border-line bg-cream/70 px-5 py-3 text-[13.5px] font-semibold text-heading">
@@ -219,7 +213,6 @@ export function PrivacyShowcase() {
               className="relative mx-auto w-[82%]"
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={view}
               transition={{ duration: 0.8, ease }}
             >
               <div className="overflow-hidden rounded-t-[999px] rounded-b-3xl border-[6px] border-white bg-white shadow-lift">
@@ -234,7 +227,6 @@ export function PrivacyShowcase() {
                 className="absolute -left-4 top-1/3 inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-[12.5px] font-semibold text-heading shadow-lift"
                 initial={{ opacity: 0, x: -14 }}
                 whileInView={{ opacity: 1, x: 0 }}
-                viewport={view}
                 transition={{ duration: 0.6, delay: 0.5, ease }}
               >
                 <LockKeyhole className="size-3.5 text-coral" aria-hidden="true" />
@@ -246,7 +238,6 @@ export function PrivacyShowcase() {
               className="relative -mt-14 sm:ml-8"
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={view}
               transition={{ duration: 0.8, delay: 0.2, ease }}
             >
               <FingerprintLab />

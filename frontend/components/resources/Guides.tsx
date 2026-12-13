@@ -56,7 +56,6 @@ export function Guides({ guides, all, collections, saved, toggleSave, onOpen }: 
               key={g.id}
               initial={{ opacity: 0, y: 24, rotateX: -10 }}
               whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
-              viewport={{ once: true, margin: "0px 0px -40px 0px" }}
               transition={{ duration: 0.45, delay: (i % 3) * 0.06 }}
               style={{ transformPerspective: 900 }}
               className="group relative flex flex-col overflow-hidden rounded-3xl border border-line bg-white shadow-soft transition-shadow duration-300 hover:shadow-lift"

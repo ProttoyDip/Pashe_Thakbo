@@ -5,6 +5,8 @@ import { motion } from "@/lib/reveal";
 import { useTranslations } from "next-intl";
 import type { LegalLibrary } from "@/lib/legal/types";
 import { isPublishable } from "@/lib/legal/types";
+import { digits } from "@/lib/i18n/digits";
+import { useLang } from "./shared";
 
 const tiles: Record<string, { Icon: LucideIcon; tone: string }> = {
   sources: { Icon: BadgeCheck, tone: "bg-mint text-teal" },
@@ -19,6 +21,7 @@ const tiles: Record<string, { Icon: LucideIcon; tone: string }> = {
  */
 export function TrustStrip({ library }: { library: LegalLibrary }) {
   const t = useTranslations("legalPage");
+  const lang = useLang();
   const items = t.raw("trust.items") as { k: string; t: string; d: string }[];
   const nlaso = library.services.find((s) => s.id === "nlaso" && isPublishable(s) && s.phone);
 
@@ -37,7 +40,6 @@ export function TrustStrip({ library }: { library: LegalLibrary }) {
                 key={it.k}
                 initial={{ opacity: 0, y: 14 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: i * 0.1, ease: [0.22, 1, 0.36, 1] }}
                 className="group flex h-full items-start gap-3 rounded-2xl border border-line bg-cream/60 p-4 transition-all duration-300 hover:-translate-y-1 hover:bg-white hover:shadow-soft"
               >
@@ -60,7 +62,7 @@ export function TrustStrip({ library }: { library: LegalLibrary }) {
               className="group inline-flex w-fit items-center gap-2 rounded-full bg-white px-4 py-2 text-[15px] font-bold text-teal transition-transform hover:-translate-y-0.5"
             >
               <Phone className="size-4 transition-transform group-hover:rotate-12" aria-hidden="true" />
-              {t("trust.call")} {nlaso.phone}
+              {t("trust.call")} {digits(nlaso.phone, lang)}
             </a>
           </div>
         )}

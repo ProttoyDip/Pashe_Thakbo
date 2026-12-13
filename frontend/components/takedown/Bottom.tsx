@@ -227,7 +227,7 @@ export function Closing() {
         {nextUi.cards.map((c, i) => {
           const m = nextMeta[c.key as keyof typeof nextMeta];
           return (
-            <motion.li key={c.key} initial={reduce ? false : { opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.4, delay: i * 0.08 }}>
+            <motion.li key={c.key} initial={reduce ? false : { opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: i * 0.08 }}>
               <Link href={m.href} className={`group relative flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-linear-to-br p-3.5 sm:p-4 shadow-soft transition hover:-translate-y-1 hover:shadow-lift ${m.tone}`}>
                 <span aria-hidden="true" className="absolute -right-6 -top-6 size-24 rounded-full bg-white/60" />
                 <span className="relative flex items-center gap-3">

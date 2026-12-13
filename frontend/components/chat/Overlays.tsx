@@ -14,6 +14,7 @@ import { emergencyContacts } from "@/lib/emergency";
 import { quickExit } from "@/lib/quickExit";
 import { lockScroll } from "@/lib/smoothScroll";
 import { useChatData } from "./data";
+import { digits } from "@/lib/i18n/digits";
 
 /* ------------------------------------------------------------------ sheet / dialog */
 
@@ -279,7 +280,7 @@ export function EndSession({ steps, status, types, onClear, onBack }: EndProps) 
             <li key={c.label}>
               <a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="flex min-h-11 items-center justify-between gap-2 rounded-xl bg-sage px-3 text-[13px] font-semibold text-teal-dark hover:bg-mint">
                 <span className="min-w-0 truncate">{c.label}</span>
-                <span className="shrink-0 font-bold text-teal">{c.phone}</span>
+                <span className="shrink-0 font-bold text-teal">{digits(c.phone, lang)}</span>
               </a>
             </li>
           ))}
