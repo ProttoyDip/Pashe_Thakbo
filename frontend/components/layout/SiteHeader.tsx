@@ -275,7 +275,7 @@ export function SiteHeader() {
                   })}
                 </ul>
                 <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
-                  <LanguageSwitcher className="sm:hidden" />
+                  <LanguageSwitcher className="sm:hidden" up />
                   <Link
                     href={routes.emergency}
                     className="inline-flex min-h-11 items-center gap-2 rounded-full bg-teal-dark px-5 font-semibold text-white"
