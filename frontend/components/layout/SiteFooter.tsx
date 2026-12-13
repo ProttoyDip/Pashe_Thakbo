@@ -154,10 +154,10 @@ export function SiteFooter() {
             ))}
           </div>
 
-          {/* emergency numbers as a compact 2×2 grid */}
+          {/* emergency numbers: one line each (a split number is hard to read in a crisis), so 1 column below 400 px */}
           <motion.div {...rise(0.25)}>
             <h2 className="text-[14.5px] font-semibold text-white">{t("footer.emergency")}</h2>
-            <ul className="mt-2.5 grid grid-cols-2 gap-2">
+            <ul className="mt-2.5 grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
               {emergencyContacts.map((c) => (
                 <li key={c.id}>
                   <a
@@ -168,7 +168,7 @@ export function SiteFooter() {
                       <Phone className="size-3 group-hover:animate-wiggle" aria-hidden="true" />
                     </span>
                     <span className="min-w-0">
-                      <span className="block whitespace-nowrap text-[14px] font-semibold leading-tight text-white group-hover:text-sun">{digits(c.display, lang)}</span>
+                      <span className="block whitespace-nowrap text-[14px] font-semibold leading-tight tracking-normal text-white group-hover:text-sun">{digits(c.display, lang)}</span>
                       <span className="mt-0.5 block text-[12px] leading-snug text-[#dce6df]">{t(`emergencyNumbers.${c.id}`)}</span>
                     </span>
                   </a>

@@ -129,9 +129,10 @@ export function ActionLink({ r, light }: { r: Resource; light?: boolean }) {
   const base = `inline-flex min-h-12 items-center gap-2 rounded-full px-5 text-[15px] font-bold transition-transform hover:-translate-y-0.5`;
   if (r.phone)
     return (
-      <a href={`tel:${r.phone.replace(/[^\d+]/g, "")}`} className={`${base} ${light ? "bg-white text-teal" : "bg-teal text-white hover:bg-teal-600"}`}>
+      // a narrow card moves the whole number to the next line instead of splitting it
+      <a href={`tel:${r.phone.replace(/[^\d+]/g, "")}`} className={`${base} flex-wrap gap-y-0 ${light ? "bg-white text-teal" : "bg-teal text-white hover:bg-teal-600"}`}>
         <Phone className="size-4.5" aria-hidden="true" />
-        {tx(ui.results.call, lang)} {digits(r.phone, lang)}
+        {tx(ui.results.call, lang)} <span className="whitespace-nowrap">{digits(r.phone, lang)}</span>
       </a>
     );
   const url = r.actionUrl ?? r.source?.url;
