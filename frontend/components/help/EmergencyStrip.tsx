@@ -15,20 +15,20 @@ export function EmergencyStrip() {
         <TriangleAlert className="size-5" aria-hidden="true" />
         {t("howTo.emergencyTitle")}
       </h3>
-      <ul className="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+      <ul className="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:gap-3 lg:grid-cols-3">
         {emergencyContacts.map((c) => (
           <li key={c.id} className="h-full">
             <a
               href={`tel:${c.tel}`}
               aria-label={`${t("howTo.call")} ${digits(c.display, lang)} — ${t(`emergencyNumbers.${c.id}`)}`}
-              className="flex h-full min-h-14 items-center gap-1.5 rounded-xl border border-danger/20 bg-peach px-2 py-2 hover:border-danger sm:gap-3 sm:rounded-2xl sm:px-3.5 sm:py-2.5"
+              className="flex h-full min-h-14 flex-col items-start gap-1.5 rounded-xl border border-danger/20 bg-peach px-2 py-2 hover:border-danger sm:flex-row sm:items-center sm:gap-3 sm:rounded-2xl sm:px-3.5 sm:py-2.5"
             >
               <span className="grid size-8 shrink-0 place-items-center rounded-full bg-danger text-white sm:size-10">
                 <Phone className="size-4 sm:size-5" aria-hidden="true" />
               </span>
               <span className="min-w-0">
-                {/* may break after the hyphen: at sm+ (19px) a narrow tile is narrower than 01320-000888 */}
-                <span className="block text-[14px] font-bold leading-tight tracking-normal text-heading sm:text-[19px] sm:tracking-wide">{digits(c.display, lang)}</span>
+                {/* one line always: sizes and columns are chosen so 01320-000888 fits every tile */}
+                <span className="block whitespace-nowrap text-[14px] font-bold leading-tight tracking-normal text-heading sm:text-[17px] lg:text-[18px]">{digits(c.display, lang)}</span>
                 <span className="block text-[11.5px] leading-snug text-muted sm:text-[13px]">{t(`emergencyNumbers.${c.id}`)}</span>
               </span>
             </a>
