@@ -28,11 +28,13 @@ export type Chat = {
   notice: Notice;
   /** Her language, from what she typed; quick-reply labels follow it. */
   lang: Lang;
+  /** Bondhu's invitation when the first message had no story ("hi"): shown above the story box, which stays open. */
+  invite: string | null;
 };
 
 export const EMPTY_CHAT: Chat = {
   text: "", fromVoice: false, voiceOk: true, msgs: [], quick: null, tools: [], busy: null, error: null,
-  danger: null, reply: "", started: false, cardsOpen: false, notice: null, lang: "bn",
+  danger: null, reply: "", started: false, cardsOpen: false, notice: null, lang: "bn", invite: null,
 };
 
 let chat: Chat = EMPTY_CHAT;
@@ -103,7 +105,8 @@ export async function deleteChat(end: () => Promise<boolean>): Promise<boolean> 
 }
 
 // Same heuristic as api/agent.py lang_of (more Bangla letters than Latin -> bn; 2+ Banglish words -> banglish).
-const BANGLISH = /\b(?:ami|amar|amake|amr|tumi|tomar|apni|apnar|ki|keno|kno|korbo|kori|kore|korse|korche|korechi|hoye|hoyeche|geche|ache|nai|hobe|dibe|dibo|bolche|bolse|oke|ekhon|kemon|kothay|chobi|chhobi|bhoy|voy|bhai|apu|valo|kharap|jani|pari|parchi|lagche|amk|shob|sob|kivabe|kibhabe|kemne|ber|bolo|aj|ajke|khabo|jabo|dao|koro|keu|kichu|onek|ekta|bujhi|bujhte|hocche|hoise|dise|nise|korse)\b/g;
+// Not "ache": it is also an English word ("my back ache").
+const BANGLISH = /\b(?:ami|amar|amake|amr|tumi|tomar|apni|apnar|ki|keno|kno|korbo|kori|kore|korse|korche|korechi|hoye|hoyeche|geche|nai|hobe|dibe|dibo|bolche|bolse|oke|ekhon|kemon|kothay|chobi|chhobi|bhoy|voy|bhai|apu|valo|kharap|jani|pari|parchi|lagche|amk|shob|sob|kivabe|kibhabe|kemne|ber|bolo|aj|ajke|khabo|jabo|dao|koro|keu|kichu|onek|ekta|bujhi|bujhte|hocche|hoise|dise|nise|korse)\b/g;
 export function langOf(text: string): Lang {
   const bn = (text.match(/[ঀ-৿]/g) ?? []).length;
   const latin = (text.match(/[A-Za-z]/g) ?? []).length;

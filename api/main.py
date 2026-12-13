@@ -215,11 +215,12 @@ class StoryDanger(BaseModel):
 
 
 class StoryOut(BaseModel):
-    """`danger` set: show the crisis screen and nothing else. Otherwise show `reflection` and `validation` as Bondhu
-    bubbles, then `nextQuestion` with its options as buttons, and continue in /api/chat (send `quickReply`)."""
+    """`danger` set: show the crisis screen and nothing else. `action` "invite": no story yet (a greeting); show
+    `reflection` above the open story box. Otherwise show `reflection` and `validation` as Bondhu bubbles, then
+    `nextQuestion` with its options as buttons, and continue in /api/chat (send `quickReply`)."""
     label: Optional[Label] = None
     confidence: Optional[float] = None
-    action: Optional[Literal["confirm_with_user", "ask_or_show_cards"]] = None
+    action: Optional[Literal["confirm_with_user", "ask_or_show_cards", "invite"]] = None
     top3: list[LabelP] = []
     reflection: Optional[str] = None
     validation: Optional[str] = None
@@ -816,7 +817,7 @@ def story(body: StoryIn, request: Request):
     raw = "\n".join(x for x in (body.text, body.transcript) if x)  # both, if she sent both: neither escapes the check
     if not raw:
         raise HTTPException(422, refusal("invalid_request", INVALID, body.ageBand))
-    if not safety.danger(raw):
+    if not agent.story_danger(raw):  # a crisis (or a short plea such as "bachao") is never limited or refused
         rate_limit("story", limits.client_ip(request), age=body.ageBand)
         if not body.sessionId or agent.session(body.sessionId) is None:
             raise HTTPException(404, refusal("session_unknown", SESSION_GONE, body.ageBand))

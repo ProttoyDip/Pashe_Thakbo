@@ -1433,8 +1433,9 @@ export interface components {
         };
         /**
          * StoryOut
-         * @description `danger` set: show the crisis screen and nothing else. Otherwise show `reflection` and `validation` as Bondhu
-         *     bubbles, then `nextQuestion` with its options as buttons, and continue in /api/chat (send `quickReply`).
+         * @description `danger` set: show the crisis screen and nothing else. `action` "invite": no story yet (a greeting); show
+         *     `reflection` above the open story box. Otherwise show `reflection` and `validation` as Bondhu bubbles, then
+         *     `nextQuestion` with its options as buttons, and continue in /api/chat (send `quickReply`).
          */
         StoryOut: {
             /** Label */
@@ -1442,7 +1443,7 @@ export interface components {
             /** Confidence */
             confidence?: number | null;
             /** Action */
-            action?: ("confirm_with_user" | "ask_or_show_cards") | null;
+            action?: ("confirm_with_user" | "ask_or_show_cards" | "invite") | null;
             /**
              * Top3
              * @default []

@@ -44,7 +44,7 @@ export function StoryHome({ panel = false }: { panel?: boolean }) {
   const lang = useLang();
   const t = useT();
   const { ageBand } = useMemory();
-  const { text, fromVoice, voiceOk, msgs, quick, tools, busy, error, danger, reply, started, cardsOpen, notice, lang: herLang } = useChat();
+  const { text, fromVoice, voiceOk, msgs, quick, tools, busy, error, danger, reply, started, cardsOpen, notice, invite, lang: herLang } = useChat();
   const [rec, setRec] = useState<"idle" | "recording" | "sending">("idle");
   const [confirm, setConfirm] = useState(false);
   const [top, setTop] = useState(56);
@@ -157,11 +157,17 @@ export function StoryHome({ panel = false }: { panel?: boolean }) {
       if (!isCurrent(epoch)) return;
       const d = dangerOf(out);
       if (d) return setChat({ danger: d });
+      if (out.action === "invite") {
+        // no story yet ("hi"): Bondhu invites it; no question, no buttons, the story box stays open and empty
+        setChat({ invite: out.reflection ?? null, text: "", fromVoice: false });
+        return document.getElementById("story")?.focus();
+      }
       const code = out.label && out.label !== "unclear" ? (out.label as AbuseCode) : null;
       setMemory({ story: words, abuseCode: code });
       atBottom.current = true;
       setChat({
         started: true,
+        invite: null,
         text: "",
         fromVoice: false,
         lang: langOf(words),
@@ -333,6 +339,11 @@ export function StoryHome({ panel = false }: { panel?: boolean }) {
           <p className="mt-2 text-[16px] leading-relaxed text-muted">
             {t(bi("বাংলা, Banglish বা ইংরেজি — যেভাবে সুবিধা। আপনার লেখা কোথাও জমা থাকে না।", "Bangla, Banglish or English, whatever is easiest. Nothing you write is kept."))}
           </p>
+          {invite && (
+            <p role="status" className="mt-4 mr-4 rounded-2xl rounded-bl-md border border-line bg-white p-3 text-[16px] leading-relaxed text-ink">
+              {invite}
+            </p>
+          )}
           <textarea
             id="story"
             value={text}
