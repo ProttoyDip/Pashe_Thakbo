@@ -98,7 +98,7 @@ function Reassurance() {
         {reassure.map((r, i) => {
           const Icon = reassureIcons[i];
           return (
-            <motion.li key={i} initial={reduce ? false : { opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.4, delay: i * 0.1, ease }} className="flex items-start gap-2.5 rounded-2xl border border-line bg-white p-2.5 shadow-soft sm:gap-3 sm:p-3.5 transition hover:-translate-y-0.5 hover:shadow-lift">
+            <motion.li key={i} initial={reduce ? false : { opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: i * 0.1, ease }} className="flex items-start gap-2.5 rounded-2xl border border-line bg-white p-2.5 shadow-soft sm:gap-3 sm:p-3.5 transition hover:-translate-y-0.5 hover:shadow-lift">
               <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${["bg-peach text-coral", "bg-mint text-teal", "bg-sun/60 text-teal-dark"][i]}`}>
                 <Icon className="size-5" aria-hidden="true" />
               </span>

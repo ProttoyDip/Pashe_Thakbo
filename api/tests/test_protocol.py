@@ -220,3 +220,31 @@ def test_a_tap_that_is_not_a_shown_option_is_asked_again(qr):
     assert tokens(ev).strip() == d["nextQuestion"]["text"].strip()
     st = agent.SESSIONS[sid]["proto"]
     assert st["pending"] == "safe" and "safe" not in st["answers"]
+
+
+@pytest.mark.parametrize("text,lang", [("hi", "en"), ("Hello Bondhu, how are you?", "en"), ("ok", "en"), ("test", "en"),
+                                       ("হ্যালো", "bn"), ("ঠিক আছে", "bn"), ("হাই, কেমন আছেন?", "bn"),
+                                       ("assalamualaikum", "banglish"), ("salam apu", "banglish")])
+def test_story_without_a_story_gets_an_invitation_in_her_language(text, lang):
+    c = TestClient(main.app)
+    sid = c.post("/api/session").json()["sessionId"]
+    d = c.post("/api/story", json={"sessionId": sid, "ageBand": "adult", "text": text}).json()
+    assert d["action"] == "invite" and d["reflection"] == agent.INVITE[lang]
+    assert d["validation"] is None and d["nextQuestion"] is None and d["danger"] is None and d["label"] is None
+    # no "You said hi" mirror and no "not your fault" line
+    assert "said" not in d["reflection"] and "fault" not in d["reflection"] and "দোষ" not in d["reflection"]
+    # the real story afterwards gets the reflection and the safety question as before
+    d = c.post("/api/story", json={"sessionId": sid, "ageBand": "adult", "text": "He sends me threat messages every night."}).json()
+    assert d["action"] != "invite" and d["reflection"] and d["nextQuestion"]["id"] == "safe"
+
+
+@pytest.mark.parametrize("text", ["help me", "Please help!", "bachao", "বাঁচাও", "ami nijeke sesh kore dibo"])
+def test_a_short_crisis_message_still_reaches_the_crisis_path(text):
+    c = TestClient(main.app)
+    d = c.post("/api/story", json={"ageBand": "adult", "text": text}).json()
+    assert d["danger"] and d["danger"]["services"] and d["action"] is None and d["reflection"] is None
+
+
+def test_ache_is_not_banglish():
+    assert agent.lang_of("My back and neck ache, my legs ache too") == "en"
+    assert agent.lang_of("amar kichu chobi ache") == "banglish"

@@ -2658,6 +2658,7 @@ components:
             enum:
             - confirm_with_user
             - ask_or_show_cards
+            - invite
           - type: 'null'
           title: Action
         top3:
@@ -2686,11 +2687,14 @@ components:
           - type: 'null'
       type: object
       title: StoryOut
-      description: '`danger` set: show the crisis screen and nothing else. Otherwise
-        show `reflection` and `validation` as Bondhu
+      description: '`danger` set: show the crisis screen and nothing else. `action`
+        "invite": no story yet (a greeting); show
 
-        bubbles, then `nextQuestion` with its options as buttons, and continue in
-        /api/chat (send `quickReply`).'
+        `reflection` above the open story box. Otherwise show `reflection` and `validation`
+        as Bondhu bubbles, then
+
+        `nextQuestion` with its options as buttons, and continue in /api/chat (send
+        `quickReply`).'
     TimelineItem:
       properties:
         when:

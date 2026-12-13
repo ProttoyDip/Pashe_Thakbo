@@ -107,7 +107,6 @@ export function StepsSection({ className = "" }: { className?: string }) {
               className="relative flex gap-4 rounded-2xl p-3 md:flex-col md:items-center md:gap-0 md:text-center"
               initial={{ opacity: 0, y: 16 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
               transition={{ duration: 0.6, delay: 0.15 + i * 0.12, ease }}
             >
               {/* gliding highlight behind the current step */}
@@ -161,7 +160,7 @@ export function StepsSection({ className = "" }: { className?: string }) {
               {/* text */}
               <div className="relative min-w-0 pt-0.5 md:pt-3">
                 <span className="text-[13px] font-semibold text-teal md:block">
-                  <span className="sr-only">{t("stepLabel", { n: t(`${key}.n`) })}</span>
+                  <span className="sr-only">{t("stepLabel", { n: i + 1 })}</span>
                   <span aria-hidden="true">{t(`${key}.n`)}</span>
                 </span>
                 <h3 className="font-bangla text-[16px] font-bold leading-snug">

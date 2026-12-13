@@ -22,7 +22,6 @@ const types: { key: Key; Icon: LucideIcon; tone: string; back: string }[] = [
 ];
 
 const ease = [0.22, 1, 0.36, 1] as const;
-const view = { once: true, margin: "0px 0px -60px 0px" } as const;
 
 /**
  * Dark panel of 3D flip cards. Front: big number, icon, name. Back: the explanation.
@@ -57,7 +56,6 @@ export function AbuseTypes() {
             className="inline-flex items-center gap-2 rounded-full border border-[#f7e5ae] bg-white/80 px-3 py-1 text-[13.5px] font-semibold text-teal"
             initial={{ opacity: 0, y: 10 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={view}
             transition={{ duration: 0.6, ease }}
           >
             <span className="size-1.5 rounded-full bg-coral" aria-hidden="true" />
@@ -68,7 +66,6 @@ export function AbuseTypes() {
               className="inline-block"
               initial={{ opacity: 0, y: 16 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={view}
               transition={{ duration: 0.7, ease }}
             >
               {t("titlePre")}
@@ -77,7 +74,6 @@ export function AbuseTypes() {
               className="inline-block -rotate-2 font-hand font-normal text-teal"
               initial={{ opacity: 0, scale: 0.8, rotate: -8 }}
               whileInView={{ opacity: 1, scale: 1, rotate: -2 }}
-              viewport={view}
               transition={{ type: "spring", stiffness: 200, damping: 14, delay: 0.3 }}
             >
               {t("titleHand")}
@@ -96,7 +92,6 @@ export function AbuseTypes() {
                 className="perspective-[1100px]"
                 initial={{ opacity: 0, y: 28, rotateX: 12 }}
                 whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
-                viewport={view}
                 transition={{ duration: 0.65, delay: (i % 4) * 0.08 + Math.floor(i / 4) * 0.12, ease }}
               >
                 <button
@@ -156,7 +151,6 @@ export function AbuseTypes() {
           className="relative mt-10 text-center"
           initial={{ opacity: 0, y: 12 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={view}
           transition={{ duration: 0.6, delay: 0.3, ease }}
         >
           <Link

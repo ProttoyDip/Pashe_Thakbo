@@ -8,7 +8,6 @@ import { HeartOutline, Leaf, Sparkle } from "@/components/animations/Decor";
 import { Polaroid } from "@/components/media/Polaroid";
 
 const ease = [0.22, 1, 0.36, 1] as const;
-const view = { once: true, margin: "0px 0px -60px 0px" } as const;
 
 /** A highlighter stroke that sweeps across the text when it scrolls into view. */
 function Highlight({ children }: { children: ReactNode }) {
@@ -17,7 +16,6 @@ function Highlight({ children }: { children: ReactNode }) {
       className="rounded-sm bg-transparent bg-[linear-gradient(transparent_55%,#f7e5ae_55%,#f7e5ae_92%,transparent_92%)] bg-no-repeat px-0.5 font-bold text-heading [box-decoration-break:clone]"
       initial={{ backgroundSize: "0% 100%" }}
       whileInView={{ backgroundSize: "100% 100%" }}
-      viewport={view}
       transition={{ duration: 0.9, delay: 0.6, ease }}
     >
       {children}
@@ -39,7 +37,6 @@ function Circled({ children }: { children: ReactNode }) {
           strokeLinecap="round"
           initial={{ pathLength: 0 }}
           whileInView={{ pathLength: 1 }}
-          viewport={view}
           transition={{ duration: 1.1, delay: 0.5, ease }}
         />
       </svg>
@@ -61,7 +58,6 @@ function DrawnCheck({ delay }: { delay: number }) {
         strokeLinejoin="round"
         initial={{ pathLength: 0 }}
         whileInView={{ pathLength: 1 }}
-        viewport={view}
         transition={{ duration: 0.5, delay, ease }}
       />
     </svg>
@@ -89,7 +85,6 @@ export function BeliefSection() {
           className="inline-flex items-center gap-2 font-hand text-[1.35rem] text-teal"
           initial={{ opacity: 0, y: 10 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={view}
           transition={{ duration: 0.6, ease }}
         >
           <Sparkle className="w-4 text-coral" />
@@ -101,7 +96,6 @@ export function BeliefSection() {
           className="mt-1 font-bangla text-[clamp(2.2rem,5vw,3.6rem)] font-bold leading-[1.3] tracking-[-0.01em] text-heading"
           initial={{ opacity: 0, y: 20, filter: "blur(6px)" }}
           whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          viewport={view}
           transition={{ duration: 0.8, ease }}
         >
           {t("titlePre")} <Circled>{t("titleMark")}</Circled>
@@ -117,7 +111,6 @@ export function BeliefSection() {
             initial={{ opacity: 0, rotate: 0, y: 30 }}
             whileInView={{ opacity: 1, rotate: -3, y: 0 }}
             whileHover={{ rotate: 0, scale: 1.03 }}
-            viewport={view}
             transition={{ type: "spring", stiffness: 110, damping: 16 }}
           >
             <Polaroid scene="banyanBench" tape="bg-[#fcede5]/85" sizes="(min-width: 1024px) 400px, 85vw" />
@@ -135,7 +128,6 @@ export function BeliefSection() {
                   initial={{ opacity: 0, scale: 0.5, rotate: 0 }}
                   whileInView={{ opacity: 1, scale: 1, rotate: tone.rot }}
                   whileHover={{ rotate: 0, y: -4, scale: 1.06 }}
-                  viewport={view}
                   transition={{ type: "spring", stiffness: 320, damping: 16, delay: 0.2 + i * 0.12 }}
                 >
                   <span aria-hidden="true" className="absolute -top-1.5 left-1/2 size-3 -translate-x-1/2 rounded-full bg-coral shadow-[0_2px_3px_rgb(0_0_0/0.25)]" />
@@ -153,7 +145,6 @@ export function BeliefSection() {
             className="relative overflow-hidden rounded-[18px] border border-[#dce6df] bg-[#ffffff] shadow-[0_30px_60px_-34px_rgb(23_63_60/0.45),0_2px_6px_rgb(23_63_60/0.06)]"
             initial={{ opacity: 0, y: 30, rotate: 1.5 }}
             whileInView={{ opacity: 1, y: 0, rotate: 0.6 }}
-            viewport={view}
             transition={{ duration: 0.8, ease }}
           >
             {/* ruled lines + red margin */}
@@ -178,7 +169,6 @@ export function BeliefSection() {
                 className="mt-6 flex items-center justify-end gap-2 font-hand text-[1.6rem] text-teal"
                 initial={{ opacity: 0, x: 20 }}
                 whileInView={{ opacity: 1, x: 0 }}
-                viewport={view}
                 transition={{ duration: 0.7, delay: 0.9, ease }}
               >
                 {t("signature")}
@@ -197,7 +187,6 @@ export function BeliefSection() {
                   className="flex h-full items-start gap-3 rounded-xl bg-white/80 p-3 shadow-[0_1px_2px_rgb(0_0_0/0.04)]"
                   initial={{ opacity: 0, y: 12 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  viewport={view}
                   transition={{ duration: 0.5, delay: 0.2 + i * 0.15, ease }}
                 >
                   <DrawnCheck delay={0.5 + i * 0.2} />

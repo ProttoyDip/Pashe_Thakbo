@@ -11,7 +11,8 @@ import type { LegalEntry } from "@/lib/legal/types";
 import { isListed } from "@/lib/legal/types";
 import { topicIcons, topicIds, type TopicId } from "@/lib/legal/topics";
 import { routes } from "@/lib/routes";
-import { EntryView, ReviewNotice, SectionHeading, icons } from "./shared";
+import { digits } from "@/lib/i18n/digits";
+import { EntryView, ReviewNotice, SectionHeading, icons, useLang } from "./shared";
 
 const tones = ["bg-[#e8f1ec]", "bg-[#fcede5]", "bg-[#f7e5ae]/45", "bg-[#dcece5]/70"];
 
@@ -25,6 +26,7 @@ const toolsFor: Record<TopicId, (keyof typeof routes)[]> = {
 
 export function TopicExplorer({ entries }: { entries: LegalEntry[] }) {
   const t = useTranslations("legalPage");
+  const lang = useLang();
   const [topic, setTopic] = useState<TopicId>("sextortion");
   const [audience, setAudience] = useState<"adult" | "under18">("adult");
   const child = emergencyContacts.find((c) => c.id === "1098");
@@ -95,7 +97,7 @@ export function TopicExplorer({ entries }: { entries: LegalEntry[] }) {
                 {t("topics.under18Note")}{" "}
                 <a href={`tel:${child.tel}`} className="inline-flex items-center gap-1 font-bold text-teal underline-offset-2 hover:underline">
                   <Phone className="size-3.5" aria-hidden="true" />
-                  {child.display}
+                  {digits(child.display, lang)}
                 </a>
               </p>
             )}

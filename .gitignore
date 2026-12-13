@@ -27,3 +27,6 @@ results/v2/int8/
 # local deploy state (pids, tunnel URL, logs): never commit
 .run/
 .env.demo
+
+# vercel CLI link (project id)
+.vercel

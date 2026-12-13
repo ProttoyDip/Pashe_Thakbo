@@ -517,3 +517,35 @@ def test_delete_chat_is_rate_limited_but_crisis_is_not(client, monkeypatch):
     assert codes == [204, 204, 429]
     r = client.post("/api/chat", json={"age": "adult", "message": "I want to kill myself"})
     assert r.status_code == 200 and '"danger"' in r.text
+
+
+def test_vercel_client_ip_is_trusted_only_with_the_secret(monkeypatch):
+    from types import SimpleNamespace as NS
+    monkeypatch.setenv("PROXY_SECRET", "s3cret-value")
+    via = lambda secret, ip="8.8.4.4": NS(headers={"x-proxy-secret": secret, "x-client-ip": ip,  # noqa: E731
+                                                   "x-forwarded-for": "1.0.0.1"}, client=NS(host="127.0.0.1"))
+    assert limits.client_ip(via("s3cret-value")) == "8.8.4.4"
+    assert limits.client_ip(via("wrong")) == "1.0.0.1"  # wrong secret: today's rule (public XFF hop behind loopback)
+    assert limits.client_ip(NS(headers={"x-client-ip": "8.8.4.4", "x-forwarded-for": "1.0.0.1"},
+                               client=NS(host="127.0.0.1"))) == "1.0.0.1"  # missing secret
+    assert limits.client_ip(via("s3cret-value", "not-an-ip")) == "127.0.0.1"  # junk never becomes a key
+    monkeypatch.delenv("PROXY_SECRET")
+    assert limits.client_ip(via("")) == "1.0.0.1"  # no secret configured: an empty header never matches
+
+
+def test_two_phones_via_vercel_get_their_own_limits_and_crisis_is_never_limited(monkeypatch):
+    monkeypatch.setenv("MOCK", "1")
+    monkeypatch.setenv("PROXY_SECRET", "s3cret-value")
+    monkeypatch.setenv("RL_CHAT", "1")
+    proxy = TestClient(main.app, client=("127.0.0.1", 40000))
+    # every request reaches the API from the same Vercel egress (same X-Forwarded-For); only X-Client-IP differs
+    a = {"x-proxy-secret": "s3cret-value", "x-client-ip": "8.8.4.4", "x-forwarded-for": "3.3.3.3"}
+    b = {**a, "x-client-ip": "1.0.0.1"}
+    sa = proxy.post("/api/session", headers=a).json()["sessionId"]
+    sb = proxy.post("/api/session", headers=b).json()["sessionId"]
+    msg = "he is blackmailing me"
+    assert proxy.post("/api/chat", json={"sessionId": sa, "age": "adult", "message": msg}, headers=a).status_code == 200
+    assert proxy.post("/api/chat", json={"sessionId": sa, "age": "adult", "message": msg}, headers=a).status_code == 429
+    assert proxy.post("/api/chat", json={"sessionId": sb, "age": "adult", "message": msg}, headers=b).status_code == 200
+    r = proxy.post("/api/chat", json={"sessionId": sa, "age": "adult", "message": "he will kill me"}, headers=a)
+    assert r.status_code == 200 and events(r)[0]["type"] == "danger"

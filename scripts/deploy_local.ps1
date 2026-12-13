@@ -136,6 +136,12 @@ function Show-Status {
     $h = Health
     $voice = if (Test-Path (Join-Path $run "voice.txt")) { Get-Content (Join-Path $run "voice.txt") } else { "?" }
     $url = TunnelUrl
+    Load-Env (Join-Path $root ".env") "PUBLIC_URL"   # the Vercel link; not a secret
+    $vercel = "-"
+    if ($env:PUBLIC_URL) {
+        $up = try { [bool](Invoke-WebRequest $env:PUBLIC_URL -Method Head -UseBasicParsing -TimeoutSec 8) } catch { $false }
+        $vercel = "$($env:PUBLIC_URL) ($(if ($up) { "up" } else { "down" }))"
+    }
     [pscustomobject]@{
         ML       = if (Listening $ports.ml) { "up" } else { "down" }
         API      = if ($h) { "up ($($h.status))" } else { "down" }
@@ -145,6 +151,7 @@ function Show-Status {
         llmMode  = if ($h) { $h.llmMode } else { "-" }
         voice    = $voice
         tunnel   = if ($url) { $url } else { "-" }
+        vercel   = $vercel
     } | Format-List
 }
 
@@ -264,6 +271,8 @@ function Set-ApiEnv([bool]$offline) {
     $env:WHISPER_DIR = $whisperDir; $env:MOCK = "0"; $env:ML_URL = "http://127.0.0.1:$($ports.ml)"
     $env:FRONTEND_ORIGINS = "http://localhost:3000"; $env:API_ORIGIN = "http://127.0.0.1:$($ports.api)"
     if ($offline) { $env:LLM_DISABLED = "1"; $env:COUNTS = "0" } else { Load-Env (Join-Path $root ".env") "*" }
+    # the Vercel page sends voice straight to the tunnel (Vercel caps a request body at 4.5 MB): its origin must pass CORS
+    if ($env:PUBLIC_URL) { $env:FRONTEND_ORIGINS += ",$($env:PUBLIC_URL.TrimEnd('/'))" }
     Load-Env (Join-Path $root ".env.demo") "RL_*"  # a room of phones: higher per-phone limits; crisis replies are never limited
 }
 

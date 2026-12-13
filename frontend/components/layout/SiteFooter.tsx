@@ -41,8 +41,6 @@ export function SiteFooter() {
   const crisis = useIsCrisisScreen();
   // The footer never animates (UI review item 3): every block, the tagline included, renders in its final state.
   const still = true;
-  void reduce;
-  const view = { once: true, margin: "0px 0px -40px 0px" } as const;
 
   /** Each block animates on its own when it scrolls into view (no reliance on parent variants). */
   const rise = (delay = 0, y = 18) =>
@@ -51,7 +49,6 @@ export function SiteFooter() {
       : {
           initial: { opacity: 0, y },
           whileInView: { opacity: 1, y: 0 },
-          viewport: view,
           transition: { duration: 0.6, delay, ease },
         };
 
@@ -120,7 +117,6 @@ export function SiteFooter() {
                 className="font-hand text-[1.3rem] leading-tight text-sun"
                 initial={still ? false : { clipPath: "inset(0 100% 0 0)" }}
                 whileInView={{ clipPath: "inset(0 0% 0 0)" }}
-                viewport={view}
                 transition={{ duration: 1.1, delay: 0.3, ease }}
               >
                 {t("footer.tagline")}
@@ -134,7 +130,6 @@ export function SiteFooter() {
                   strokeLinecap="round"
                   initial={still ? false : { pathLength: 0 }}
                   whileInView={{ pathLength: 1 }}
-                  viewport={view}
                   transition={{ duration: 0.9, delay: 1.1, ease }}
                 />
               </svg>
@@ -189,7 +184,6 @@ export function SiteFooter() {
           className="mt-7 h-px origin-left bg-white/15"
           initial={still ? false : { scaleX: 0 }}
           whileInView={{ scaleX: 1 }}
-          viewport={view}
           transition={{ duration: 1.1, ease }}
         />
 
@@ -205,7 +199,7 @@ export function SiteFooter() {
               href="#main"
               onClick={(e) => {
                 e.preventDefault();
-                smoothScrollTo(0, { immediate: still });
+                smoothScrollTo(0, { immediate: crisis || reduce }); // the blocks are static; the scroll is not
                 document.getElementById("main")?.focus({ preventScroll: true });
               }}
               className="group inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 font-medium text-white transition hover:-translate-y-0.5 hover:bg-white/20"

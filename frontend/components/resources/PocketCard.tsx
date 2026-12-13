@@ -24,7 +24,7 @@ export type CardData = {
   reassure: string;
 };
 
-function Front({ d }: { d: CardData }) {
+function Front({ d, lang }: { d: CardData; lang: string }) {
   return (
     <div className="relative flex size-full flex-col justify-between overflow-hidden rounded-[18px] bg-linear-to-br from-teal to-teal-dark p-[6%] text-white">
       <span aria-hidden="true" className="absolute inset-0 opacity-[0.07] [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:6px_6px]" />
@@ -37,7 +37,7 @@ function Front({ d }: { d: CardData }) {
         {d.lines.map((l) => (
           <li key={l.phone} className="min-w-0">
             <p className="truncate text-[clamp(9px,2.6cqw,12px)] text-mint">{l.label}</p>
-            <p className="text-[clamp(14px,5cqw,22px)] font-bold leading-none tracking-tight">{l.phone}</p>
+            <p className="text-[clamp(14px,5cqw,22px)] font-bold leading-none tracking-tight">{digits(l.phone, lang)}</p>
           </li>
         ))}
       </ul>
@@ -141,7 +141,7 @@ export function PocketCard({ lines, discreetLines, legalPhone }: { lines: CardLi
         {/* the card */}
         {reduce ? (
           <div className="mx-auto grid w-full max-w-sm gap-4">
-            <div role="group" className="aspect-[85.6/54] [container-type:inline-size]" aria-label={tx(ui.pocket.front, lang)}><Front d={d} /></div>
+            <div role="group" className="aspect-[85.6/54] [container-type:inline-size]" aria-label={tx(ui.pocket.front, lang)}><Front d={d} lang={lang} /></div>
             <div role="group" className="aspect-[85.6/54] [container-type:inline-size]" aria-label={tx(ui.pocket.back, lang)}><Back d={d} lang={lang} /></div>
           </div>
         ) : (
@@ -157,7 +157,7 @@ export function PocketCard({ lines, discreetLines, legalPhone }: { lines: CardLi
                 style={{ transformStyle: "preserve-3d" }}
               >
                 <span className="sr-only">{`${tx(ui.pocket.flip, lang)} — ${tx(flipped ? ui.pocket.back : ui.pocket.front, lang)}: `}</span>
-                <span className="absolute inset-0 backface-hidden" aria-hidden={flipped}><Front d={d} /></span>
+                <span className="absolute inset-0 backface-hidden" aria-hidden={flipped}><Front d={d} lang={lang} /></span>
                 <span className="absolute inset-0 rotate-y-180 backface-hidden" aria-hidden={!flipped}><Back d={d} lang={lang} /></span>
               </motion.button>
             </motion.div>
@@ -216,7 +216,7 @@ export function PocketCard({ lines, discreetLines, legalPhone }: { lines: CardLi
 
       {/* print-ready, true-size card (85.6 × 54 mm) — only visible when printing */}
       <div ref={printRef} className="hidden print:flex print:flex-col print:gap-[6mm] print:p-[10mm]" aria-hidden="true">
-        <div className="h-[54mm] w-[85.6mm] [container-type:inline-size] [print-color-adjust:exact]"><Front d={d} /></div>
+        <div className="h-[54mm] w-[85.6mm] [container-type:inline-size] [print-color-adjust:exact]"><Front d={d} lang={lang} /></div>
         <div className="h-[54mm] w-[85.6mm] [container-type:inline-size] [print-color-adjust:exact]"><Back d={d} lang={lang} /></div>
       </div>
     </section>

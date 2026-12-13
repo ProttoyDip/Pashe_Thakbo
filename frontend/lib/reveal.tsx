@@ -3,6 +3,7 @@
 import { motion as m } from "motion/react";
 import { createElement, useEffect, useRef, useState, type ComponentType, type Ref } from "react";
 import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
+import { hideUntilSeen, REVEAL_MAX_S } from "./motion/rules.ts";
 
 /**
  * Site-wide scroll reveal. Import `motion` from here instead of "motion/react" in files that use `whileInView`.
@@ -12,11 +13,13 @@ import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
  *   JS runs, and only to elements that are still below the fold.
  * - Reveal once, through an IntersectionObserver with rootMargin "0px 0px 20% 0px" (fires before it is on screen).
  * - Opacity/translate only (blur is stripped), at most 300 ms; prefers-reduced-motion -> no animation.
+ * - The trigger is fixed (the rule above), so there is no `viewport` prop: passing one is a type error rather than
+ *   an option that is silently ignored.
  * Elements without `whileInView` pass straight through to motion.
  */
 
 export const REVEAL_MARGIN = "0px 0px 20% 0px";
-const MAX = 0.3;
+const MAX = REVEAL_MAX_S;
 
 type Target = string | Record<string, unknown> | undefined | false;
 
@@ -34,11 +37,10 @@ function cap(t: unknown): Record<string, unknown> {
   return { ...tr, duration: Math.min(n(tr.duration, MAX), MAX), delay: Math.min(n(tr.delay, 0), MAX) };
 }
 
-type Props = Record<string, unknown> & { whileInView?: Target; initial?: Target; viewport?: unknown; transition?: unknown; ref?: Ref<Element> };
+type Props = Record<string, unknown> & { whileInView?: Target; initial?: Target; transition?: unknown; ref?: Ref<Element> };
 
 function makeReveal(Comp: ComponentType<Record<string, unknown>>) {
-  function Reveal({ whileInView, initial, viewport: _v, transition, ref, ...rest }: Props) {
-    void _v;
+  function Reveal({ whileInView, initial, transition, ref, ...rest }: Props) {
     const reduce = useReducedMotionSafe();
     const node = useRef<Element | null>(null);
     const [state, setState] = useState<"shown" | "hidden" | "revealed">("shown");
@@ -48,8 +50,8 @@ function makeReveal(Comp: ComponentType<Record<string, unknown>>) {
       const el = node.current;
       if (!animates || !el || typeof IntersectionObserver === "undefined") return;
       const r = el.getBoundingClientRect();
-      // Already on screen (or close): leave it visible, no flash.
-      if (r.top < window.innerHeight * 1.2 && r.bottom > 0) return;
+      // On screen, close to it, or already scrolled past: leave it visible, no flash and no hidden state.
+      if (!hideUntilSeen(r.top, r.bottom, window.innerHeight)) return;
       let io: IntersectionObserver | null = null;
       const raf = requestAnimationFrame(() => {
         setState("hidden");
@@ -97,6 +99,9 @@ function wrap(tag: string): ComponentType<Props> {
   return Either;
 }
 
+/** motion's tag components without `viewport` (the reveal trigger is fixed; see the header). */
+type NoViewport = { [K in keyof typeof m]: (typeof m)[K] extends ComponentType<infer P> ? ComponentType<P & { viewport?: never }> : (typeof m)[K] };
+
 /** Drop-in for `motion` from "motion/react" (tags only: motion.div, motion.li, motion.h2 ...). */
 export const motion = new Proxy(m, {
   get(target, key, recv) {
@@ -105,4 +110,4 @@ export const motion = new Proxy(m, {
     if (!c) cache.set(key, (c = wrap(key)));
     return c;
   },
-}) as typeof m;
+}) as unknown as NoViewport;

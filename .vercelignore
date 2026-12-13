@@ -1,0 +1,9 @@
+# vercel deploy from the repo root (Root Directory = frontend) uploads only the website and the shared types:
+# never .env, data/, model weights, .run/ or the laptop build
+/*
+!/frontend
+!/shared
+/frontend/node_modules
+/frontend/.next
+/frontend/.env*
+/frontend/.vercel

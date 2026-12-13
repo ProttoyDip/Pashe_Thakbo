@@ -40,7 +40,7 @@ function Scene({ s, i, sizes }: { s: (typeof scenes)[number]; i: number; sizes: 
   const lang = useLang();
   const reduce = useReducedMotionSafe();
   return (
-    <motion.figure initial={reduce ? false : { opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.45, delay: 0.1 + i * 0.08, ease }} className="text-center">
+    <motion.figure initial={reduce ? false : { opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: 0.1 + i * 0.08, ease }} className="text-center">
       <div className={reduce ? "" : i % 2 ? "em-float-r" : "em-float"}>
         <Image src={s.src} alt="" width={s.w} height={s.h} sizes={sizes} className={`h-auto w-full transition-transform duration-500 hover:scale-[1.05] ${i % 2 ? "hover:-rotate-2" : "hover:rotate-2"}`} />
       </div>
@@ -143,7 +143,7 @@ export function FamilyGuide() {
         </aside>
 
         <section aria-labelledby="practice-title" className="min-w-0 pt-4">
-          <motion.div initial={reduce ? false : { opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.35 }} className="mb-4 flex items-center gap-3">
+          <motion.div initial={reduce ? false : { opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="mb-4 flex items-center gap-3">
             <span className="grid size-14 shrink-0 place-items-center rounded-full bg-white shadow-soft">
               <BondhuFace size={46} warm />
             </span>

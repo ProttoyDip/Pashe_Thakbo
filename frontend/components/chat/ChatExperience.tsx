@@ -32,6 +32,7 @@ import { CrisisScreen, EndSession, PrivacyContent, Sheet } from "./Overlays";
 import { AnswersLine, ClassifyCard, LawCards, PlanDashboard, StepIndicator } from "./Panels";
 import type { ToolProps } from "./tools/types";
 import { fetchLaws } from "@/lib/chat/laws";
+import { digits } from "@/lib/i18n/digits";
 
 /** ML service through the same-origin /api rewrite (ARCHITECTURE.md §6). On failure or offline, the device classifies. */
 const CLASSIFIER_URL = "/api/classify";
@@ -502,7 +503,7 @@ export function ChatExperience() {
                   <span className="min-w-0 truncate">{t(`emergencyNumbers.${c.id}`)}</span>
                   <span className="flex shrink-0 items-center gap-1 text-[15px] font-bold">
                     <Phone className="size-3.5" aria-hidden="true" />
-                    {c.display}
+                    {digits(c.display, lang)}
                   </span>
                 </a>
               </li>

@@ -220,7 +220,6 @@ export function RiverJourney({ path }: { path: HelpPath }) {
             className={`relative flex flex-col pl-12 sm:pl-16 lg:pl-0 ${place[i]}`}
             initial={{ opacity: 0, y: 26 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "0px 0px -60px 0px" }}
             transition={{ duration: 0.6, delay: 0.1 + i * 0.1, ease: [0.22, 1, 0.36, 1] }}
           >
             {/* step circle — sits on the river */}
@@ -252,7 +251,7 @@ export function RiverJourney({ path }: { path: HelpPath }) {
                 <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(180deg,transparent_45%,rgb(22_75_73/0.55))]" />
                 <span className="absolute bottom-2.5 left-3 rounded-full bg-white/95 px-2.5 py-0.5 text-[12px] font-bold text-teal shadow-soft">
                   <span className="sr-only">{t("stepWord", { n: i + 1 })}</span>
-                  <span aria-hidden="true">{t("stepWord", { n: num.format(i + 1) })}</span>
+                  <span aria-hidden="true">{t("stepWord", { n: i + 1 })}</span>
                 </span>
               </div>
               <AnimatePresence mode="wait" initial={false}>
