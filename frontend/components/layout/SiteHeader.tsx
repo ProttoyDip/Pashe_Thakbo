@@ -58,18 +58,42 @@ function HelpBar() {
   );
 }
 
-/** Phones and tablets: one "জরুরি" button in the header row that opens every number with its name, call and copy. */
+/**
+ * Phones and tablets, in the header row. One-tap rule: emergency help is never more than one tap away, so a red ৯৯৯
+ * button calls the national emergency number directly (the dialler opens; nothing is dialled by itself), and the
+ * "জরুরি" button next to it opens every number with its name, call and copy.
+ */
+function CallNational() {
+  const lang = useLocale();
+  const t = useTranslations("helpBar");
+  const tn = useTranslations("emergencyNumbers");
+  const c = emergencyContacts.find((x) => x.id === "999");
+  if (!c) return null;
+  return (
+    <a
+      href={`tel:${c.tel}`}
+      aria-label={t("callOne", { number: digits(c.display, lang), name: tn(c.id) })}
+      className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-danger px-2 text-[15px] font-bold text-white lg:hidden"
+    >
+      {digits(c.display, lang)}
+    </a>
+  );
+}
+
 function EmergencyButton() {
   const lang = useLocale();
   const t = useTranslations("helpBar");
   const tn = useTranslations("emergencyNumbers");
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
+  const copyTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
   const copy = async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(id);
-      setTimeout(() => setCopied((v) => (v === id ? null : v)), 1500);
+      window.clearTimeout(copyTimer.current); // a second copy restarts the timer instead of being cut short
+      copyTimer.current = window.setTimeout(() => setCopied(null), 1500);
     } catch {
       /* clipboard blocked: the number is on screen and callable */
     }
@@ -188,6 +212,7 @@ export function SiteHeader() {
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-3">
+            <CallNational />
             <EmergencyButton />
             <LanguageSwitcher className="hidden sm:block" />
             <LanguageToggle className="sm:hidden" />

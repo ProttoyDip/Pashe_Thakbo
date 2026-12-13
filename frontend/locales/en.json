@@ -30,6 +30,7 @@
     "leadShort": "In danger?",
     "cta": "Emergency help",
     "call": "Call {number}",
+    "callOne": "Call {number}, {name}",
     "short": "Emergency",
     "sheetTitle": "Emergency numbers",
     "copy": "Copy",

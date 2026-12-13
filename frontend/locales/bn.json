@@ -30,6 +30,7 @@
     "leadShort": "বিপদে?",
     "cta": "জরুরি সহায়তা",
     "call": "কল করুন {number}",
+    "callOne": "{number}-এ কল করুন, {name}",
     "short": "জরুরি",
     "sheetTitle": "জরুরি নম্বর",
     "copy": "কপি",
