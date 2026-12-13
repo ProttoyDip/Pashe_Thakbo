@@ -10,7 +10,8 @@ import { useLocaleSwitch } from "@/lib/i18n/LocaleProvider";
 const MENU_W = 176; // w-44
 const EDGE = 8;
 
-export function LanguageSwitcher({ className = "" }: { className?: string }) {
+/** `up`: the list opens above the button (the mobile menu clips anything below its bottom edge: overflow-hidden for its height animation). */
+export function LanguageSwitcher({ className = "", up = false }: { className?: string; up?: boolean }) {
   const t = useTranslations("nav");
   const { locale, setLocale } = useLocaleSwitch();
   const [open, setOpen] = useState(false);
@@ -77,11 +78,11 @@ export function LanguageSwitcher({ className = "" }: { className?: string }) {
             id={menuId}
             role="menu"
             aria-label={t("language")}
-            initial={{ opacity: 0, y: -6, scale: 0.98 }}
+            initial={{ opacity: 0, y: up ? 6 : -6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.98 }}
+            exit={{ opacity: 0, y: up ? 6 : -6, scale: 0.98 }}
             transition={{ duration: 0.16 }}
-            className={`absolute z-50 mt-2 w-44 max-w-[calc(100vw-1rem)] rounded-2xl border border-line bg-white p-1.5 shadow-lift ${flip ? "left-0 origin-top-left" : "right-0 origin-top-right"}`}
+            className={`absolute z-50 w-44 max-w-[calc(100vw-1rem)] rounded-2xl border border-line bg-white p-1.5 shadow-lift ${up ? "bottom-full mb-2" : "mt-2"} ${flip ? `left-0 ${up ? "origin-bottom-left" : "origin-top-left"}` : `right-0 ${up ? "origin-bottom-right" : "origin-top-right"}`}`}
           >
             {locales.map((l, i) => (
               <button
