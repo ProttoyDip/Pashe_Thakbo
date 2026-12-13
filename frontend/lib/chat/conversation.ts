@@ -3,6 +3,7 @@
  * Module memory only: never localStorage, sessionStorage, cookies or URLs. Closing the tab ends it.
  */
 import type { components } from "../../../shared/api-types";
+import { getSession } from "../api/client.ts";
 
 type S = components["schemas"];
 export type Lang = "bn" | "banglish" | "en";
@@ -53,12 +54,32 @@ export function setChat(patch: Partial<Chat> | ((c: Chat) => Partial<Chat>)) {
   subs.forEach((f) => f());
 }
 
-/** A turn's abort signal and epoch: a turn whose epoch is stale writes nothing (the chat was deleted). */
+/**
+ * A turn's abort signal and epoch: a turn whose epoch is stale writes nothing. A new turn stops the previous one
+ * (aborts its request, bumps the epoch), and Delete stops every turn.
+ */
 export function beginTurn() {
+  ctrl?.abort();
+  epoch += 1;
   ctrl = new AbortController();
   return { signal: ctrl.signal, epoch };
 }
 export const isCurrent = (e: number) => e === epoch;
+
+/** The session id for this turn, or null when Delete (or a newer turn) won while it was coming: then post nothing. */
+export async function sessionFor(e: number): Promise<string | null> {
+  const sid = await getSession();
+  return isCurrent(e) ? sid : null;
+}
+
+type Recorder = Pick<MediaRecorder, "state" | "stop"> & { onstop: MediaRecorder["onstop"]; ondataavailable: MediaRecorder["ondataavailable"]; stream: Pick<MediaStream, "getTracks"> };
+/** Delete while recording: stop the microphone and throw the recording away; it is never sent to be transcribed. */
+export function discardRecording(r: Recorder | null) {
+  if (!r) return;
+  r.ondataavailable = null;
+  r.onstop = () => r.stream.getTracks().forEach((t) => t.stop());
+  if (r.state !== "inactive") r.stop();
+}
 
 /** Wipe every message and all chat state; stop a reply that is still streaming. */
 export function clearChat(notice: Notice = null) {
@@ -76,7 +97,7 @@ export function clearChat(notice: Notice = null) {
 export async function deleteChat(end: () => Promise<boolean>): Promise<boolean> {
   const done = end();
   clearChat("deleted");
-  const ok = await done;
+  const ok = await done.catch(() => false); // a failed request never leaves an unhandled rejection
   if (!ok && chat.notice === "deleted") setChat({ notice: "offline" });
   return ok;
 }

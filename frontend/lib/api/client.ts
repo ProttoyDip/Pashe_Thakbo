@@ -5,7 +5,7 @@
  * (the API answers 413 without it). Nothing here logs, stores or puts her words in a URL.
  */
 import type { components } from "../../../shared/api-types";
-import { API_HEADERS } from "./headers";
+import { API_HEADERS } from "./headers.ts";
 
 export type S = components["schemas"];
 export type Bi = S["Bi"];
@@ -27,13 +27,17 @@ function status(s: "online" | "offline") {
 
 /** Any 4xx/5xx (or no connection): its message and the numbers to show with it. Never blank. */
 export class ApiRefusal extends Error {
-  constructor(
-    public status: number,
-    public text: Bi,
-    public services: Service[],
-    public code: string | null = null,
-  ) {
+  status: number;
+  text: Bi;
+  services: Service[];
+  code: string | null;
+  // plain fields, not parameter properties: node --experimental-strip-types loads this file in the tests
+  constructor(status: number, text: Bi, services: Service[], code: string | null = null) {
     super(`api ${status}`);
+    this.status = status;
+    this.text = text;
+    this.services = services;
+    this.code = code;
   }
 }
 
@@ -83,13 +87,13 @@ export async function getJSON<T>(path: string): Promise<T> {
 }
 
 /** JSON string body: fetch sets Content-Length. Never a stream. */
-export async function postJSON<T>(path: string, body: unknown): Promise<T> {
-  const res = await call(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+export async function postJSON<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  const res = await call(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
   return res.json() as Promise<T>;
 }
 
-export async function postForm<T>(path: string, form: FormData): Promise<T> {
-  return (await call(path, { method: "POST", body: form })).json() as Promise<T>;
+export async function postForm<T>(path: string, form: FormData, signal?: AbortSignal): Promise<T> {
+  return (await call(path, { method: "POST", body: form, signal })).json() as Promise<T>;
 }
 
 /** POST, then read the text/event-stream reply one `data:` event at a time. */
@@ -147,12 +151,22 @@ export function resetSession() {
 
 /**
  * Forget this tab's session here and ask the server to forget it now (DELETE, 204 even if unknown).
- * The id is read before the first await, so a caller may wipe everything right after calling this.
- * False when the server could not be reached: its copy then expires 30 minutes after the last turn.
+ * The id (or the session POST still in flight) is read before the first await, so a caller may wipe everything
+ * right after calling this. A pending POST is awaited and the id it returns is deleted: Delete wins that race.
+ * True only when the server confirmed (or there never was a session). False when it could not be reached or the
+ * session POST failed: a server copy then expires 30 minutes after the last turn.
  */
 export async function endServerSession(keepalive = false): Promise<boolean> {
-  const sid = sessionId;
+  const pending = sessionPromise;
+  let sid = sessionId;
   resetSession();
+  if (!sid && pending) {
+    try {
+      sid = await pending;
+    } catch {
+      return false;
+    }
+  }
   if (!sid) return true;
   try {
     await call(`/api/session/${encodeURIComponent(sid)}`, { method: "DELETE", keepalive });

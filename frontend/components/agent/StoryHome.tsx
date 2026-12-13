@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Sheet } from "@/components/chat/Overlays";
 import { ApiRefusal, dangerOf, endServerSession, getJSON, getSession, postForm, postJSON, postSSE, resetSession, type AbuseCode, type S } from "@/lib/api/client";
 import { setMemory, useMemory, wipeMemory } from "@/lib/api/memory";
-import { beginTurn, deleteChat, getChat, getEmptyChat, isCurrent, langOf, quickLabel, setChat, subscribeChat } from "@/lib/chat/conversation";
+import { beginTurn, deleteChat, discardRecording, getChat, getEmptyChat, isCurrent, langOf, quickLabel, sessionFor, setChat, subscribeChat } from "@/lib/chat/conversation";
 import { bi, btn, btnGhost, Busy, card, CrisisScreen, Refusal, ReviewBadge, SourceLink, tx, useLang, useT } from "./ui";
 
 const MAX_AUDIO = 10 * 1024 * 1024;
@@ -91,14 +91,14 @@ export function StoryHome({ panel = false }: { panel?: boolean }) {
       setChat({ error: new ApiRefusal(413, bi("রেকর্ডিং ১০ MB-র বেশি। ছোট করে আবার বলুন, অথবা লিখে জানান।", "The recording is over 10 MB. Try a shorter one, or type instead."), []) });
       return;
     }
-    const { epoch } = beginTurn();
+    const { signal, epoch } = beginTurn();
     setRec("sending");
     setChat({ busy: t(bi("আপনার কথা লেখায় রূপান্তর হচ্ছে…", "Turning your voice into text…")) });
     try {
       const form = new FormData();
       form.append("audio", blob, name);
       form.append("ageBand", ageBand);
-      const out = await postForm<S["VoiceOut"]>("/api/voice/transcribe", form);
+      const out = await postForm<S["VoiceOut"]>("/api/voice/transcribe", form, signal);
       if (!isCurrent(epoch)) return;
       const d = dangerOf(out);
       if (d) return setChat({ danger: d });
@@ -126,6 +126,8 @@ export function StoryHome({ panel = false }: { panel?: boolean }) {
       r.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       r.onstop = () => {
         stream.getTracks().forEach((tr) => tr.stop());
+        if (recorder.current !== r) return; // Delete took it (discardRecording): never sent
+        recorder.current = null;
         const type = r.mimeType || "audio/webm";
         const ext = type.includes("ogg") ? "ogg" : type.includes("mp4") ? "m4a" : "webm";
         void sendAudio(new Blob(chunks, { type }), `voice.${ext}`);
@@ -141,16 +143,17 @@ export function StoryHome({ panel = false }: { panel?: boolean }) {
   async function sendStory() {
     const words = text.trim();
     if (!words || busy) return;
-    const { epoch } = beginTurn();
+    const { signal, epoch } = beginTurn();
     setChat({ error: null, notice: null, busy: t(bi("আপনার কথা পড়ছি…", "Reading what you wrote…")) });
     try {
-      const sessionId = await getSession();
+      const sessionId = await sessionFor(epoch);
+      if (sessionId === null) return; // Delete won while the session was coming: post nothing
       const out = await postJSON<S["StoryOut"]>("/api/story", {
         sessionId,
         who: "self",
         ageBand,
         ...(fromVoice ? { transcript: words } : { text: words }),
-      } satisfies S["StoryIn"]);
+      } satisfies S["StoryIn"], signal);
       if (!isCurrent(epoch)) return;
       const d = dangerOf(out);
       if (d) return setChat({ danger: d });
@@ -195,7 +198,8 @@ export function StoryHome({ panel = false }: { panel?: boolean }) {
     const update = () => setChat((c) => ({ msgs: [...c.msgs.slice(0, -1), { from: "bondhu", text: said, sources }] }));
     let crisis: S["StoryDanger"] | null = null;
     try {
-      const sessionId = await getSession();
+      const sessionId = await sessionFor(epoch);
+      if (sessionId === null) return;
       await postSSE<S["ChatEvent"]>(
         "/api/chat",
         { sessionId, who: "self", age: ageBand, message, quickReply: quickReply ?? null } satisfies S["ChatIn"],
@@ -243,7 +247,11 @@ export function StoryHome({ panel = false }: { panel?: boolean }) {
 
   async function confirmDelete() {
     setConfirm(false);
-    if (recorder.current?.state === "recording") recorder.current.stop();
+    // Delete wins every race: the recording is thrown away (never transcribed); deleteChat aborts any request
+    // and bumps the epoch so a turn still waiting for its session posts nothing.
+    discardRecording(recorder.current);
+    recorder.current = null;
+    setRec("idle");
     await deleteChat(() => {
       const gone = endServerSession(); // reads the session id first
       wipeMemory(); // story, type and evidence held for the other screens
