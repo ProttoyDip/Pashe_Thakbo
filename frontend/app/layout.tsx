@@ -8,6 +8,7 @@ import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { OfflineBanner } from "@/components/layout/OfflineBanner";
 import { SmoothScroll } from "@/components/layout/SmoothScroll";
+import { SITE } from "@/lib/pageMeta";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -21,7 +22,7 @@ const galada = Galada({ subsets: ["bengali", "latin"], weight: "400", variable: 
 
 // Neutral tab title on purpose (DESIGN.md §10): nothing alarming to someone looking over her shoulder.
 export const metadata: Metadata = {
-  title: "Pashe Thakbo",
+  title: SITE.bn,
   description: "পাশে থাকবো — অনলাইনে হয়রানির শিকার মানুষ ও তাদের পরিবারের জন্য বাংলা-প্রথম সহায়তা। You are not alone.",
   referrer: "no-referrer",
   robots: { index: true, follow: true },

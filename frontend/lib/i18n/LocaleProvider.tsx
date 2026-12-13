@@ -40,8 +40,8 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   useEffect(() => {
     document.documentElement.lang = locale;
-    // Server titles are Bangla; mirror the page title in the chosen language.
-    document.title = titleFor(pathname, locale);
+    // Neutral tab title (the site name only) in the chosen language; set again on every route change.
+    document.title = titleFor(locale);
   }, [locale, pathname]);
 
   const setLocale = useCallback((next: Locale) => {

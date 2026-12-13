@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 
 /**
- * One title + description per route, in Bangla and English (UI review item 5): "<Page> | পাশে থাকবো".
- * The server renders Bangla (the default locale); LocaleProvider swaps document.title to the English one when
- * the visitor has chosen English. Descriptions are bilingual so link previews read in both languages.
+ * Per-route names and descriptions, in Bangla and English (UI review item 5).
+ * The browser tab is neutral on EVERY route (DESIGN.md §10): only the site name, "পাশে থাকবো" in Bangla and
+ * "Pashe Thakbo" in English, never the page ("Emergency numbers", "Evidence log") that someone looking over her
+ * shoulder could read. LocaleProvider keeps document.title in step after a language switch. Link previews (Open
+ * Graph, descriptions) keep the page name: they are what she chooses to share.
  */
 type Entry = { bn: string; en: string; dbn: string; den: string };
 
@@ -32,18 +34,18 @@ export const pageMeta: Record<string, Entry> = {
   "/start": { bn: "শুরু করুন", en: "Get started", dbn: "আপনার জন্য সঠিক পথ বেছে নিন।", den: "Choose the right path for you." },
 };
 
-export function titleFor(path: string, lang: "bn" | "en"): string {
-  const e = pageMeta[path];
-  return e ? `${e[lang]} | ${SITE[lang]}` : SITE[lang];
+/** The tab title: the site name only, whatever the route. */
+export function titleFor(lang: "bn" | "en"): string {
+  return SITE[lang];
 }
 
 /** Server metadata for a route: Bangla title, bilingual description, Open Graph in bn with en as the alternate. */
 export function metaFor(path: string): Metadata {
   const e = pageMeta[path];
-  const title = titleFor(path, "bn");
+  const title = e ? `${e.bn} | ${SITE.bn}` : SITE.bn; // link previews only
   const description = e ? `${e.dbn} ${e.den}` : undefined;
   return {
-    title: { absolute: title },
+    title: { absolute: titleFor("bn") },
     description,
     openGraph: { title, description, siteName: SITE.bn, locale: "bn_BD", alternateLocale: ["en_US"], type: "website" },
     twitter: { card: "summary", title, description },
